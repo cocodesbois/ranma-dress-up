@@ -10,6 +10,7 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
+| `src/data/project.ts`                      | Configuration de build typée : catalogue Ranma, preset préféré et catégorie initiale (également restaurée par Reset).                                                                                                                                  |
 | `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories, paires incompatibles, `Item` et `Outfit`.                                                                                                                                               |
 | `src/data/layer-order.ts`                  | Liste unique des catégories, dans l'ordre de dessin ; le type `CategoryId` en est dérivé.                                                                                                                                                              |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
@@ -32,9 +33,9 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 ## Flux des données
 
 ```text
-sprite-catalog.ts ──→ catalog-model ──→ presets validés + look par défaut
-                                               │
-                                               ▼
+project.ts ──→ catalog-model ──→ presets validés + défauts résolus
+    │                                          │
+    └──→ services Vue                           ▼
                                            state-store
                                                ▲
 DOM ──→ application Vue ──→ outfit-controller ──→ state-store
@@ -117,15 +118,18 @@ remplacer les seuils dans les conditions des media queries.
 
 ### Démarrage
 
-1. Le modèle transforme chaque `Outfit` en preset avec ses objets `Item` résolus et
-   son `Look` complet (catégorie → ID ou `null`). Il vérifie les références,
+1. `project.ts` rassemble le catalogue et les valeurs par défaut de ce build.
+   Le modèle transforme chaque `Outfit` en preset avec ses objets `Item` résolus
+   et son `Look` complet (catégorie → ID ou `null`). Il vérifie les références,
    les catégories, la présence de cheveux et d'au moins un vêtement.
-2. `main.ts` choisit le preset `001`, ou le premier disponible, et copie son look
-   dans un nouveau store.
+2. `main.ts` vérifie que le preset préféré et la catégorie initiale du projet
+   existent dans le catalogue, puis copie le look du preset dans un nouveau store.
+   Une référence manquante produit une erreur explicite au démarrage ; le projet
+   n'hérite pas silencieusement du premier preset.
 3. Après montage du canvas, le composable initialise le renderer et le contrôleur,
    branche les observateurs de taille/densité, puis appelle `startApp()`.
 4. Le contrôleur charge le fond, le personnage et les pièces sélectionnées, qui sont
-   requis, puis le reste de la catégorie initiale `tops`, facultatif. Il publie le
+   requis, puis le reste de la catégorie initiale configurée, facultatif. Il publie le
    résultat du chargement au store, marque le preview prêt, puis dessine et
    précharge les presets voisins et les autres pièces. Vue affiche les options et
    les cartes depuis l'état réactif.
@@ -170,6 +174,9 @@ dans un item, un outfit ou une paire incompatible.
 - `Look` est la sélection courante : les catégories vides sont représentées par
   `null`. Les IDs de catégories restent des chaînes afin que le catalogue soit la
   source de vérité ; le modèle et les tests vérifient les références à l'exécution.
+- `ProjectData` regroupe le catalogue et les valeurs de build `preferredPresetId`
+  et `initialCategory`. Le preset préféré et la catégorie initiale doivent exister
+  dans ce catalogue. La catégorie initiale est aussi celle que Reset restaure.
 - Le store copie le look initial et les looks de remplacement. `getOutfit()` expose
   une vue réactive en lecture seule du look courant ; seules les actions du store
   peuvent le modifier. Après un remplacement, il faut rappeler `getOutfit()` pour

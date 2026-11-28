@@ -5,7 +5,7 @@
  */
 import * as catalogModel from "../core/catalog-model";
 import type { Store } from "../core/state-store";
-import type { Catalog, Look, OutfitPreset, Sprite, SpriteManifest } from "../types";
+import type { CategoryId, Catalog, Look, OutfitPreset, Sprite, SpriteManifest } from "../types";
 import { createOutfitController } from "../ui/outfit-controller";
 import type { createStatusController } from "../ui/status-controller";
 import { createCanvasRenderer } from "./canvas-renderer";
@@ -18,6 +18,7 @@ export function createPreview({
   manifest,
   outfitPresets,
   defaultOutfit,
+  initialCategory,
   appState,
   statusController,
   imageLoader,
@@ -29,6 +30,7 @@ export function createPreview({
   manifest: SpriteManifest;
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
+  initialCategory: CategoryId;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
   imageLoader: ReturnType<typeof createImageLoader>;
@@ -48,6 +50,7 @@ export function createPreview({
     catalogModel,
     outfitPresets,
     defaultOutfit,
+    initialCategory,
     appState,
     statusController,
     imageLoader,

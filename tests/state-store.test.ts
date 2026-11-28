@@ -5,7 +5,7 @@ import type { Look } from "../src/types";
 describe("state store", () => {
   it("initializes the look and UI state without mutating the default outfit", () => {
     const defaultOutfit = { hair: "hair", tops: "top", pants: null };
-    const store = createStore({ defaultOutfit });
+    const store = createStore({ defaultOutfit, initialActiveCategory: "tops" });
     expect(store.getOutfit()).toEqual(defaultOutfit);
     expect(store.getOutfit()).not.toBe(defaultOutfit);
     expect(store.getActiveCategory()).toBe("tops");
@@ -17,7 +17,10 @@ describe("state store", () => {
   });
 
   it("replaces rather than merges a look and copies its input", () => {
-    const store = createStore({ defaultOutfit: { hair: "hair", tops: "top" } });
+    const store = createStore({
+      defaultOutfit: { hair: "hair", tops: "top" },
+      initialActiveCategory: "tops",
+    });
     const nextOutfit = { hair: "other-hair", dresses: "dress" };
     store.setOutfit(nextOutfit);
     expect(store.getOutfit()).toEqual(nextOutfit);
@@ -29,7 +32,10 @@ describe("state store", () => {
   });
 
   it("exposes a readonly reactive look that follows actions but not replacements", () => {
-    const store = createStore({ defaultOutfit: { hair: "hair", tops: "top" } });
+    const store = createStore({
+      defaultOutfit: { hair: "hair", tops: "top" },
+      initialActiveCategory: "tops",
+    });
     const look = store.getOutfit();
     expectTypeOf(look).toEqualTypeOf<Readonly<Look>>();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -51,6 +57,7 @@ describe("state store", () => {
   it("sets and clears only the requested categories", () => {
     const store = createStore({
       defaultOutfit: { hair: "hair", tops: "top", pants: "pants", dresses: null },
+      initialActiveCategory: "tops",
     });
     store.setOutfitItem("dresses", "dress");
     store.clearOutfitItems(["tops", "pants"]);
@@ -76,7 +83,7 @@ describe("state store", () => {
   });
 
   it("increments selection requests and invalidates stale requests", () => {
-    const store = createStore({ defaultOutfit: {} });
+    const store = createStore({ defaultOutfit: {}, initialActiveCategory: "tops" });
     const first = store.nextOutfitSelectionRequest();
     expect(first).toBe(1);
     expect(store.isCurrentOutfitSelectionRequest(first)).toBe(true);
@@ -125,8 +132,8 @@ describe("state store", () => {
 
   it("keeps store instances isolated", () => {
     const defaultOutfit = { hair: "hair", tops: "top" };
-    const first = createStore({ defaultOutfit });
-    const second = createStore({ defaultOutfit });
+    const first = createStore({ defaultOutfit, initialActiveCategory: "tops" });
+    const second = createStore({ defaultOutfit, initialActiveCategory: "tops" });
     first.setOutfitItem("tops", null);
     first.setCategoryLoadResult("hair", 0, []);
     first.setWardrobeOpen(true);

@@ -2,6 +2,7 @@
 import { createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import catalog from "../src/data/sprite-catalog";
+import projectData from "../src/data/project";
 import * as catalogModel from "../src/core/catalog-model";
 import { createStore } from "../src/core/state-store";
 import { createStatusController } from "../src/ui/status-controller";
@@ -23,7 +24,7 @@ function setup({
   mobile?: boolean;
 } = {}) {
   document.body.innerHTML = '<div id="app"></div>';
-  const store = createStore({ defaultOutfit });
+  const store = createStore({ defaultOutfit, initialActiveCategory: "tops" });
   const mobileWardrobe = Object.assign(new EventTarget(), { matches: mobile }) as MediaQueryList;
   const stopWatchingDevicePixelRatio = vi.fn();
   const renderer = {
@@ -48,7 +49,7 @@ function setup({
   const onError = vi.fn();
   const app = createApp(AppView, {
     services: {
-      catalog,
+      project: projectData,
       presets,
       store,
       mobileWardrobe,

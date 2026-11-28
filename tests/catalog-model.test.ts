@@ -6,9 +6,11 @@ import {
   getExcludedCategories,
   getMatchingOutfit,
   requireDefaultOutfitLook,
+  resolveProjectDefaults,
 } from "../src/core/catalog-model";
 import catalog from "../src/data/sprite-catalog";
-import type { Catalog, CategoryId } from "../src/types";
+import projectData from "../src/data/project";
+import type { Catalog, CategoryId, ProjectData } from "../src/types";
 import { item, layer, required } from "./fixtures";
 
 const clothingCategories: CategoryId[] = [
@@ -89,6 +91,17 @@ describe("published catalog constraints", () => {
       );
       expect(getMatchingOutfit(catalog, presets, preset.look)).toBe(preset);
     }
+  });
+
+  it("keeps the existing Ranma startup and Reset defaults", () => {
+    const presets = createOutfitPresets(projectData.catalog);
+    const resolved = resolveProjectDefaults(projectData, presets);
+    expect(projectData.defaults).toEqual({
+      preferredPresetId: "001",
+      initialCategory: "tops",
+    });
+    expect(resolved.defaultOutfit).toBe(required(findPresetById(presets, "001")).look);
+    expect(resolved.initialCategory).toBe("tops");
   });
 
   it.each(["006", "016"])("reclassifies outfit %s without changing its wearables", (id) => {
@@ -209,6 +222,28 @@ describe("preset lookup", () => {
     expect(requireDefaultOutfitLook(presets, "missing")).toBe(presets[0].look);
     expect(() => requireDefaultOutfitLook([])).toThrow(
       "No complete outfits with a hairstyle are available.",
+    );
+  });
+
+  it("resolves declared project defaults and rejects missing references", () => {
+    const project: ProjectData = {
+      catalog: input,
+      defaults: { preferredPresetId: "alternate", initialCategory: "pants" },
+    };
+    expect(resolveProjectDefaults(project, presets)).toEqual({
+      defaultOutfit: presets[1].look,
+      initialCategory: "pants",
+    });
+
+    project.defaults.preferredPresetId = "missing";
+    expect(() => resolveProjectDefaults(project, presets)).toThrow(
+      'Project preferred preset "missing" is not present in the catalog.',
+    );
+
+    project.defaults.preferredPresetId = "005";
+    Object.assign(project.defaults, { initialCategory: "unknown" });
+    expect(() => resolveProjectDefaults(project, presets)).toThrow(
+      'Project initial category "unknown" is not present in the catalog.',
     );
   });
 

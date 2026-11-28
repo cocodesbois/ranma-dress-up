@@ -13,10 +13,10 @@ import { reactive, readonly } from "vue";
  */
 export function createStore({
   defaultOutfit,
-  initialActiveCategory = "tops",
+  initialActiveCategory,
 }: {
   defaultOutfit: Look;
-  initialActiveCategory?: CategoryId;
+  initialActiveCategory: CategoryId;
 }) {
   const state = reactive({
     outfit: { ...defaultOutfit },

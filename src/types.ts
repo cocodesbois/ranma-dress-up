@@ -63,6 +63,15 @@ export interface Catalog {
   outfits: Outfit[];
 }
 
+/** Build-time project catalog and the defaults used by startup and Reset. */
+export interface ProjectData {
+  catalog: Catalog;
+  defaults: {
+    preferredPresetId: string;
+    initialCategory: CategoryId;
+  };
+}
+
 /** Validated preset with resolved wearables and a complete selection map. */
 export interface OutfitPreset {
   id: string;

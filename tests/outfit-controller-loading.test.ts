@@ -63,6 +63,7 @@ function setup({ failing = new Set<string>() } = {}) {
     catalogModel,
     outfitPresets,
     defaultOutfit,
+    initialCategory: "tops",
     appState,
     statusController,
     imageLoader,

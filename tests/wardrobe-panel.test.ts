@@ -15,7 +15,7 @@ const defaultOutfit = required(catalogModel.getDefaultOutfitLook(presets, "001")
 
 function setup(mobile = true) {
   document.body.innerHTML = '<div id="view"></div><div id="status"></div><div id="reset"></div>';
-  const store = createStore({ defaultOutfit });
+  const store = createStore({ defaultOutfit, initialActiveCategory: "tops" });
   const media = new EventTarget();
   const mobileWardrobe = Object.assign(media, { matches: mobile }) as MediaQueryList;
   const onPresetSelect = vi.fn();

@@ -18,7 +18,7 @@ const exclusions: Partial<Record<CategoryId, CategoryId[]>> = {
   bracelets: ["gloves"],
 };
 
-function setup(activeCategory: CategoryId) {
+function setup(activeCategory: CategoryId, initialCategory: CategoryId = "tops") {
   const defaultOutfit: Look = Object.fromEntries(
     catalog.categories.map(({ id }) => [id, `existing-${id}`]),
   );
@@ -35,6 +35,7 @@ function setup(activeCategory: CategoryId) {
     catalogModel,
     outfitPresets: [],
     defaultOutfit,
+    initialCategory,
     appState,
     canvasRenderer,
     statusController,
@@ -138,5 +139,12 @@ describe("manual selection exclusivity", () => {
       categoryId: "tops",
       status: "ready",
     });
+  });
+
+  it("restores the configured initial category on Reset", () => {
+    const { controller, appState } = setup("bodysuits", "hair");
+    controller.resetOutfit();
+    expect(appState.getActiveCategory()).toBe("hair");
+    expect(appState.state.categoryLoad.categoryId).toBe("hair");
   });
 });
