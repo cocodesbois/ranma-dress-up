@@ -3,9 +3,8 @@
  * Paths identify source assets relative to the repository or public root.
  */
 
-import type { CategoryId } from "./data/layer-order";
-
-export type { CategoryId };
+/** Project-defined wardrobe category identifier. */
+export type CategoryId = string;
 
 /** Category IDs mapped to the selected item; null or omitted when nothing is selected. */
 export type Look = Partial<Record<CategoryId, string | null>>;
@@ -47,7 +46,7 @@ export interface Category {
   label: string;
 }
 
-/** Raw preset mapping; omitted categories are empty. Hair and clothing are required. */
+/** Raw preset mapping; omitted categories are empty. */
 export interface Outfit {
   id: string;
   label: string;
@@ -58,6 +57,8 @@ export interface Catalog {
   background: { source: string };
   base: Layer;
   categories: Category[];
+  requiredCategories?: CategoryId[];
+  requiredCategoryGroups?: CategoryId[][];
   incompatibleCategories?: [CategoryId, CategoryId][];
   items: Item[];
   outfits: Outfit[];

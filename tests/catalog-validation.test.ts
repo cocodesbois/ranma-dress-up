@@ -8,7 +8,6 @@ import {
 } from "../scripts/catalog-validation";
 import catalog from "../src/data/sprite-catalog";
 import spriteManifest from "../src/data/sprite-manifest";
-import { layerOrder } from "../src/data/layer-order";
 import type { Catalog, Item, SpriteManifest } from "../src/types";
 import { item, layer } from "./fixtures";
 
@@ -34,7 +33,12 @@ function createFixture() {
   const testCatalog: Catalog = {
     background: { source: "assets/sprites/background.png" },
     base: { ...layer("body"), source: "assets/sprites/body.png" },
-    categories: layerOrder.map((id) => ({ id, label: id })),
+    categories: [
+      { id: "tops", label: "Tops" },
+      { id: "hair", label: "Hair" },
+    ],
+    requiredCategories: ["hair"],
+    requiredCategoryGroups: [["tops"]],
     items: [top, hair],
     outfits: [{ id: "005", label: "Default", items: { hair: hair.id, tops: top.id } }],
   };
@@ -81,23 +85,12 @@ describe("catalog validation", () => {
   });
 
   describe("categories", () => {
-    it("rejects a category of the layer order that the catalog does not declare", () => {
+    it("allows categories to be defined independently from the renderer draw order", () => {
       const fixture = createFixture();
-      fixture.catalog.categories = fixture.catalog.categories.filter(({ id }) => id !== "hats");
-      expect(validate(fixture).errors).toContain(
-        'Category "hats" is in src/data/layer-order.ts but not in the catalog categories.',
-      );
-    });
-
-    it("rejects a catalog category that the layer order does not contain", () => {
-      const fixture = createFixture();
-      // Deliberately pass a category the compiler would refuse.
       Object.assign(fixture.catalog, {
         categories: [...fixture.catalog.categories, { id: "capes", label: "Capes" }],
       });
-      expect(validate(fixture).errors).toContain(
-        'Category "capes" is in the catalog but not in src/data/layer-order.ts.',
-      );
+      expect(validate(fixture).errors).toEqual([]);
     });
   });
 
@@ -133,7 +126,7 @@ describe("catalog validation", () => {
       const fixture = createFixture();
       fixture.catalog.outfits[0].items = { tops: fixture.top.id };
       expect(validate(fixture).errors).toContain(
-        'Outfit "005" must include hair and a clothing item.',
+        'Outfit "005" does not satisfy wardrobe requirements: Required category "hair" must have a selected item.',
       );
     });
 

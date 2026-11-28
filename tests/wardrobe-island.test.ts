@@ -28,7 +28,11 @@ function setup({
   const container = document.createElement("div");
   document.body.append(container);
   const store = createStore({
-    defaultOutfit: outfit ?? { [activeCategory]: null },
+    defaultOutfit: {
+      hair: itemsOf("hair")[0].id,
+      tops: itemsOf("tops")[0].id,
+      ...outfit,
+    },
     initialActiveCategory: activeCategory,
   });
   const categoryItems = itemsOf(activeCategory);
@@ -200,18 +204,31 @@ describe("wardrobe items", () => {
     view.app.unmount();
   });
 
-  it("keeps hair mandatory and retains None selection semantics for other categories", () => {
+  it("hides None when removing the selection would violate a requirement", () => {
     const hair = setup({ activeCategory: "hair" });
     expect(hair.noneCard()).toBeNull();
     hair.app.unmount();
 
     const tops = setup({ outfit: { tops: itemsOf("tops")[0].id } });
-    const none = required(tops.noneCard());
+    expect(tops.noneCard()).toBeNull();
+    tops.app.unmount();
+
+    const alternative = setup({
+      outfit: {
+        tops: itemsOf("tops")[0].id,
+        bras: itemsOf("bras")[0].id,
+      },
+    });
+    expect(alternative.noneCard()).not.toBeNull();
+    alternative.app.unmount();
+
+    const hats = setup({ activeCategory: "hats", outfit: { hats: itemsOf("hats")[0].id } });
+    const none = required(hats.noneCard());
     expect(none.getAttribute("aria-label")).toBe("Remove selected item");
     expect(none.getAttribute("aria-pressed")).toBe("false");
     none.click();
-    expect(tops.onNoneSelect).toHaveBeenCalledOnce();
-    tops.app.unmount();
+    expect(hats.onNoneSelect).toHaveBeenCalledOnce();
+    hats.app.unmount();
   });
 
   it("reactively updates selected state and delegates the selected catalog item", async () => {

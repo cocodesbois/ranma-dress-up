@@ -11,8 +11,8 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
 | `src/data/project.ts`                      | Configuration de build typée : catalogue Ranma, preset préféré et catégorie initiale (également restaurée par Reset).                                                                                                                                  |
-| `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories, paires incompatibles, `Item` et `Outfit`.                                                                                                                                               |
-| `src/data/layer-order.ts`                  | Liste unique des catégories, dans l'ordre de dessin ; le type `CategoryId` en est dérivé.                                                                                                                                                              |
+| `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories, exigences, exclusions, `Item` et `Outfit`.                                                                                                                                              |
+| `src/data/layer-order.ts`                  | Ordre de dessin actuel de Ranma ; les identifiants de catégorie restent définis par le catalogue.                                                                                                                                                      |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
 | `src/core/catalog-model.ts`                | Valide et résout les presets, y compris les paires de catégories incompatibles ; fournit les recherches par ID, look, preset par défaut et exclusions. Sans DOM.                                                                                       |
 | `src/core/state-store.ts`                  | État Vue réactif isolé : `Look`, chargements, statut, contrôles de presets, panneau responsive, disponibilité du preview et jetons de sélection. Expose une vue en lecture seule aux interfaces Vue et conserve ses actions typées. Sans DOM ni rendu. |
@@ -120,8 +120,8 @@ remplacer les seuils dans les conditions des media queries.
 
 1. `project.ts` rassemble le catalogue et les valeurs par défaut de ce build.
    Le modèle transforme chaque `Outfit` en preset avec ses objets `Item` résolus
-   et son `Look` complet (catégorie → ID ou `null`). Il vérifie les références,
-   les catégories, la présence de cheveux et d'au moins un vêtement.
+   et son `Look` complet (catégorie → ID ou `null`). Il vérifie les identifiants
+   et références, puis les exigences et exclusions déclarées par le projet.
 2. `main.ts` vérifie que le preset préféré et la catégorie initiale du projet
    existent dans le catalogue, puis copie le look du preset dans un nouveau store.
    Une référence manquante produit une erreur explicite au démarrage ; le projet
@@ -142,9 +142,9 @@ remplacer les seuils dans les conditions des media queries.
   les autres et le statut indique combien d'images ont échoué. Un jeton empêche une
   réponse devenue obsolète de remplacer l'état de la catégorie active ou de signaler
   une erreur.
-- Une sélection manuelle applique les exclusivités déclarées dans le catalogue
-  (`incompatibleCategories`), modifie le store, synchronise le preset reconnu et
-  redessine. Le store n'applique pas de règles métier lui-même.
+- Une sélection manuelle applique les exclusions déclarées dans le catalogue
+  (`incompatibleCategories`) et vérifie que les exigences restent satisfaites
+  avant de modifier le store, synchroniser le preset reconnu et redessiner.
 - Une sélection de preset obtient un jeton monotone du store. Après chargement,
   seul le jeton encore courant peut appliquer le look ou signaler une erreur.
   Les sélections manuelles et Reset invalident les requêtes en cours et libèrent
@@ -166,9 +166,10 @@ remplacer les seuils dans les conditions des media queries.
 
 Les types `Catalog`, `Item`, `Outfit` et `Look` sont définis dans `src/types.ts`,
 avec les contrats auxiliaires `Placement`, `Crop`, `Layer`, `Category`,
-`OutfitPreset`, `SpriteManifest` et `Sprite`. Ils s'appuient sur `CategoryId`,
-dérivé de `src/data/layer-order.ts` : le compilateur refuse une catégorie inconnue
-dans un item, un outfit ou une paire incompatible.
+`OutfitPreset`, `SpriteManifest` et `Sprite`. Les catégories sont des données de
+projet ; le modèle vérifie à l'exécution leurs identifiants et références. Le
+tableau `catalog.categories` détermine l'ordre d'affichage, indépendamment de
+l'ordre de dessin Ranma dans `src/data/layer-order.ts`.
 
 - `Outfit` est une définition de preset : ses clés omises sont des catégories vides.
 - `Look` est la sélection courante : les catégories vides sont représentées par
@@ -181,19 +182,26 @@ dans un item, un outfit ou une paire incompatible.
   une vue réactive en lecture seule du look courant ; seules les actions du store
   peuvent le modifier. Après un remplacement, il faut rappeler `getOutfit()` pour
   obtenir la nouvelle vue. Les valeurs du look sont des chaînes ou `null`.
-- Les cheveux sont obligatoires dans les presets ; leur catégorie ne propose pas
-  de bouton None.
+- Les boutons None ne sont proposés que si leur activation conserve toutes les
+  catégories et groupes requis. Le contrôleur vérifie aussi les sélections
+  manuelles avant de retirer des catégories incompatibles.
+- `Catalog.requiredCategories` liste les catégories toujours requises ;
+  `requiredCategoryGroups` liste les groupes dont au moins une catégorie doit
+  être sélectionnée. Les deux peuvent être vides. Le modèle valide ces règles
+  et refuse les configurations contradictoires ou impossibles.
 - `Catalog.incompatibleCategories` liste des paires de catégories qui ne se portent
   pas ensemble. Une paire vaut dans les deux sens, le modèle refuse un preset qui
   combine les deux catégories et le contrôleur applique les exclusions à la
-  sélection manuelle. Elles et l'ordre des calques sont détaillés dans
+  sélection manuelle sans retirer silencieusement une catégorie requise. Ces
+  règles et l'ordre de dessin Ranma sont détaillés dans
   [les contraintes techniques](../.github/technical-constraints.md).
   Les robes et les combinaisons (`jumpsuits`) restent au-dessus des chaussures.
   Les tabliers et robes-tablier (`aprons`) sont des calques facultatifs au-dessus
   des vêtements et sous les cheveux ; ils ne suffisent pas seuls à valider un
   preset avec les cheveux. Les combinaisons excluent pantalons, robes et
   bodysuits, mais restent compatibles avec les tops et les sous-vêtements.
-  Les robes et les tops s'excluent mutuellement. Les
+  les robes et les tops s'excluent mutuellement. Ces exemples décrivent les
+  règles de Ranma ; chaque projet déclare ses propres exigences et exclusions. Les
   gants et les bracelets ne peuvent pas être portés ensemble.
 
 ## Assets et géométrie
