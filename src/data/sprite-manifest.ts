@@ -67,6 +67,14 @@ const spriteManifest: Types.SpriteManifest = {
       "height": 222,
       "sourceHash": "fad735f205756774cc8987b6e6a65661e1d4c4b1"
     },
+    "assets/sprites/accessories036.png": {
+      "file": "images/optimized/accessories036.webp",
+      "x": 3160,
+      "y": 3026,
+      "width": 933,
+      "height": 655,
+      "sourceHash": "7f4fc3c670eb1bc51ed7593425907b1d507c9e6d"
+    },
     "assets/sprites/apron021.png": {
       "file": "images/optimized/apron021.webp",
       "x": 2762,
@@ -146,6 +154,14 @@ const spriteManifest: Types.SpriteManifest = {
       "width": 760,
       "height": 1109,
       "sourceHash": "41e907d0336b0e1ef12d47d0fa7e99868b85760d"
+    },
+    "assets/sprites/bodysuit036.png": {
+      "file": "images/optimized/bodysuit036.webp",
+      "x": 2763,
+      "y": 2240,
+      "width": 872,
+      "height": 1075,
+      "sourceHash": "5005e94fc01d80ca28f4c165c75111a9d0024b01"
     },
     "assets/sprites/bracelets001.png": {
       "file": "images/optimized/bracelets001.webp",
