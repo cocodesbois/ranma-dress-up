@@ -299,6 +299,14 @@ const spriteManifest: Types.SpriteManifest = {
       "height": 915,
       "sourceHash": "4bc2150300bf28afaf3122512341998feeb0151c"
     },
+    "assets/sprites/hair032.png": {
+      "file": "images/optimized/hair032.webp",
+      "x": 2337,
+      "y": 1493,
+      "width": 716,
+      "height": 904,
+      "sourceHash": "becd08dbb2c49b8bc733586dd22c7237caa33de8"
+    },
     "assets/sprites/hair035.png": {
       "file": "images/optimized/hair035.webp",
       "x": 2260,
