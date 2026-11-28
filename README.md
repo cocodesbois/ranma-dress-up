@@ -62,6 +62,9 @@ emits no files. Run the tests with `npm test`.
 See [Architecture](docs/architecture.md) for module responsibilities, data flow
 and the checked scope.
 
+The planned reusable starter migration is tracked in
+[Dress-up starter migration](docs/starter-migration-plan.md).
+
 ### App icons
 
 The original logo is preserved in `assets/branding/app-icon.png`. Browser icons,
