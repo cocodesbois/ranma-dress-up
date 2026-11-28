@@ -42,22 +42,22 @@ constraints describe the current app, not the finished starter.
   maintainer-owned under the current migration constraints; record evidence or
   mark them pending, never assume they passed.
 
-The existing Pages workflow only builds PRs targeting `main`; until Step 1 is
-merged, PRs to `develop` need local checks and do not receive that workflow's
-PR build. The guide PR itself does not change CI.
+The Pages workflow builds PRs targeting `main` and `develop`. Pushes to `main`
+deploy after a successful build; manual runs build on the selected ref but only
+deploy when that ref is `main`. Pushes to `develop` do not trigger this workflow.
 
 ### Progress
 
-| Step | Scope | Status | PR / evidence |
-| --- | --- | --- | --- |
-| 1 | CI for develop PRs | Not started | |
-| 2 | Project configuration and defaults | Not started | |
-| 3 | Configurable wardrobe rules | Not started | |
-| 4 | Configurable composition and geometry | Not started | |
-| 5 | Generalized asset preparation | Not started | |
-| 6 | Identity, branding and PWA | Not started | |
-| 7 | Starter setup and independent example | Not started | |
-| 8 | End-to-end handoff and integration | Not started | |
+| Step | Scope                                 | Status      | PR / evidence                                          |
+| ---- | ------------------------------------- | ----------- | ------------------------------------------------------ |
+| 1    | CI for develop PRs                    | In progress | Local event/ref matrix checked; GitHub trigger pending |
+| 2    | Project configuration and defaults    | Not started |                                                        |
+| 3    | Configurable wardrobe rules           | Not started |                                                        |
+| 4    | Configurable composition and geometry | Not started |                                                        |
+| 5    | Generalized asset preparation         | Not started |                                                        |
+| 6    | Identity, branding and PWA            | Not started |                                                        |
+| 7    | Starter setup and independent example | Not started |                                                        |
+| 8    | End-to-end handoff and integration    | Not started |                                                        |
 
 ### Kickoff for each session
 
@@ -79,7 +79,9 @@ an unnecessary second deploy path.
 **Acceptance:** Workflow conditions cover PRs to both bases and main-only
 deployment. Check the event/ref matrix, including manual dispatch from
 `develop`; verify the first subsequent PR targeting `develop` triggers the
-build. Record any GitHub-side verification still pending.
+build. Record any GitHub-side verification still pending. Pushes to `develop`
+are not a workflow trigger, and a manual run on `develop` runs the build but
+skips deployment.
 
 ## Step 2 — Isolate project configuration
 
