@@ -6,13 +6,13 @@
 import { onMounted, onUnmounted, useTemplateRef } from "vue";
 import type { Store } from "../core/state-store";
 import type { createPreviewFactory } from "../render/create-preview";
-import type { Catalog, Category, Item, OutfitPreset, Sprite } from "../types";
+import type { Category, Item, OutfitPreset, ProjectData, Sprite } from "../types";
 import type { createOutfitController } from "./outfit-controller";
 import type { createStatusController } from "./status-controller";
 
 /** Services and presentation data supplied to the application shell. */
 export interface AppServices {
-  catalog: Catalog;
+  project: ProjectData;
   presets: OutfitPreset[];
   store: Store;
   mobileWardrobe: MediaQueryList;

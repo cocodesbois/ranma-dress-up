@@ -4,7 +4,7 @@
  * @module core/catalog-model
  */
 
-import type { Catalog, CategoryId, Item, Look, OutfitPreset } from "../types";
+import type { Catalog, CategoryId, Item, Look, OutfitPreset, ProjectData } from "../types";
 
 const REQUIRED_CLOTHING_CATEGORIES: readonly CategoryId[] = [
   "bodysuits",
@@ -97,14 +97,17 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
 
 /**
  * Return the preferred look, or the first preset's look if it is unavailable.
+ * Callers without a project-specific preference explicitly get the first preset.
  * @returns No look when the preset list is empty.
  */
 export function getDefaultOutfitLook(
   outfitPresets: OutfitPreset[],
-  preferredId = "001",
+  preferredId?: string,
 ): Look | undefined {
   return (
-    outfitPresets.find((preset) => String(preset.id) === String(preferredId))?.look ??
+    (preferredId === undefined
+      ? undefined
+      : outfitPresets.find((preset) => String(preset.id) === String(preferredId))?.look) ??
     outfitPresets[0]?.look
   );
 }
@@ -113,12 +116,37 @@ export function getDefaultOutfitLook(
  * Return the preferred or first look, requiring at least one valid preset.
  * @throws If no complete outfit is available.
  */
-export function requireDefaultOutfitLook(outfitPresets: OutfitPreset[], preferredId = "001"): Look {
+export function requireDefaultOutfitLook(
+  outfitPresets: OutfitPreset[],
+  preferredId?: string,
+): Look {
   const look = getDefaultOutfitLook(outfitPresets, preferredId);
   if (!look) {
     throw new Error("No complete outfits with a hairstyle are available.");
   }
   return look;
+}
+
+/**
+ * Resolve the build-time defaults and reject references missing from the project catalog.
+ * @throws If the configured initial category or preferred preset does not exist.
+ */
+export function resolveProjectDefaults(project: ProjectData, outfitPresets: OutfitPreset[]) {
+  const { catalog, defaults } = project;
+  if (!catalog.categories.some(({ id }) => id === defaults.initialCategory)) {
+    throw new Error(
+      `Project initial category "${defaults.initialCategory}" is not present in the catalog.`,
+    );
+  }
+
+  const preset = findPresetById(outfitPresets, defaults.preferredPresetId);
+  if (!preset) {
+    throw new Error(
+      `Project preferred preset "${defaults.preferredPresetId}" is not present in the catalog.`,
+    );
+  }
+
+  return { defaultOutfit: preset.look, initialCategory: defaults.initialCategory };
 }
 
 /** Find a preset after normalizing its ID to a string. */

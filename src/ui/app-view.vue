@@ -12,7 +12,8 @@ import StatusView from "./status-view.vue";
 import ResetView from "./reset-view.vue";
 
 const props = defineProps<{ services: AppServices }>();
-const { catalog, presets, store, mobileWardrobe, getSprite } = props.services;
+const { project, presets, store, mobileWardrobe, getSprite } = props.services;
+const { catalog } = project;
 const {
   downloadPreview,
   resetOutfit,

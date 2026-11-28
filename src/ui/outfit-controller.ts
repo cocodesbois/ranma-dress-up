@@ -4,7 +4,7 @@
  * reactive presentation state; exports createOutfitController.
  * @module ui/outfit-controller
  */
-import type { Catalog, Category, Item, Look, OutfitPreset } from "../types";
+import type { Catalog, Category, CategoryId, Item, Look, OutfitPreset } from "../types";
 import type { Store } from "../core/state-store";
 import type * as CatalogModel from "../core/catalog-model";
 import type { createStatusController } from "./status-controller";
@@ -17,6 +17,7 @@ export function createOutfitController({
   catalogModel,
   outfitPresets,
   defaultOutfit,
+  initialCategory,
   appState,
   statusController,
   imageLoader,
@@ -27,6 +28,7 @@ export function createOutfitController({
   catalogModel: typeof CatalogModel;
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
+  initialCategory: CategoryId;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
   imageLoader: ReturnType<typeof createImageLoader>;
@@ -193,15 +195,16 @@ export function createOutfitController({
     }
   }
 
-  /** Restore the default look and tops category, invalidating pending selections. */
+  /** Restore the project defaults, invalidating pending selections. */
   function resetOutfit() {
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
     appState.setOutfit(defaultOutfit);
-    const availableItemIds = getAvailableItemIds("tops");
+    const availableItemIds = getAvailableItemIds(initialCategory);
     appState.setCategoryLoadResult(
-      "tops",
-      catalog.items.filter((item) => item.category === "tops").length - availableItemIds.length,
+      initialCategory,
+      catalog.items.filter((item) => item.category === initialCategory).length -
+        availableItemIds.length,
       availableItemIds,
     );
     canvasRenderer.drawOutfit();
