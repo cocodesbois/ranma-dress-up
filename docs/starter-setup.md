@@ -54,3 +54,7 @@ overwrite existing output unless `--force` is explicitly supplied.
 The scaffold has no new repository or deployment target. A maintainer must
 review the sample in a browser for alignment, responsive layout, reset, PNG
 export and offline behavior before release.
+
+For the proposed numbered outfit import migration, see
+[the separate-session migration plan](numbered-outfit-migration-plan.md).
+Until that plan is implemented, use the explicit import commands above.
