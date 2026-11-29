@@ -25,24 +25,20 @@ describe("independent starter sample", () => {
     expect(spriteManifest.document).toEqual({ width: 480, height: 720 });
     const itemIds = catalog.items.map(({ id }) => id);
     expect(itemIds).toEqual(
-      expect.arrayContaining(["star-pin", "leaf-skirt", "cloud-curls", "sun-shirt"]),
+      expect.arrayContaining(["star-pin001", "leaf-skirt001", "cloud-curls001", "sun-shirt001"]),
     );
     const outfits = Object.fromEntries(catalog.outfits.map(({ id, items }) => [id, items]));
     expect(outfits["sunny-day"]).toEqual({
-      hair: "cloud-curls",
-      tops: "sun-shirt",
-      bottoms: "leaf-skirt",
-      accessories: "star-pin",
+      hair: "cloud-curls001",
+      tops: "sun-shirt001",
+      bottoms: "leaf-skirt001",
+      accessories: "star-pin001",
     });
-
-    if (itemIds.includes("sun-shirt028") || itemIds.includes("leaf-skirt028")) {
-      expect(itemIds).toEqual(expect.arrayContaining(["sun-shirt028", "leaf-skirt028"]));
-      expect(outfits["028"]).toEqual({
-        bottoms: "leaf-skirt028",
-        tops: "sun-shirt028",
-        hair: "cloud-curls",
-        accessories: "star-pin",
-      });
-    }
+    expect(outfits["001"]).toEqual({
+      bottoms: "leaf-skirt001",
+      tops: "sun-shirt001",
+      hair: "cloud-curls001",
+      accessories: "star-pin001",
+    });
   });
 });

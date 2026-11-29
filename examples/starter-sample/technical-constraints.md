@@ -22,8 +22,9 @@
   trigger categories and defaults. Number suffixes group only newly imported
   items; a preset is created only when the group contains a configured trigger
   category. The sample triggers are `bottoms` and `tops`, with no aliases or
-  defaults. A default must reference an existing item in its declared
-  category; new imports take precedence.
+  defaults. All four items in the sample's single outfit use suffix `001`.
+  A default must reference an existing item in its declared category; new
+  imports take precedence.
 - `--outfit` can supplement an inferred numbered preset with shared item IDs
   or add an explicit named preset. Named presets stay independent of numbered
   grouping. A source folder needs at least one PNG. Dry-run checks the same

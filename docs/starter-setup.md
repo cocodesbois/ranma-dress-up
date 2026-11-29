@@ -30,9 +30,10 @@ icons and project data. It does not modify or delete any user files.
 
 The scaffold contains sample source art and an empty catalog. Install Pillow
 with `python -m pip install Pillow`, then follow its generated `README.md` to
-dry-run and apply the numbered `028` group and the separate named `sunny-day`
-preset. The numbered preset shares the sample hair and accessory items; the
-named preset uses the unnumbered sample clothes.
+dry-run and apply the numbered `001` group and the explicit named `sunny-day`
+preset using the same four sample items. All starter staging items are numbered
+`001` because they make up one outfit; `sunny-day` is an alternate explicit ID
+for that same look, not another clothing set.
 
 The starter config owns its numbered-import filename aliases, trigger
 categories and defaults. The sample config has no aliases or defaults, and

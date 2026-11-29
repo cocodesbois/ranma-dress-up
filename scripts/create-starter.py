@@ -25,7 +25,6 @@ OMIT_ROOTS = {
     "examples",
     "public",
     "starter-assets",
-    "starter-assets-numbered",
 }
 OMIT_DATA_FILES = {
     "src/data/project-config.json",
@@ -101,10 +100,6 @@ def _copy_sample(destination: Path) -> None:
     shutil.copytree(
         SAMPLE / "starter-assets",
         destination / "starter-assets",
-    )
-    shutil.copytree(
-        SAMPLE / "starter-assets-numbered",
-        destination / "starter-assets-numbered",
     )
     for filename in ("project-config.json", "project.ts", "sprite-catalog.ts", "sprite-manifest.ts"):
         source = SAMPLE / "src" / "data" / filename

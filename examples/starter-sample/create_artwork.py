@@ -32,10 +32,10 @@ def create_artwork(project_root: Path, overwrite: bool = False) -> None:
     outputs = (
         sprites / "background.png",
         sprites / "body.png",
-        imports / "bottoms__leaf-skirt.png",
-        imports / "tops__sun-shirt.png",
-        imports / "hair__cloud-curls.png",
-        imports / "accessories__star-pin.png",
+        imports / "bottoms__leaf-skirt001.png",
+        imports / "tops__sun-shirt001.png",
+        imports / "hair__cloud-curls001.png",
+        imports / "accessories__star-pin001.png",
         project_root / "assets" / "branding" / "starter-icon.png",
     )
     existing = [path for path in outputs if path.exists()]
@@ -100,7 +100,7 @@ def create_artwork(project_root: Path, overwrite: bool = False) -> None:
     draw.line((153, 370, 327, 370), fill="#9d4c43", width=10)
     for x in range(157, 330, 31):
         draw.line((x, 394, x - 9, 478), fill="#f0a36d", width=4)
-    _save(skirt, imports / "bottoms__leaf-skirt.png", overwrite)
+    _save(skirt, imports / "bottoms__leaf-skirt001.png", overwrite)
 
     shirt, draw = _new_layer()
     draw.rounded_rectangle((157, 274, 323, 414), radius=43, fill="#73a8a0", outline=INK, width=7)
@@ -109,7 +109,7 @@ def create_artwork(project_root: Path, overwrite: bool = False) -> None:
     draw.arc((196, 275, 284, 336), start=0, end=180, fill="#d9eee0", width=7)
     draw.ellipse((220, 334, 260, 374), fill="#f3bd56", outline="#9d6d3e", width=4)
     draw.ellipse((231, 345, 249, 363), fill="#ffe397")
-    _save(shirt, imports / "tops__sun-shirt.png", overwrite)
+    _save(shirt, imports / "tops__sun-shirt001.png", overwrite)
 
     hair, draw = _new_layer()
     draw.ellipse((150, 108, 330, 222), fill="#664c5b", outline=INK, width=6)
@@ -124,7 +124,7 @@ def create_artwork(project_root: Path, overwrite: bool = False) -> None:
     ):
         draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill="#76566a", outline=INK, width=5)
     draw.arc((180, 115, 294, 209), start=190, end=330, fill="#bd8790", width=6)
-    _save(hair, imports / "hair__cloud-curls.png", overwrite)
+    _save(hair, imports / "hair__cloud-curls001.png", overwrite)
 
     accessory, draw = _new_layer()
     draw.ellipse((278, 304, 326, 352), fill="#fff3d1", outline=INK, width=5)
@@ -133,7 +133,7 @@ def create_artwork(project_root: Path, overwrite: bool = False) -> None:
         fill="#f3bd56",
         outline="#9d6d3e",
     )
-    _save(accessory, imports / "accessories__star-pin.png", overwrite)
+    _save(accessory, imports / "accessories__star-pin001.png", overwrite)
 
     icon = Image.new("RGBA", (256, 256), "#fff3d1")
     icon_draw = ImageDraw.Draw(icon)

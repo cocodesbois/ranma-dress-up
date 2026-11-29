@@ -43,7 +43,8 @@ Vue component, renderer or asset tool needs project-specific edits.
 
 `src/data/sprite-catalog.ts` defines the scene, base character and catalog
 records. The checked-in sample starts with the scene and body only. Its
-independent staging fixtures include both named items and numbered variants.
+staging folder has one complete outfit, with every wearable item numbered
+`001`.
 
 ## Artwork and imports
 
@@ -76,28 +77,25 @@ categories only when they reference an existing item in that category; new
 imports take precedence. `--outfit` can add a shared existing item to a
 numbered group or create a separate named preset.
 
-The `starter-assets-numbered` fixture includes `tops__sun-shirt028.png` and
-`bottoms__leaf-skirt028.png`, alongside unnumbered items. From the project root,
-preflight the automatic `028` group and a separate named `sunny-day` preset in
-one import. The numbered preset selects the new numbered top and bottom while
-sharing the imported `cloud-curls` hair and `star-pin` accessory; the named
-preset selects the corresponding unnumbered items:
+The `starter-assets` fixture contains the four pieces of one outfit, all
+numbered `001`. From the project root, preflight the automatic `001` group
+and an explicit named `sunny-day` preset using the same imported items:
 
 ```powershell
-python scripts/prepare-sprites.py .\starter-assets-numbered --dry-run --update-catalog --outfit "028:hair=cloud-curls,accessories=star-pin" --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
+python scripts/prepare-sprites.py .\starter-assets --dry-run --update-catalog --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
 ```
 
-Confirm the plan lists preset `028` with `tops=sun-shirt028`,
-`bottoms=leaf-skirt028`, `hair=cloud-curls` and `accessories=star-pin`, plus
-the explicit named preset `sunny-day`. If a filename, item ID, output path or
-preset ID collides, rename the incoming item or choose an unused preset ID;
-never overwrite or reuse an existing record. Numeric IDs that normalize to the
-same number also collide.
+Confirm the plan lists preset `001` with all four items and `sunny-day` with
+those same item IDs. The named preset is an alternate explicit ID for this
+single sample look; it does not represent another clothing set. If a filename,
+item ID, output path or preset ID collides, rename the incoming item or choose
+an unused preset ID; never overwrite or reuse an existing record. Numeric IDs
+that normalize to the same number also collide.
 
 When the plan is correct, repeat the same command without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py .\starter-assets-numbered --update-catalog --outfit "028:hair=cloud-curls,accessories=star-pin" --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
+python scripts/prepare-sprites.py .\starter-assets --update-catalog --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
 ```
 
 The importer leaves staging PNGs unchanged, adds catalog entries and presets,
@@ -111,12 +109,13 @@ a collision. Keep original artwork backed up outside the staging folder.
 and optimized images; remove only files it identifies after confirming they are
 no longer used, then rerun validation.
 
-The existing named-preset path also works by itself. To try it without numbered
-grouping, use the unnumbered `starter-assets` fixture in a fresh scaffold:
+The explicit named-preset path also works by itself. In a fresh scaffold, use
+the same numbered fixture and omit `--update-catalog`; `--outfit` implies the
+catalog update while creating the named preset alongside the inferred `001`:
 
 ```powershell
-python scripts/prepare-sprites.py .\starter-assets --dry-run --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
-python scripts/prepare-sprites.py .\starter-assets --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
+python scripts/prepare-sprites.py .\starter-assets --dry-run --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
+python scripts/prepare-sprites.py .\starter-assets --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
 ```
 
 The explicit named preset path remains supported independently of numbered
