@@ -234,10 +234,11 @@ production build. Record actual maintainer evidence for Ranma parity and the
 second project's alignment, layer order, desktop/mobile layout, reset,
 download and offline behavior. Resolve or clearly list remaining blockers.
 
-**Acceptance:** All steps and their PRs are recorded, both projects work using
-their documented workflows, and required checks and visual evidence are
-available. Open a separate integration PR from `develop` to `main`; merge only
-after review and required checks. Template publication is a separate decision.
+**Acceptance:** All steps and their PRs are recorded, and both projects have
+been exercised using their documented workflows. Visual evidence or explicit
+maintainer deferral is recorded below. Open a separate integration PR from
+`develop` to `main`; merge only after review and required checks. Template
+publication is a separate decision.
 
 ### Review and evidence (2026-11-29)
 
@@ -263,9 +264,8 @@ after review and required checks. Template publication is a separate decision.
   and offline behavior. Installation and update behavior also remain pending
   from Step 6. Record the reviewer, date, environment and results when actually
   checked; no maintainer browser evidence was supplied for this review.
-- **Integration blocked:** Do not open the separate `develop` to `main` PR
-  until the required evidence is available and the Step 8 PR is merged. Review
-  and required checks must precede any merge; template publication is separate.
+- At this review, integration was blocked pending the evidence above. The
+  maintainer subsequently deferred the remaining checks as recorded below.
 
 ### Maintainer feedback (2026-11-29)
 
@@ -285,7 +285,15 @@ after review and required checks. Template publication is a separate decision.
   background warnings; the sample had 8 lint warnings. The sample test checks
   its new composition order, but does not replace visual verification.
 - The earlier broad assessment does not establish that reset, PNG download or
-  offline behavior were individually checked. Ranma parity and required
-  browser checks without explicit results remain pending, as do installation,
-  offline reload and update behavior. Integration remains blocked on this
-  evidence and on the follow-up being merged into `develop`.
+  offline behavior were individually checked. Ranma parity and browser checks
+  without explicit results, installation, offline reload and update behavior
+  remain unverified. PR #105 was merged into `develop`.
+
+### Integration decision (2026-11-29)
+
+The maintainer explicitly chose to finalize despite unverified mobile behavior
+and deferred remaining fixes to a future session. The outstanding browser,
+visual and PWA checks above are deferred, not passed; the sample's corrected
+layer order has not been visually reverified. This decision removes those
+checks as a blocker to the integration PR. Review and required CI checks still
+precede merging; the integration PR is not an authorization to merge.
