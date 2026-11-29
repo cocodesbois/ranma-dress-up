@@ -266,3 +266,26 @@ after review and required checks. Template publication is a separate decision.
 - **Integration blocked:** Do not open the separate `develop` to `main` PR
   until the required evidence is available and the Step 8 PR is merged. Review
   and required checks must precede any merge; template publication is separate.
+
+### Maintainer feedback (2026-11-29)
+
+- The maintainer reported that the Sunny Paper Doll app is okay and its
+  positions are correct, but its layer order is wrong. The coordinating
+  session reported checks in Chrome on desktop and mobile emulation; the
+  precise interactions and viewport sizes were not provided.
+- The sample previously drew bottoms before the body, hiding the skirt behind
+  it. [PR #105](https://github.com/cocodesbois/ranma-dress-up/pull/105) puts
+  bottoms after the body. Existing generated copies
+  retain their own `src/data/project.ts`; move the `bottoms` entry after
+  `base` there or create a fresh scaffold to pick up the fix. Maintainer
+  verification of the corrected order remains pending.
+- On the follow-up, Ranma and a newly generated sample both passed lint,
+  formatting, typecheck, tests, catalog validation, optimized-sprite check and
+  production build. Ranma had 11 lint warnings and the existing unused
+  background warnings; the sample had 8 lint warnings. The sample test checks
+  its new composition order, but does not replace visual verification.
+- The earlier broad assessment does not establish that reset, PNG download or
+  offline behavior were individually checked. Ranma parity and required
+  browser checks without explicit results remain pending, as do installation,
+  offline reload and update behavior. Integration remains blocked on this
+  evidence and on the follow-up being merged into `develop`.
