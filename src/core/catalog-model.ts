@@ -6,6 +6,67 @@
 
 import type { Catalog, CategoryId, Item, Look, OutfitPreset, ProjectData } from "../types";
 
+/** Validate that the scene draw order contains the base and every category exactly once. */
+export function validateProjectComposition(
+  catalog: Catalog,
+  composition: ProjectData["composition"],
+): void {
+  if (!composition || !Array.isArray(composition.layers)) {
+    throw new Error("Project composition layers must be an array.");
+  }
+
+  const categoryIds = new Set(catalog.categories.map(({ id }) => id));
+  const seenCategories = new Set<string>();
+  let baseCount = 0;
+  for (const [index, layer] of composition.layers.entries()) {
+    if (!layer || typeof layer !== "object") {
+      throw new Error(`Invalid project composition entry at position ${index + 1}.`);
+    }
+    if (layer.type === "base") {
+      baseCount += 1;
+      if (baseCount > 1) {
+        throw new Error("Project composition must include the base exactly once.");
+      }
+      continue;
+    }
+    if (layer.type !== "category" || typeof layer.category !== "string") {
+      throw new Error(`Invalid project composition entry at position ${index + 1}.`);
+    }
+    if (!categoryIds.has(layer.category)) {
+      throw new Error(`Unknown category "${layer.category}" in project composition.`);
+    }
+    if (seenCategories.has(layer.category)) {
+      throw new Error(`Category "${layer.category}" is duplicated in project composition.`);
+    }
+    seenCategories.add(layer.category);
+  }
+  if (baseCount !== 1) {
+    throw new Error("Project composition must include the base exactly once.");
+  }
+  for (const { id } of catalog.categories) {
+    if (!seenCategories.has(id)) {
+      throw new Error(`Category "${id}" is missing from project composition.`);
+    }
+  }
+
+  const shadow = composition.shadow;
+  if (
+    shadow !== undefined &&
+    (typeof shadow !== "object" ||
+      shadow === null ||
+      !Number.isFinite(shadow.x) ||
+      !Number.isFinite(shadow.y) ||
+      !Number.isFinite(shadow.radiusX) ||
+      !Number.isFinite(shadow.radiusY) ||
+      shadow.radiusX <= 0 ||
+      shadow.radiusY <= 0 ||
+      typeof shadow.fillStyle !== "string" ||
+      !shadow.fillStyle.trim())
+  ) {
+    throw new Error("Project composition shadow must have finite geometry and a fill style.");
+  }
+}
+
 function validateWardrobeRules(catalog: Catalog): [CategoryId, CategoryId][] {
   if (!Array.isArray(catalog.categories)) {
     throw new Error("Catalog categories must be an array.");
@@ -296,6 +357,7 @@ export function requireDefaultOutfitLook(
  */
 export function resolveProjectDefaults(project: ProjectData, outfitPresets: OutfitPreset[]) {
   const { catalog, defaults } = project;
+  validateProjectComposition(catalog, project.composition);
   if (!catalog.categories.some(({ id }) => id === defaults.initialCategory)) {
     throw new Error(
       `Project initial category "${defaults.initialCategory}" is not present in the catalog.`,

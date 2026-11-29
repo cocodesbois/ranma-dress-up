@@ -19,7 +19,7 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 ## Sprite asset constraints
 
-1. `assets/sprites/*.png` are the Photoshop exports and the source of truth. They all share the same canvas size (the Photoshop document). Never resize, crop or rewrite them with tooling.
+1. `assets/sprites/*.png` are the Photoshop exports and the source of truth. All source layers within one project share its canvas size and pose; separate projects may use different document dimensions. Never resize, crop or rewrite them with tooling.
 2. The app loads `images/optimized/*.webp` at runtime (generated under `public/images/optimized/`). Offsets in document pixels are in `src/data/sprite-manifest.ts`, keyed by the PNG path (`items[*].source`). Both the WebP files and the manifest are generated: commit them, never edit them by hand.
 3. Every PNG must have an up-to-date manifest entry. `python scripts/optimize-sprites.py --check` verifies this and runs in the Pages workflow. Run `python scripts/optimize-sprites.py` after adding or changing a PNG (`prepare-sprites.py` already does).
 4. Files whose name starts with `background` are never cropped; the preview shows the full image.
@@ -30,7 +30,9 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 1. The canvas shows the whole Photoshop document. Its drawing units are `catalog.base.placement.scale` times document pixels, with the document's top-left corner at (0, 0); the aspect ratio comes from `manifest.document`.
 2. An item is drawn at `placement.x - placement.regX * scale + sprite.x * scale - origin`, where `sprite.x` is the crop offset from the manifest and `origin` derives from the base placement. Items are expected to use the shared placement; a different placement shifts only that item.
-3. The floor shadow is defined in document pixels in `canvas-renderer.ts`. Adjust it there if the base character moves on the document.
+3. Project composition in `src/data/project.ts` may define a floor shadow in
+   document pixels or omit it. The scene configuration validates finite
+   coordinates, positive radii and a nonempty fill style.
 4. `imageSmoothingQuality` is set to `"high"` in `paintOutfit` because the context state is reset whenever the canvas is resized.
 5. The download button saves `exportPreview()`, not the visible canvas: the look is painted again on an offscreen canvas of fixed width (2400 px, capped at the decoded sprites' resolution, `manifest.document` aspect ratio). The saved PNG therefore does not depend on the window size or the device pixel ratio. Painting goes through `paintOutfit` for both, so the composition cannot differ.
 
@@ -50,9 +52,19 @@ Use this file as the source of truth for data and behavior constraints when chan
    - `gloves` and `bracelets` clear each other
    - `aprons` has no exclusions and can be selected or removed independently
 3. A category whose images only partly load still shows the loaded items, plus an alert with a "Try again" button for the others. Items whose sprite is not loaded are never offered, because they could not be drawn. Only the scene, the base character and the current look are required at startup.
-4. `catalog.categories` defines wardrobe display order. `layerOrder` in `src/data/layer-order.ts` is still the current Ranma draw order:
+4. `catalog.categories` defines wardrobe display order. The ordered composition
+   in `src/data/project.ts` defines the Ranma draw order:
    `bras → slips → tights → bodysuits → pants → tops → gloves → jumpsuits → shoes → dresses → aprons → hair → hats → glasses → necklace → bracelets → accessories`.
-   Dresses and jumpsuits render over shoes so their hems can hide them where appropriate. Aprons and pinafores render over clothing, below hair. The renderer still uses this Ranma-specific list pending Step 4. To add a category to Ranma, add it to `layerOrder` at its draw position, then to `categories` in the catalog (label and tab position).
+   The body entry can appear before or after categories. Dresses and jumpsuits
+   render over shoes so their hems can hide them where appropriate. Aprons and
+   pinafores render over clothing, below hair. Each category and the body must
+   appear exactly once; runtime validation rejects missing, duplicate or unknown
+   entries. Add a category both to `categories` and to this composition at its
+   draw position.
+
+5. The renderer sets `--document-ratio` and `--document-aspect-ratio` from the
+   generated manifest. Responsive preview layout and canvas rendering therefore
+   use the same document geometry.
 
 ## Garment classification and imports
 

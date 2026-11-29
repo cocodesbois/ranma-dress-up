@@ -5,8 +5,7 @@
  * plus browser canvas/media APIs; exports createCanvasRenderer.
  * @module render/canvas-renderer
  */
-import { layerOrder } from "../data/layer-order";
-import type { Catalog, Layer, Look, Sprite, SpriteManifest } from "../types";
+import type { Catalog, Layer, Look, ProjectData, Sprite, SpriteManifest } from "../types";
 
 /**
  * Configure the canvas geometry and fixed layer order without loading images.
@@ -16,6 +15,7 @@ export function createCanvasRenderer({
   preview,
   catalog,
   manifest,
+  composition,
   getSprite,
   getOutfit,
   isPreviewReady,
@@ -23,6 +23,7 @@ export function createCanvasRenderer({
   preview: HTMLCanvasElement;
   catalog: Catalog;
   manifest: SpriteManifest;
+  composition: ProjectData["composition"];
   getSprite: (item: { source: string }) => Sprite | undefined;
   getOutfit: () => Readonly<Look>;
   isPreviewReady: () => boolean;
@@ -40,21 +41,20 @@ export function createCanvasRenderer({
   // document pixels, with the document's top-left corner at (0, 0).
   const documentWidth = manifest.document.width;
   const documentHeight = manifest.document.height;
+  // The responsive layout uses the same manifest geometry as the canvas.
+  const rootStyle = preview.ownerDocument.documentElement.style;
+  rootStyle.setProperty("--document-ratio", String(documentWidth / documentHeight));
+  rootStyle.setProperty("--document-aspect-ratio", `${documentWidth} / ${documentHeight}`);
   const stageScale = catalog.base.placement.scale;
   const previewWidth = documentWidth * stageScale;
   const previewHeight = documentHeight * stageScale;
   const originX = catalog.base.placement.x - catalog.base.placement.regX * stageScale;
   const originY = catalog.base.placement.y - catalog.base.placement.regY * stageScale;
-  // Soft floor shadow under the character, in document pixels.
-  const shadow = { x: 3700, y: 5587, radiusX: 806, radiusY: 104 };
-
   const itemsById = new Map(catalog.items.map((item) => [item.id, item]));
   let lastPreviewSize: { width: number; height: number; pixelRatio: number } | undefined;
   let watchingDevicePixelRatio = false;
   let watchedMediaQuery: MediaQueryList | undefined;
   let devicePixelRatioListener: (() => void) | undefined;
-
-  preview.style.aspectRatio = `${documentWidth} / ${documentHeight}`;
 
   function requireSprite(item: { source: string }): Sprite {
     const sprite = getSprite(item);
@@ -78,7 +78,7 @@ export function createCanvasRenderer({
   }
 
   /**
-   * Paint background, floor shadow, base and selected wearables in fixed order, in stage
+   * Paint background, optional floor shadow and project-ordered layers in stage
    * units: the caller sets the context transform.
    * @throws If a selected item is unknown or its image is not loaded.
    */
@@ -88,24 +88,28 @@ export function createCanvasRenderer({
     context.clearRect(0, 0, previewWidth, previewHeight);
     drawBackground(context);
 
-    context.fillStyle = "rgba(65, 47, 39, 0.14)";
-    context.beginPath();
-    context.ellipse(
-      shadow.x * stageScale,
-      shadow.y * stageScale,
-      shadow.radiusX * stageScale,
-      shadow.radiusY * stageScale,
-      0,
-      0,
-      Math.PI * 2,
-    );
-    context.fill();
-
-    drawItem(context, catalog.base);
-
+    const shadow = composition.shadow;
+    if (shadow) {
+      context.fillStyle = shadow.fillStyle;
+      context.beginPath();
+      context.ellipse(
+        shadow.x * stageScale,
+        shadow.y * stageScale,
+        shadow.radiusX * stageScale,
+        shadow.radiusY * stageScale,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    }
     const outfit = getOutfit();
-    for (const category of layerOrder) {
-      const selectedId = outfit[category];
+    for (const layer of composition.layers) {
+      if (layer.type === "base") {
+        drawItem(context, catalog.base);
+        continue;
+      }
+      const selectedId = outfit[layer.category];
       if (!selectedId) {
         continue;
       }

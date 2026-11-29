@@ -84,6 +84,20 @@ function setup({
       items,
     },
     manifest: manifest(size.width, size.height, scale),
+    composition: {
+      layers: [
+        { type: "base" },
+        { type: "category", category: "tops" },
+        { type: "category", category: "hair" },
+      ],
+      shadow: {
+        x: 20,
+        y: 40,
+        radiusX: 10,
+        radiusY: 4,
+        fillStyle: "rgba(0, 0, 0, 0.1)",
+      },
+    },
     getSprite: (item) => ({
       image: { src: item.source } as HTMLImageElement,
       x: 0,
@@ -98,7 +112,12 @@ function setup({
   return { renderer, preview, previewContext, exports, createElement };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  for (const property of ["--document-ratio", "--document-aspect-ratio"]) {
+    document.documentElement.style.removeProperty(property);
+  }
+});
 
 describe("fixed-size export", () => {
   it("does not redraw when a resize notification leaves the backing size unchanged", () => {
@@ -174,10 +193,19 @@ describe("fixed-size export", () => {
   });
 
   it("never exceeds the decoded sprites' own resolution", async () => {
-    const { renderer, exports } = setup({ document: { width: 1000, height: 500 }, scale: 0.5 });
+    const { renderer, exports, preview } = setup({
+      document: { width: 1000, height: 500 },
+      scale: 0.5,
+    });
     await renderer.exportPreview();
     expect(exports[0].width).toBe(500);
     expect(exports[0].height).toBe(250);
+    expect(preview.ownerDocument.documentElement.style.getPropertyValue("--document-ratio")).toBe(
+      "2",
+    );
+    expect(
+      preview.ownerDocument.documentElement.style.getPropertyValue("--document-aspect-ratio"),
+    ).toBe("1000 / 500");
   });
 
   it("maps stage units onto the export canvas", async () => {
@@ -204,6 +232,23 @@ describe("fixed-size export", () => {
     expect(exports[0].context.ellipse).toHaveBeenCalledOnce();
     expect(previewContext.drawImage).not.toHaveBeenCalled();
     expect(previewContext.setTransform).not.toHaveBeenCalled();
+  });
+
+  it("uses the same scene composition for the preview and exported PNG", async () => {
+    const { renderer, previewContext, exports } = setup();
+    renderer.drawOutfit();
+    const previewLayers = previewContext.drawImage.mock.calls.map(
+      ([image]) => (image as HTMLImageElement).src,
+    );
+
+    await renderer.exportPreview();
+
+    const exportLayers = exports[0].context.drawImage.mock.calls.map(
+      ([image]) => (image as HTMLImageElement).src,
+    );
+    expect(exportLayers).toEqual(previewLayers);
+    expect(exports[0].context.ellipse).toHaveBeenCalledOnce();
+    expect(previewContext.ellipse).toHaveBeenCalledOnce();
   });
 
   it("resolves with the PNG blob, or null when the browser cannot encode it", async () => {

@@ -43,6 +43,9 @@ describe("preview construction", () => {
     const createPreview = createPreviewFactory({
       catalog,
       manifest: manifest(),
+      composition: {
+        layers: [{ type: "base" }, { type: "category", category: "tops" }],
+      },
       outfitPresets: [],
       defaultOutfit: {},
       initialCategory: "tops",
