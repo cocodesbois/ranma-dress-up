@@ -34,6 +34,8 @@ function createCatalog(): Catalog {
       id,
       label: id,
     })),
+    requiredCategories: ["hair"],
+    requiredCategoryGroups: [clothingCategories],
     items: [
       item("shared-hair", "hair"),
       ...clothingCategories.map((category) => item(`${category}-item`, category)),
@@ -76,8 +78,9 @@ describe("published catalog constraints", () => {
     expect(clothingCategories.some((category) => Boolean(outfit.items[category]))).toBe(true);
     for (const [category, itemId] of Object.entries(outfit.items)) {
       expect(categoryIds).toContain(category);
-      expect(itemsById.has(itemId), itemId).toBe(true);
-      expect(required(itemsById.get(itemId)).category).toBe(category);
+      const id = required(itemId);
+      expect(itemsById.has(id), id).toBe(true);
+      expect(required(itemsById.get(id)).category).toBe(category);
     }
   });
 
@@ -169,23 +172,140 @@ describe("createOutfitPresets", () => {
   });
 
   it.each([
-    ["missing hair", { tops: "tops-item" }],
-    ["missing clothing", { hair: "shared-hair" }],
-    ["accessory only", { hair: "shared-hair", hats: "hat" }],
-    ["apron only", { hair: "shared-hair", aprons: "apron" }],
-    ["empty look", {}],
-  ])("rejects an incomplete outfit: %s", (_name, items) => {
+    ["missing hair", { tops: "tops-item" }, 'Required category "hair" must have a selected item.'],
+    [
+      "missing clothing",
+      { hair: "shared-hair" },
+      'At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
+    ],
+    [
+      "accessory only",
+      { hair: "shared-hair", hats: "hat" },
+      'At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
+    ],
+    [
+      "apron only",
+      { hair: "shared-hair", aprons: "apron" },
+      'At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
+    ],
+    [
+      "empty look",
+      {},
+      'Required category "hair" must have a selected item. At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
+    ],
+  ])("rejects an incomplete outfit: %s", (_name, items, error) => {
     const input = createCatalog();
     input.outfits[0].items = items;
     expect(() => createOutfitPresets(input)).toThrow(
-      'Outfit "005" must include hair and a clothing item.',
+      `Outfit "005" does not satisfy wardrobe requirements: ${error}`,
     );
   });
 
-  it.each(clothingCategories)("accepts hair with %s as the only clothing category", (category) => {
+  it.each(clothingCategories)(
+    "accepts hair with %s as the only required alternative",
+    (category) => {
+      const input = createCatalog();
+      input.outfits[0].items = { hair: "shared-hair", [category]: `${category}-item` };
+      expect(createOutfitPresets(input)[0].look[category]).toBe(`${category}-item`);
+    },
+  );
+
+  it("supports a project with different categories and no requirements", () => {
     const input = createCatalog();
-    input.outfits[0].items = { hair: "shared-hair", [category]: `${category}-item` };
-    expect(createOutfitPresets(input)[0].look[category]).toBe(`${category}-item`);
+    input.categories = [
+      { id: "wig", label: "Wig" },
+      { id: "cape", label: "Cape" },
+    ];
+    input.items = [item("wig-item", "wig"), item("cape-item", "cape")];
+    input.outfits = [{ id: "custom", label: "Custom", items: { cape: "cape-item" } }];
+    input.requiredCategories = [];
+    input.requiredCategoryGroups = [];
+
+    expect(createOutfitPresets(input)[0].look).toEqual({
+      wig: null,
+      cape: "cape-item",
+    });
+  });
+
+  it("validates category uniqueness and references at runtime", () => {
+    const input = createCatalog();
+    input.categories.push({ id: "hair", label: "Duplicate hair" });
+    expect(() => createOutfitPresets(input)).toThrow("Category ID is missing or duplicated: hair.");
+
+    const unknownRequirement = createCatalog();
+    unknownRequirement.requiredCategories = ["unknown"];
+    expect(() => createOutfitPresets(unknownRequirement)).toThrow(
+      'Unknown required category "unknown".',
+    );
+
+    const unknownGroup = createCatalog();
+    unknownGroup.requiredCategoryGroups = [["unknown"]];
+    expect(() => createOutfitPresets(unknownGroup)).toThrow(
+      'Unknown category "unknown" in required category group 1.',
+    );
+
+    const emptyGroup = createCatalog();
+    emptyGroup.requiredCategoryGroups = [[]];
+    expect(() => createOutfitPresets(emptyGroup)).toThrow(
+      "Required category group 1 must not be empty.",
+    );
+
+    const malformedRules = createCatalog();
+    Object.assign(malformedRules, { requiredCategories: null });
+    expect(() => createOutfitPresets(malformedRules)).toThrow(
+      "Catalog requiredCategories must be an array.",
+    );
+  });
+
+  it("rejects duplicated item and outfit IDs", () => {
+    const duplicateItem = createCatalog();
+    duplicateItem.items.push({ ...duplicateItem.items[0] });
+    expect(() => createOutfitPresets(duplicateItem)).toThrow(
+      "Item ID is missing or duplicated: shared-hair.",
+    );
+
+    const duplicateOutfit = createCatalog();
+    duplicateOutfit.outfits.push({ ...duplicateOutfit.outfits[0] });
+    expect(() => createOutfitPresets(duplicateOutfit)).toThrow(
+      "Outfit ID is missing or duplicated: 005.",
+    );
+  });
+
+  it("rejects conflicting and unsatisfiable requirements", () => {
+    const conflicting = createCatalog();
+    conflicting.requiredCategories = ["tops", "pants"];
+    conflicting.incompatibleCategories = [["tops", "pants"]];
+    expect(() => createOutfitPresets(conflicting)).toThrow(
+      'Required categories "tops" and "pants" are mutually exclusive.',
+    );
+
+    const unsatisfiable = createCatalog();
+    unsatisfiable.requiredCategories = ["hair"];
+    unsatisfiable.requiredCategoryGroups = [["tops", "pants"]];
+    unsatisfiable.incompatibleCategories = [
+      ["hair", "tops"],
+      ["hair", "pants"],
+    ];
+    expect(() => createOutfitPresets(unsatisfiable)).toThrow(
+      "Wardrobe requirements cannot be satisfied with the declared incompatible categories.",
+    );
+  });
+
+  it("rejects duplicate category and incompatibility declarations", () => {
+    const duplicateRequired = createCatalog();
+    duplicateRequired.requiredCategories = ["hair", "hair"];
+    expect(() => createOutfitPresets(duplicateRequired)).toThrow(
+      'Required category "hair" is declared more than once.',
+    );
+
+    const duplicatePair = createCatalog();
+    duplicatePair.incompatibleCategories = [
+      ["tops", "pants"],
+      ["pants", "tops"],
+    ];
+    expect(() => createOutfitPresets(duplicatePair)).toThrow(
+      "Duplicate incompatibleCategories entry",
+    );
   });
 
   it.each(["jumpsuits", "dresses", "tops"] as const)(
@@ -220,9 +340,7 @@ describe("preset lookup", () => {
   it("requires a default look while preserving preferred and fallback selection", () => {
     expect(requireDefaultOutfitLook(presets, "alternate")).toBe(presets[1].look);
     expect(requireDefaultOutfitLook(presets, "missing")).toBe(presets[0].look);
-    expect(() => requireDefaultOutfitLook([])).toThrow(
-      "No complete outfits with a hairstyle are available.",
-    );
+    expect(() => requireDefaultOutfitLook([])).toThrow("No complete outfits are available.");
   });
 
   it("resolves declared project defaults and rejects missing references", () => {

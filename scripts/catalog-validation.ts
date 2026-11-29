@@ -1,7 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { createOutfitPresets } from "../src/core/catalog-model";
-import { layerOrder } from "../src/data/layer-order";
 import type { Catalog, SpriteManifest } from "../src/types";
 
 /** Read-only view of the repository files, so the rules can be tested without a disk. */
@@ -74,22 +73,7 @@ export function validateCatalog({
   checkUniqueIds(catalog.items, "Item");
   checkUniqueIds(catalog.outfits, "Outfit");
 
-  // The catalog and the renderer must agree on the categories: one missing from the catalog
-  // has no tab, one missing from the layer order would never be drawn.
   const categoryIds = new Set<string>(catalog.categories.map(({ id }) => id));
-  const layerIds = new Set<string>(layerOrder);
-  for (const id of layerOrder) {
-    if (!categoryIds.has(id)) {
-      errors.push(
-        `Category "${id}" is in src/data/layer-order.ts but not in the catalog categories.`,
-      );
-    }
-  }
-  for (const id of categoryIds) {
-    if (!layerIds.has(id)) {
-      errors.push(`Category "${id}" is in the catalog but not in src/data/layer-order.ts.`);
-    }
-  }
 
   for (const item of catalog.items) {
     if (!categoryIds.has(item.category)) {

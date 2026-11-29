@@ -1,5 +1,5 @@
 /**
- * Author-maintained catalog of layers, categories and outfit mappings.
+ * Author-maintained catalog of layers, categories, wardrobe rules and outfit mappings.
  * Depends on shared data contracts; exports the catalog as the default value.
  * Source paths are stable manifest keys, not browser image URLs.
  * @module data/sprite-catalog
@@ -45,6 +45,10 @@ const catalog: Catalog = {
     { id: "necklace", label: "Necklace" },
     { id: "bracelets", label: "Bracelets" },
     { id: "accessories", label: "Accessories" },
+  ],
+  requiredCategories: ["hair"],
+  requiredCategoryGroups: [
+    ["bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants"],
   ],
   // Categories that cannot be worn together: choosing an item in one removes the item chosen
   // in the other. Each pair works both ways, and outfits are validated against it.

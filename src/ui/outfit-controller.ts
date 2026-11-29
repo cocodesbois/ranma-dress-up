@@ -35,23 +35,42 @@ export function createOutfitController({
   canvasRenderer: ReturnType<typeof createCanvasRenderer>;
   onError: (error: unknown) => void;
 }) {
-  /** Select a loaded item in the active category and clear exclusive selections. */
+  /** Select a loaded item while preserving required categories and clearing exclusions. */
   function selectItem(item: Item) {
+    const category = appState.getActiveCategory();
+    const nextOutfit = { ...appState.getOutfit() };
+    for (const excluded of catalogModel.getExcludedCategories(catalog, category)) {
+      nextOutfit[excluded] = null;
+    }
+    nextOutfit[category] = item.id;
+    const requirementErrors = catalogModel.getLookRequirementErrors(catalog, nextOutfit);
+    if (requirementErrors.length) {
+      statusController.setStatusMessage(`Cannot select ${item.label}: ${requirementErrors[0]}`, {
+        isError: true,
+      });
+      return;
+    }
+
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
-    appState.clearOutfitItems(
-      catalogModel.getExcludedCategories(catalog, appState.getActiveCategory()),
-    );
-    appState.setOutfitItem(appState.getActiveCategory(), item.id);
+    appState.setOutfit(nextOutfit);
     canvasRenderer.drawOutfit();
     statusController.setStatusMessage(`${item.label} selected.`);
   }
 
-  /** Clear the active category; the wardrobe UI does not offer this for hair. */
+  /** Clear the active category only when configured requirements remain satisfied. */
   function removeActiveCategoryItem() {
+    const category = appState.getActiveCategory();
+    const nextOutfit = { ...appState.getOutfit(), [category]: null };
+    const requirementErrors = catalogModel.getLookRequirementErrors(catalog, nextOutfit);
+    if (requirementErrors.length) {
+      statusController.setStatusMessage(requirementErrors[0], { isError: true });
+      return;
+    }
+
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
-    appState.setOutfitItem(appState.getActiveCategory(), null);
+    appState.setOutfit(nextOutfit);
     canvasRenderer.drawOutfit();
     statusController.setStatusMessage("Item removed.");
   }

@@ -8,9 +8,11 @@ Use this file as the source of truth for data and behavior constraints when chan
    Every key in `outfits[*].items` must match an existing category ID.
 2. `items[*].id` values are globally unique and are the only valid references in outfits.
 3. For every outfit mapping (`{ category: itemId }`), the referenced item must exist and its `item.category` must equal the mapping key category.
-4. Every outfit must include:
-   - `hair` (mandatory), and
-   - at least one clothing category among: `bodysuits`, `jumpsuits`, `bras`, `slips`, `tights`, `tops`, `dresses`, `pants`. `aprons` is an optional overlay and does not satisfy this requirement alone.
+4. `requiredCategories` lists categories every outfit must select;
+   `requiredCategoryGroups` lists groups where each outfit must select at least
+   one category. Both may be empty. Every reference must name a declared
+   category, groups must be nonempty and contain unique IDs, and the combined
+   requirements must be satisfiable with the incompatibility pairs.
 5. Outfit IDs and image filenames are independent. Do not infer item filenames from outfit IDs.
 6. Keep shared item IDs reused across outfits instead of duplicating catalog items.
 7. `incompatibleCategories` is a list of `[categoryA, categoryB]` pairs of category IDs that cannot be worn together. Both IDs must exist, a pair works in both directions, and no outfit may contain items from both categories of a pair (`createOutfitPresets` throws otherwise).
@@ -34,10 +36,11 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 ## Runtime/UI constraints (`src/ui/outfit-controller.ts`, `src/ui/wardrobe-island.vue`)
 
-1. Hair is mandatory in presets and user flows:
-   - Presets without hair throw during startup (`createOutfitPresets` validation).
-   - The Hair category does not render a `None` button, so users cannot remove hair interactively.
-2. Mutual exclusivity rules when selecting an item manually come from `catalog.incompatibleCategories` through `getExcludedCategories` (not from controller code). The current pairs give:
+1. Required category behavior comes from the project's `requiredCategories` and
+   `requiredCategoryGroups`: preset validation and the None control use the same
+   requirements, and manual selections are rejected if exclusions would break
+   them. Reset restores a validated preset look.
+2. Mutual exclusivity rules when selecting an item manually come from `catalog.incompatibleCategories` through `getExcludedCategories` (not from controller code). Ranma's current pairs give:
    - `bodysuits` clears `tops`, `pants`, `dresses`, `slips`, `jumpsuits`
    - `slips` clears `bodysuits`
    - `tops` clears `bodysuits`, `dresses`
@@ -47,9 +50,9 @@ Use this file as the source of truth for data and behavior constraints when chan
    - `gloves` and `bracelets` clear each other
    - `aprons` has no exclusions and can be selected or removed independently
 3. A category whose images only partly load still shows the loaded items, plus an alert with a "Try again" button for the others. Items whose sprite is not loaded are never offered, because they could not be drawn. Only the scene, the base character and the current look are required at startup.
-4. `layerOrder` in `src/data/layer-order.ts` is the single list of categories and their draw order, and must stay coherent with visual composition:
-   `bras → slips → tights → bodysuits → pants → tops → shoes → jumpsuits → dresses → aprons → hair → hats → necklace → bracelets → accessories`.
-   Dresses and jumpsuits render over shoes so their hems can hide them where appropriate. Aprons and pinafores render over clothing, below hair. The `CategoryId` type is derived from this list, so an item, an outfit or an incompatible pair cannot use a category that is missing from it, and the renderer draws every category. To add a category: add it to `layerOrder` at its draw position, then to `categories` in the catalog (label and tab position).
+4. `catalog.categories` defines wardrobe display order. `layerOrder` in `src/data/layer-order.ts` is still the current Ranma draw order:
+   `bras → slips → tights → bodysuits → pants → tops → gloves → jumpsuits → shoes → dresses → aprons → hair → hats → glasses → necklace → bracelets → accessories`.
+   Dresses and jumpsuits render over shoes so their hems can hide them where appropriate. Aprons and pinafores render over clothing, below hair. The renderer still uses this Ranma-specific list pending Step 4. To add a category to Ranma, add it to `layerOrder` at its draw position, then to `categories` in the catalog (label and tab position).
 
 ## Garment classification and imports
 
@@ -61,15 +64,15 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 - `src/main.ts` wires dependencies and mounts Vue; `src/ui/app-view.vue` presents the shell and `src/ui/use-app-preview.ts` owns the canvas lifecycle, startup and download action. Core modules stay independent of the DOM. `src/core/state-store.ts` owns the Vue-reactive state; Vue regions receive its readonly state view while actions remain the mutation API. See [architecture](../docs/architecture.md) for the full flow.
 - Document each runtime module's role, dependencies and exports in its JSDoc header, and keep public function contracts current. Do not repeat TypeScript types in JSDoc tags (`@param {string} id`): the signature is the contract, and `tests/source-conventions.test.ts` rejects typed tags. Keep descriptions, as in `@param id - What it identifies`.
-- Shared types live in `src/types.ts`: `Catalog`, `ProjectData`, `Item`, `Outfit`, `Look` and supporting geometry/preset/manifest types. `src/data/project.ts` binds the catalog to the preferred preset and initial category for one build; both references must exist in the catalog at startup. The initial category is also restored by Reset. Use type-only imports where appropriate.
+- Shared types live in `src/types.ts`: `Catalog`, `ProjectData`, `Item`, `Outfit`, `Look` and supporting geometry/preset/manifest types. Category IDs are project data and are checked at runtime against the catalog. `src/data/project.ts` binds the catalog to the preferred preset and initial category for one build; both references must exist in the catalog at startup. The initial category is also restored by Reset. Use type-only imports where appropriate.
 - `vue-tsc` checks application TypeScript and `.vue` templates in strict, no-emit mode; `tsconfig.node.json` checks the Node catalog validator and `tsconfig.test.json` checks the tests.
-- Run `npm run typecheck` when changing data or contracts. Structural types do not replace runtime validation of IDs, required hair/clothing or catalog tests.
-- Run `npm run validate:catalog` to check catalog IDs, that the catalog categories match `src/data/layer-order.ts`, outfit rules, source and optimized sprite files, thumbnails and their crops (whole pixels, inside the document, overlapping the sprite), and files that nothing refers to (unused source images, thumbnails or optimized images fail; an unused `background*` image only warns). The rules live in `scripts/catalog-validation.ts` and are tested in `tests/catalog-validation.test.ts`. The Pages workflow runs this check on every pull request and deployment.
+- Run `npm run typecheck` when changing data or contracts. Structural types do not replace runtime validation of IDs, required categories/groups, incompatibilities or catalog tests.
+- Run `npm run validate:catalog` to check catalog IDs, project wardrobe rules, source and optimized sprite files, thumbnails and their crops (whole pixels, inside the document, overlapping the sprite), and files that nothing refers to (unused source images, thumbnails or optimized images fail; an unused `background*` image only warns). The rules live in `scripts/catalog-validation.ts` and are tested in `tests/catalog-validation.test.ts`. The Pages workflow runs this check on every pull request and deployment.
 - Preserve generated documentation by editing the template in `scripts/sprite_optimize.py`, not just the manifest output. Do not put braces before the manifest object: Python readers locate the first JSON brace.
 
 ## Change checklist
 
-- When editing outfits, validate that each preset still includes `hair`.
+- When editing outfits or wardrobe rules, validate every preset against the project's required categories and groups.
 - When adding categories/items, update both data and any logic that depends on category IDs.
 - When adding or changing a sprite PNG, run `python scripts/optimize-sprites.py` and commit `public/images/optimized/` and `src/data/sprite-manifest.ts`; regenerate thumbnails if the item changed.
 - When changing exclusivity (`incompatibleCategories`) or draw order, update this document and the tests, and verify behavior in the browser.

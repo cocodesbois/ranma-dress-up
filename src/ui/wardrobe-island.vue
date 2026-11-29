@@ -7,6 +7,7 @@
  */
 
 import { computed, ref, watch } from "vue";
+import * as catalogModel from "../core/catalog-model";
 import type { Catalog, Category, Item, Sprite } from "../types";
 import type { Store } from "../core/state-store";
 import ItemThumbnail from "./item-thumbnail.vue";
@@ -142,7 +143,7 @@ function retryCategoryLoad() {
         </div>
 
         <button
-          v-if="activeCategory !== 'hair'"
+          v-if="catalogModel.canRemoveCategory(catalog, store.state.outfit, activeCategory)"
           type="button"
           class="item-card none-card"
           :class="{ 'is-selected': props.store.state.outfit[activeCategory] == null }"
