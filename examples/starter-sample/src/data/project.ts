@@ -13,8 +13,8 @@ const projectData: ProjectData = {
   defaults: projectConfig.defaults,
   composition: {
     layers: [
-      { type: "category", category: "bottoms" },
       { type: "base" },
+      { type: "category", category: "bottoms" },
       { type: "category", category: "tops" },
       { type: "category", category: "accessories" },
       { type: "category", category: "hair" },

@@ -15,8 +15,8 @@ describe("independent starter sample", () => {
       "tops",
     ]);
     expect(projectData.composition.layers).toEqual([
-      { type: "category", category: "bottoms" },
       { type: "base" },
+      { type: "category", category: "bottoms" },
       { type: "category", category: "tops" },
       { type: "category", category: "accessories" },
       { type: "category", category: "hair" },
