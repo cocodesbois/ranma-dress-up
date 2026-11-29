@@ -29,10 +29,34 @@ the sample configuration, and excludes Ranma source PNGs, generated images,
 icons and project data. It does not modify or delete any user files.
 
 The scaffold contains sample source art and an empty catalog. Install Pillow
-with `python -m pip install Pillow`, then add the sample wearables and preset
-with the documented importer dry run and apply command in the generated
-README. Then run icon generation, asset checks, type checking, tests, catalog
-validation and the Vite build before trying `npm run dev`.
+with `python -m pip install Pillow`, then follow its generated `README.md` to
+dry-run and apply the numbered `028` group and the separate named `sunny-day`
+preset. The numbered preset shares the sample hair and accessory items; the
+named preset uses the unnumbered sample clothes.
+
+The starter config owns its numbered-import filename aliases, trigger
+categories and defaults. The sample config has no aliases or defaults, and
+uses `bottoms` and `tops` as triggers. Only newly imported numbered groups
+containing a trigger become presets. Defaults fill missing categories only
+when the referenced item already exists in that category; new imports take
+precedence. `--outfit` selections can supplement a numbered group with shared
+items or create a standalone named preset. The staging folder must contain at
+least one PNG.
+
+Use the dry-run plan to catch invalid names, category/rule violations, existing
+items or presets, and case-insensitive output-path collisions before writing.
+Resolve a collision by renaming the incoming item or choosing an unused preset
+ID; numeric IDs that normalize to the same value also collide. Apply stages
+catalog and generated outputs before publication and rolls back a failed
+publication. If rollback cannot safely finish, preserve the reported recovery
+directory and follow its `RECOVERY.txt` instructions. Keep original artwork
+backed up outside staging. The importer leaves staging PNGs unchanged and
+generates optimized WebP, thumbnails and the sprite manifest through the
+existing pipeline.
+
+Then run icon generation, generate runtime WebP for all source sprites, and run
+the optimized-sprite check, lint, formatting, type-checking, tests, catalog
+validation and Vite build before trying `npm run dev`.
 
 The scaffold omits tests that assert Ranma-specific catalog IDs, presets and
 exclusions; shared rendering, loading, UI, catalog-validation and configuration

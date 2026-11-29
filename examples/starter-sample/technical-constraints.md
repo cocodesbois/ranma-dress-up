@@ -18,3 +18,23 @@
 - The scaffold omits tests that assert Ranma's specific catalog, preset IDs and
   exclusion rules; shared UI, rendering, loading, catalog-validation and
   configuration tests remain. Add focused tests for each new project's rules.
+- `numberedImport` in `src/data/project-config.json` owns filename aliases,
+  trigger categories and defaults. Number suffixes group only newly imported
+  items; a preset is created only when the group contains a configured trigger
+  category. The sample triggers are `bottoms` and `tops`, with no aliases or
+  defaults. A default must reference an existing item in its declared
+  category; new imports take precedence.
+- `--outfit` can supplement an inferred numbered preset with shared item IDs
+  or add an explicit named preset. Named presets stay independent of numbered
+  grouping. A source folder needs at least one PNG. Dry-run checks the same
+  import plan without writing files.
+- Resolve item, preset and case-insensitive output-path collisions by renaming
+  the incoming item or choosing an unused preset ID; numeric-equivalent IDs
+  collide. Never overwrite existing catalog or artwork data.
+- The importer stages catalog changes, thumbnails, optimized WebP files and
+  the generated manifest before publication. Publication failures are rolled
+  back. If rollback is incomplete, preserve the recovery directory and follow
+  its `RECOVERY.txt` instructions. Keep original artwork backed up outside
+  staging; staging PNGs remain unchanged.
+- Never copy Ranma artwork, aliases, defaults or project configuration into a
+  scaffold. Use only the independent sample assets and project config.

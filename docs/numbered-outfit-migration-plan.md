@@ -3,8 +3,8 @@
 ## Scope and baseline
 
 This document tracks the migration to project-configured numbered imports.
-Step 1 is merged in PR #109; Step 2 is implemented in PR #110 and pending
-merge; Step 3 remains separate. The migration restores the convenience of
+Step 1 is merged in PR #109; Step 2 is merged in PR #110; Step 3 remains
+separate. The migration restores the convenience of
 grouping newly imported numbered clothes for both Ranma and the generic starter.
 It does not change Ranma's wardrobe concepts, existing item or preset IDs,
 shared selections, rules, rendering, artwork or generated assets. There is no
@@ -144,8 +144,8 @@ step's PR rather than silently changing the contract.
 | Step | Scope                                       | Status      | PR / evidence                                                                                                                                                                                                                                          |
 | ---- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1    | Safe catalog planning and numeric IDs       | Merged      | [#109](https://github.com/cocodesbois/ranma-dress-up/pull/109); required lint, format, typecheck, tests, catalog/asset checks and build passed; fresh starter named-preset dry run passed; maintainer browser checks pending                           |
-| 2    | Configurable numbered import                | PR open     | [#110](https://github.com/cocodesbois/ranma-dress-up/pull/110); lint, format, typecheck, tests, focused importer tests, catalog/asset checks and build passed; Ranma numbered dry run passed; maintainer browser/rendering/PNG-download checks pending |
-| 3    | Starter handoff and end-to-end verification | Not started | —                                                                                                                                                                                                                                                      |
+| 2    | Configurable numbered import                | Merged      | [#110](https://github.com/cocodesbois/ranma-dress-up/pull/110); lint, format, typecheck, tests, focused importer tests, catalog/asset checks and build passed; Ranma numbered dry run passed; maintainer browser/rendering/PNG-download checks pending |
+| 3    | Starter handoff and end-to-end verification | In progress | Separate session based on latest `main` after #110 merged; updating independent starter instructions, constraints and scaffold verification.                                                                                                           |
 
 For code steps run `npm run lint`, `npm run format:check`,
 `npm run typecheck`, `npm test`, `npm run validate:catalog`,

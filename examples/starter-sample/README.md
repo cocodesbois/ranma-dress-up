@@ -42,8 +42,8 @@ should cover them. The optional `shadow` property can be omitted. No shared
 Vue component, renderer or asset tool needs project-specific edits.
 
 `src/data/sprite-catalog.ts` defines the scene, base character and catalog
-records. The checked-in sample starts with the scene and body only; the import
-command below creates its wearable items and explicit `sunny-day` preset.
+records. The checked-in sample starts with the scene and body only. Its
+independent staging fixtures include both named items and numbered variants.
 
 ## Artwork and imports
 
@@ -65,37 +65,71 @@ from the project root. It refuses to overwrite existing files unless
 python examples\starter-sample\create_artwork.py --force
 ```
 
-For your own art, copy the new PNGs to a fresh staging directory first and name each
-`<category-id>__<item-id>.png`. The importer copies validated staging files
-into `assets/sprites/` and leaves the staging originals untouched.
-The dry run checks names, transparency, dimensions, collisions and explicit
-preset rules before writing:
+For your own art, copy PNGs to a fresh staging directory first and name each
+`<category-id>__<item-id>.png`. A trailing number groups new items into a
+numbered preset only when at least one item is in a configured trigger category.
+This sample uses `bottoms` and `tops` as triggers; numbered hair-only or
+accessory-only imports remain items and do not create presets. `numberedImport`
+in `src/data/project-config.json` owns filename aliases, trigger categories and
+defaults. This sample has no aliases and no defaults. Defaults can fill missing
+categories only when they reference an existing item in that category; new
+imports take precedence. `--outfit` can add a shared existing item to a
+numbered group or create a separate named preset.
+
+The `starter-assets-numbered` fixture includes `tops__sun-shirt028.png` and
+`bottoms__leaf-skirt028.png`, alongside unnumbered items. From the project root,
+preflight the automatic `028` group and a separate named `sunny-day` preset in
+one import. The numbered preset selects the new numbered top and bottom while
+sharing the imported `cloud-curls` hair and `star-pin` accessory; the named
+preset selects the corresponding unnumbered items:
+
+```powershell
+python scripts/prepare-sprites.py .\starter-assets-numbered --dry-run --update-catalog --outfit "028:hair=cloud-curls,accessories=star-pin" --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
+```
+
+Confirm the plan lists preset `028` with `tops=sun-shirt028`,
+`bottoms=leaf-skirt028`, `hair=cloud-curls` and `accessories=star-pin`, plus
+the explicit named preset `sunny-day`. If a filename, item ID, output path or
+preset ID collides, rename the incoming item or choose an unused preset ID;
+never overwrite or reuse an existing record. Numeric IDs that normalize to the
+same number also collide.
+
+When the plan is correct, repeat the same command without `--dry-run`:
+
+```powershell
+python scripts/prepare-sprites.py .\starter-assets-numbered --update-catalog --outfit "028:hair=cloud-curls,accessories=star-pin" --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
+```
+
+The importer leaves staging PNGs unchanged, adds catalog entries and presets,
+and generates optimized WebP sprites, thumbnail crops and the sprite manifest.
+It validates names, geometry, rules, catalog references and case-insensitive
+path collisions before writing. A failed publication is rolled back; if
+rollback cannot safely finish, keep the reported recovery directory and follow
+its file-by-file `RECOVERY.txt` instructions. Do not delete user files to clear
+a collision. Keep original artwork backed up outside the staging folder.
+`npm run validate:catalog` reports stale or unreferenced sources, thumbnails
+and optimized images; remove only files it identifies after confirming they are
+no longer used, then rerun validation.
+
+The existing named-preset path also works by itself. To try it without numbered
+grouping, use the unnumbered `starter-assets` fixture in a fresh scaffold:
 
 ```powershell
 python scripts/prepare-sprites.py .\starter-assets --dry-run --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
-```
-
-When the plan is correct, repeat without `--dry-run`:
-
-```powershell
 python scripts/prepare-sprites.py .\starter-assets --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"
 ```
 
-The importer preserves the source PNGs' pixels, adds catalog entries and the
-explicit preset, and generates WebP sprites, thumbnail crops and the manifest.
-It refuses collisions rather than replacing an existing item. To replace a
-sample layer, first make a backup outside the project, update the catalog
-reference, then remove only the explicitly identified obsolete sample files.
-`npm run validate:catalog` reports stale or unreferenced sources, thumbnails
-and optimized images; remove only those named files after confirming they are
-no longer used, then rerun validation. No cleanup command deletes user files.
+The explicit named preset path remains supported independently of numbered
+grouping. Each import command requires at least one PNG in its staging folder.
 
 ## Validate and run
 
-Regenerate icons after changing `iconSource`, then run all repository checks:
+Regenerate icons after changing `iconSource`, build runtime WebP files for all
+source sprites, then run all repository checks:
 
 ```powershell
 python scripts/generate-icons.py
+python scripts/optimize-sprites.py
 python scripts/optimize-sprites.py --check
 npm run lint
 npm run format:check

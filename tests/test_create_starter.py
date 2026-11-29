@@ -25,6 +25,12 @@ class CreateStarterTests(unittest.TestCase):
             self.assertTrue((destination / "assets" / "sprites" / "body.png").is_file())
             self.assertTrue((destination / "assets" / "sprites" / "background.png").is_file())
             self.assertTrue((destination / "starter-assets" / "tops__sun-shirt.png").is_file())
+            self.assertTrue(
+                (destination / "starter-assets-numbered" / "tops__sun-shirt028.png").is_file()
+            )
+            self.assertTrue(
+                (destination / "starter-assets-numbered" / "bottoms__leaf-skirt028.png").is_file()
+            )
             self.assertFalse((destination / "assets" / "sprites" / "hair001.png").exists())
             self.assertFalse((destination / "public" / "images" / "optimized" / "hair001.webp").exists())
             self.assertEqual(
@@ -40,6 +46,16 @@ class CreateStarterTests(unittest.TestCase):
                 config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
             )
             self.assertEqual(config["numberedImport"]["defaults"], {})
+            readme = (destination / "README.md").read_text(encoding="utf-8")
+            self.assertIn("starter-assets-numbered", readme)
+            self.assertIn('--outfit "028:hair=cloud-curls,accessories=star-pin"', readme)
+            self.assertIn('--outfit "sunny-day:hair=cloud-curls', readme)
+            self.assertIn("RECOVERY.txt", readme)
+            constraints = (
+                destination / ".github" / "technical-constraints.md"
+            ).read_text(encoding="utf-8")
+            self.assertIn("trigger categories", constraints)
+            self.assertIn("Never copy Ranma artwork", constraints)
 
     def test_refuses_existing_destination_without_changing_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:
