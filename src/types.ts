@@ -71,6 +71,22 @@ export interface ProjectData {
     preferredPresetId: string;
     initialCategory: CategoryId;
   };
+  composition: {
+    layers: CompositionLayer[];
+    shadow?: SceneShadow;
+  };
+}
+
+/** An entry in the project-defined scene draw order. */
+export type CompositionLayer = { type: "base" } | { type: "category"; category: CategoryId };
+
+/** Optional floor shadow geometry and paint style, in document pixels. */
+export interface SceneShadow {
+  x: number;
+  y: number;
+  radiusX: number;
+  radiusY: number;
+  fillStyle: string;
 }
 
 /** Validated preset with resolved wearables and a complete selection map. */

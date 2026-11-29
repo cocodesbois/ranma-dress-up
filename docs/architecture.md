@@ -10,14 +10,13 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project.ts`                      | Configuration de build typée : catalogue Ranma, preset préféré et catégorie initiale (également restaurée par Reset).                                                                                                                                  |
+| `src/data/project.ts`                      | Configuration de build typée : catalogue Ranma, défauts, composition ordonnée et ombre facultative de la scène.                                                                                                                                        |
 | `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories, exigences, exclusions, `Item` et `Outfit`.                                                                                                                                              |
-| `src/data/layer-order.ts`                  | Ordre de dessin actuel de Ranma ; les identifiants de catégorie restent définis par le catalogue.                                                                                                                                                      |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
 | `src/core/catalog-model.ts`                | Valide et résout les presets, y compris les paires de catégories incompatibles ; fournit les recherches par ID, look, preset par défaut et exclusions. Sans DOM.                                                                                       |
 | `src/core/state-store.ts`                  | État Vue réactif isolé : `Look`, chargements, statut, contrôles de presets, panneau responsive, disponibilité du preview et jetons de sélection. Expose une vue en lecture seule aux interfaces Vue et conserve ses actions typées. Sans DOM ni rendu. |
 | `src/render/image-loader.ts`               | Deux caches distincts (chargements en cours, images décodées), résolution PNG → WebP par le manifest, préchargement adjacent et en arrière-plan.                                                                                                       |
-| `src/render/canvas-renderer.ts`            | Composition des calques, ombre, redimensionnement selon la densité de pixels et export PNG à taille fixe. Lit le store via des getters et ne charge pas d'images.                                                                                      |
+| `src/render/canvas-renderer.ts`            | Composition des calques selon le projet, géométrie de scène, redimensionnement selon la densité de pixels et export PNG à taille fixe. Lit le store via des getters et ne charge pas d'images.                                                         |
 | `src/render/create-preview.ts`             | Fournit la factory qui construit le renderer et le contrôleur de tenue pour le canvas monté, à partir des dépendances fournies par `main.ts`.                                                                                                          |
 | `src/pwa/register-offline-support.ts`      | Enregistre le service worker après le chargement de la page, publie son statut et nettoie ses écouteurs au démontage.                                                                                                                                  |
 | `src/ui/outfit-controller.ts`              | Orchestre sélections, exclusivités, chargements, mutations du store et redessin explicite du canvas.                                                                                                                                                   |
@@ -166,18 +165,22 @@ remplacer les seuils dans les conditions des media queries.
 
 Les types `Catalog`, `Item`, `Outfit` et `Look` sont définis dans `src/types.ts`,
 avec les contrats auxiliaires `Placement`, `Crop`, `Layer`, `Category`,
-`OutfitPreset`, `SpriteManifest` et `Sprite`. Les catégories sont des données de
-projet ; le modèle vérifie à l'exécution leurs identifiants et références. Le
+`CompositionLayer`, `SceneShadow`, `OutfitPreset`, `SpriteManifest` et `Sprite`.
+Les catégories sont des données de projet ; le modèle vérifie à l'exécution leurs identifiants et références. Le
 tableau `catalog.categories` détermine l'ordre d'affichage, indépendamment de
-l'ordre de dessin Ranma dans `src/data/layer-order.ts`.
+la composition définie par le projet. Celle-ci place le personnage de base et
+chaque catégorie exactement une fois ; elle peut placer des catégories derrière
+le personnage.
 
 - `Outfit` est une définition de preset : ses clés omises sont des catégories vides.
 - `Look` est la sélection courante : les catégories vides sont représentées par
   `null`. Les IDs de catégories restent des chaînes afin que le catalogue soit la
   source de vérité ; le modèle et les tests vérifient les références à l'exécution.
-- `ProjectData` regroupe le catalogue et les valeurs de build `preferredPresetId`
-  et `initialCategory`. Le preset préféré et la catégorie initiale doivent exister
-  dans ce catalogue. La catégorie initiale est aussi celle que Reset restaure.
+- `ProjectData` regroupe le catalogue, les valeurs de build `preferredPresetId`
+  et `initialCategory`, ainsi que la composition de la scène. Le preset préféré
+  et la catégorie initiale doivent exister dans ce catalogue. La catégorie
+  initiale est aussi celle que Reset restaure. La composition place le personnage
+  de base et chaque catégorie une seule fois ; l'ombre du sol est facultative.
 - Le store copie le look initial et les looks de remplacement. `getOutfit()` expose
   une vue réactive en lecture seule du look courant ; seules les actions du store
   peuvent le modifier. Après un remplacement, il faut rappeler `getOutfit()` pour
@@ -220,8 +223,11 @@ manifest commencent donc par `images/`, sans préfixe `public/`.
 Le canvas représente tout le document Photoshop. Les placements, recadrages des
 miniatures et offsets du manifest sont en pixels du document ; l'échelle du WebP
 ne change pas l'alignement. Le fond n'est jamais recadré. Le renderer compose le
-fond, l'ombre, le personnage et les vêtements dans un ordre fixe, puis adapte la
-résolution du canvas à ses dimensions CSS et à `devicePixelRatio`.
+fond, l'ombre facultative, le personnage et les vêtements selon l'ordre défini
+par le projet. Il vérifie que le personnage et chaque catégorie figurent une
+seule fois. Le ratio transmis par le manifest alimente aussi le layout CSS, puis
+le renderer adapte la résolution du canvas à ses dimensions CSS et à
+`devicePixelRatio`.
 
 Le téléchargement n'enregistre pas le canvas visible, dont la taille dépend de la
 fenêtre et de la densité d'écran. `exportPreview()` redessine le look, avec la même

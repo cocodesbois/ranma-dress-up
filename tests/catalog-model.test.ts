@@ -7,6 +7,7 @@ import {
   getMatchingOutfit,
   requireDefaultOutfitLook,
   resolveProjectDefaults,
+  validateProjectComposition,
 } from "../src/core/catalog-model";
 import catalog from "../src/data/sprite-catalog";
 import projectData from "../src/data/project";
@@ -347,6 +348,12 @@ describe("preset lookup", () => {
     const project: ProjectData = {
       catalog: input,
       defaults: { preferredPresetId: "alternate", initialCategory: "pants" },
+      composition: {
+        layers: [
+          { type: "base" },
+          ...input.categories.map(({ id }) => ({ type: "category" as const, category: id })),
+        ],
+      },
     };
     expect(resolveProjectDefaults(project, presets)).toEqual({
       defaultOutfit: presets[1].look,
@@ -363,6 +370,55 @@ describe("preset lookup", () => {
     expect(() => resolveProjectDefaults(project, presets)).toThrow(
       'Project initial category "unknown" is not present in the catalog.',
     );
+  });
+
+  it("requires the base and every category exactly once in the project composition", () => {
+    const validLayers: ProjectData["composition"]["layers"] = [
+      { type: "category", category: "tops" },
+      { type: "base" },
+      ...input.categories
+        .filter(({ id }) => id !== "tops")
+        .map(({ id }) => ({ type: "category" as const, category: id })),
+    ];
+    expect(() => validateProjectComposition(input, { layers: validLayers })).not.toThrow();
+    expect(() =>
+      validateProjectComposition(input, {
+        layers: [...validLayers, { type: "category", category: "tops" }],
+      }),
+    ).toThrow('Category "tops" is duplicated in project composition.');
+    expect(() =>
+      validateProjectComposition(input, {
+        layers: [
+          { type: "base" },
+          ...input.categories
+            .filter(({ id }) => id !== "hair")
+            .map(({ id }) => ({ type: "category" as const, category: id })),
+        ],
+      }),
+    ).toThrow('Category "hair" is missing from project composition.');
+    expect(() =>
+      validateProjectComposition(input, {
+        layers: [
+          { type: "base" },
+          { type: "category", category: "tops" },
+          { type: "category", category: "unknown" },
+        ],
+      }),
+    ).toThrow('Unknown category "unknown" in project composition.');
+  });
+
+  it("validates optional project shadow geometry", () => {
+    const layers: ProjectData["composition"]["layers"] = [
+      { type: "base" },
+      ...input.categories.map(({ id }) => ({ type: "category" as const, category: id })),
+    ];
+    expect(() => validateProjectComposition(input, { layers })).not.toThrow();
+    expect(() =>
+      validateProjectComposition(input, {
+        layers,
+        shadow: { x: 0, y: 0, radiusX: 0, radiusY: 1, fillStyle: "black" },
+      }),
+    ).toThrow("Project composition shadow must have finite geometry and a fill style.");
   });
 
   it("normalizes numeric IDs without assuming filenames or dropping leading zeroes", () => {

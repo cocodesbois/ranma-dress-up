@@ -54,6 +54,7 @@ const app = createApp(AppView, {
     createPreview: createPreviewFactory({
       catalog,
       manifest: spriteManifest,
+      composition: projectData.composition,
       outfitPresets,
       defaultOutfit,
       initialCategory,
