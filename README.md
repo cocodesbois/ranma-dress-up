@@ -82,34 +82,42 @@ python scripts/generate-icons.py
 
 The Photoshop exports live in `assets/sprites/` as PNGs, all with the same canvas size (the Photoshop document, currently 6643 x 6507 px). They are the source of truth and are never modified by the tooling. The app does not load them directly: it loads the optimized WebP equivalents from `images/optimized/` at runtime (generated under `public/images/optimized/`, see [Optimized sprites](#optimized-sprites-webp)), loading each wardrobe category only when it is opened. The preview shows the whole `background.png` scene, uncropped, with every sprite at its original position on it. Item cards use pre-generated thumbnail images from `images/thumbnails/` at runtime (generated under `public/images/thumbnails/`) and fall back to runtime crop rendering only when a thumbnail file is missing.
 
-The catalog lives in `src/data/sprite-catalog.ts`:
+Project categories, wardrobe rules and startup defaults live in
+`src/data/project-config.json`, which is shared by the app and sprite tooling.
+Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 
-- Add every wearable as one entry in `items`, with a unique stable `id`, a category ID declared in `categories`, a display `label`, its image `source` (the PNG export in `assets/sprites/`; the app maps it to the optimized WebP through the manifest), thumbnail image `thumbnailSource`, thumbnail crop (in pixels of the Photoshop document), and canvas `placement`.
+- Add every wearable as one entry in `items`, with a unique stable `id`, a category ID declared in `project-config.json`, a display `label`, its image `source` (the PNG export in `assets/sprites/`; the app maps it to the optimized WebP through the manifest), thumbnail image `thumbnailSource`, thumbnail crop (in pixels of the Photoshop document), and canvas `placement`.
 - Add looks separately in `outfits`. Each outfit has its own `id`, `label`, and an `items` object mapping category IDs to catalog item IDs, for example `{ tops: "top001", pants: "pants001", hair: "hair001" }`. Outfit IDs do not identify or determine image names.
 - Each category can have at most one item in an outfit because it is a key in the mapping. Omit a category key when the outfit has no item in that category; outfits may share the same catalog item ID. Keep only one catalog entry for a shared item; it appears once in its category regardless of how many outfits use it.
 
 ### Add a new outfit manually (end-to-end)
 
-When you receive new Photoshop exports for one outfit, follow this sequence from the repository root.
+When you receive new Photoshop exports, follow this sequence from the repository root.
 
-1. Pick the folder that contains the new PNG exports.
+1. Pick a folder containing the new PNG exports. Name each file
+   `<category-id>__<item-id>.png`, using a declared project category and a
+   unique lowercase item ID. For example, `tops__top028.png` and
+   `hair__hair028.png` become `top028.png` and `hair028.png`. Export every
+   sprite on the project's shared document canvas.
    - If you want to preserve that source folder untouched, copy only the new files to a temporary folder first.
 2. Run a dry run first:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --dry-run
+python scripts/prepare-sprites.py <folder> --dry-run --outfit "028:hair=hair028,tops=top028"
 ```
 
-    - The script strips prefixes before a recognized category token (`xxx_xxx-top001.png` becomes `top001.png`).
-    - It normalizes known aliases (`accessoires` -> `accessories`, `pant` -> `pants`).
-    - Use `jumpsuitNNN.png` for one-piece garments with trouser legs and `apronNNN.png` for optional aprons or pinafores. Plural tokens (`jumpsuits`, `aprons`) are also accepted. Export these layers separately on the shared canvas.
-    - It stops on unrecognized names, duplicate targets, or collisions with existing sprites. Resolve those first; do not overwrite files.
-    - Recovery rerun: with `--update-catalog`, if a sprite file already exists in `assets/sprites/` but the item is still missing from the catalog (for example after a previous failed run), the script reuses that existing file and only adds the missing catalog/thumbnails entries.
+    - `--outfit` is explicit and repeatable: use `ID:CATEGORY=ITEM,...` to
+      describe each preset. It implies `--update-catalog`; no preset or default
+      hair item is inferred from filenames.
+    - The dry run lists planned names, catalog entries, thumbnails and presets
+      without writing files. It rejects unknown categories, invalid or
+      transparent PNGs, inconsistent canvas sizes, duplicate IDs, collisions
+      and presets that violate project rules before modifying files.
 
-3. If the dry run looks correct, run the same command with `--update-catalog`:
+3. If the dry run looks correct, run the same command without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --update-catalog
+python scripts/prepare-sprites.py <folder> --outfit "028:hair=hair028,tops=top028"
 ```
 
     This command:
@@ -117,38 +125,33 @@ python scripts/prepare-sprites.py <folder> --update-catalog
     - generates `public/images/thumbnails/<item-id>.png`
     - generates/updates `public/images/optimized/<name>.webp`
     - updates `src/data/sprite-manifest.ts`
-    - inserts new entries in `items` in `src/data/sprite-catalog.ts`
-      respecting the `categories` declaration order and sorting by item ID inside each category
-    - creates an outfit for each numeric item suffix that includes clothing,
-      using that suffix as the outfit ID and all imported items with that suffix;
-      it uses `hair001` if no matching hair item was imported
-    - prints catalog item snippets that include `thumbnailSource` and `thumbnail` crop data
+    - inserts new `items` and only explicitly requested presets in
+      `src/data/sprite-catalog.ts`, ordered by project category and item ID
+    - prints catalog snippets with `thumbnailSource` and document-pixel crop data
 
-4. Verify inserted catalog labels and automatically created outfits before saving.
+4. Review the generated labels and preset mappings. `--update-catalog` without
+`--outfit` inserts only items; edit or add outfit mappings explicitly when
+needed. A preset must use existing item IDs from the matching categories and
+satisfy `requiredCategories`, `requiredCategoryGroups` and
+`incompatibleCategories` in `project-config.json`.
 
 - Keep `source` as `assets/sprites/<name>.png`.
 - Keep `thumbnailSource` as `images/thumbnails/<item-id>.png` (no `public/` prefix).
 
-5. If an outfit was not created automatically, add a preset in `outfits` with a
-   unique `id` and label.
-   - Map category IDs to item IDs (not filenames).
-   - Include `hair` and at least one clothing category.
-   - Reuse existing items where appropriate (for example `hair001`).
-   - Do not modify the live `Look` state or controllers to force a new preset.
-6. If you edited or replaced any existing PNG (not just adding new files), run:
+5. If you edited or replaced any existing PNG (not just adding new files), run:
 
 ```powershell
 python scripts/optimize-sprites.py
 python scripts/generate-thumbnails.py
 ```
 
-7. Verify optimized assets are up to date:
+6. Verify optimized assets are up to date:
 
 ```powershell
 python scripts/optimize-sprites.py --check
 ```
 
-8. Run project checks (install dependencies first if needed):
+7. Run project checks (install dependencies first if needed):
 
 ```powershell
 npm ci
@@ -158,15 +161,15 @@ npm run typecheck
 npm test
 ```
 
-9. Browser validation during the Vite migration is maintainer-owned.
+8. Browser validation during the Vite migration is maintainer-owned.
    - Use `npm run dev` to review new wardrobe entries and alignment.
    - Use `npm run build` then `npm run preview` for a production-like check.
-10. If the README preset list changes, update it in the same PR.
-    Commit generated files together with source PNGs:
-    - `public/images/optimized/`
-    - `public/images/thumbnails/`
-    - `src/data/sprite-manifest.ts`
-      Keep manifest output generated; do not hand-edit manifest geometry or URLs.
+9. If the README preset list changes, update it in the same PR.
+   Commit generated files together with source PNGs:
+   - `public/images/optimized/`
+   - `public/images/thumbnails/`
+   - `src/data/sprite-manifest.ts`
+     Keep manifest output generated; do not hand-edit manifest geometry or URLs.
 
 ### Naming new image files
 

@@ -1,100 +1,92 @@
 import importlib.util
-import io
+import json
 import sys
 import tempfile
 import types
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 
 
-class PrepareSpritesTest(unittest.TestCase):
-    def test_imports_jumpsuit_and_apron_aliases_without_touching_sources_in_dry_run(self):
-        aliases = [
-            ("jumpsuit", "jumpsuit", "jumpsuits", "Jumpsuit"),
-            ("jumpsuits", "jumpsuit", "jumpsuits", "Jumpsuit"),
-            ("apron", "apron", "aprons", "Apron"),
-            ("aprons", "apron", "aprons", "Apron"),
-            ("sock", "tights", "tights", "Tights"),
-            ("socks", "tights", "tights", "Tights"),
-        ]
-        for word, prefix, category, label in aliases:
-            with self.subTest(word=word), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                source = root / "exports"
-                source.mkdir()
-                original = source / f"outfit_{word}21.png"
-                original.touch()
-                optimizer = types.ModuleType("sprite_optimize")
-                optimizer.optimize_all = Mock()
-                thumbnails = types.ModuleType("thumbnail_utils")
-                thumbnails.THUMBNAILS_DIR = root / "thumbnails"
-                thumbnails.compute_alpha_bbox = Mock(return_value=(0, 0, 4, 4))
-                thumbnails.write_thumbnail = Mock()
-                spec = importlib.util.spec_from_file_location(
-                    "prepare_sprites", SCRIPTS_DIR / "prepare-sprites.py"
-                )
-                module = importlib.util.module_from_spec(spec)
-                with patch.dict(sys.modules, {
-                    "sprite_optimize": optimizer,
-                    "thumbnail_utils": thumbnails,
-                }):
-                    spec.loader.exec_module(module)
-                output = io.StringIO()
-                with (
-                    patch.object(module, "SPRITES_DIR", root / "sprites"),
-                    patch.object(sys, "argv", ["prepare-sprites.py", str(source), "--dry-run"]),
-                    redirect_stdout(output),
-                ):
-                    module.main()
-                snippet = output.getvalue()
-                self.assertIn(f'category: "{category}"', snippet)
-                self.assertIn(f'id: "{prefix}021"', snippet)
-                self.assertIn(f'label: "{label} 21"', snippet)
-                self.assertIn(f'source: "assets/sprites/{prefix}021.png"', snippet)
-                self.assertTrue(original.is_file())
-                self.assertFalse((root / "sprites").exists())
-                optimizer.optimize_all.assert_not_called()
-                thumbnails.write_thumbnail.assert_not_called()
+def load_module():
+    optimizer = types.ModuleType("sprite_optimize")
+    optimizer.optimize_all = Mock()
+    optimizer.png_size = Mock(return_value=(100, 80))
+    thumbnails = types.ModuleType("thumbnail_utils")
+    thumbnails.THUMBNAILS_DIR = Path("thumbnails")
+    thumbnails.inspect_png_artwork = Mock(return_value=((100, 80), (4, 8, 20, 30)))
+    thumbnails.write_thumbnail = Mock()
+    spec = importlib.util.spec_from_file_location(
+        "prepare_sprites", SCRIPTS_DIR / "prepare-sprites.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"sprite_optimize": optimizer, "thumbnail_utils": thumbnails}):
+        spec.loader.exec_module(module)
+    return module, optimizer, thumbnails
 
-    def test_update_catalog_items_sorts_items_and_adds_matching_outfit(self):
+
+def write_project_config(path):
+    config = {
+        "defaults": {"preferredPresetId": "starter", "initialCategory": "capes"},
+        "categories": [
+            {"id": "capes", "label": "Capes"},
+            {"id": "masks", "label": "Masks"},
+        ],
+        "requiredCategories": ["masks"],
+        "requiredCategoryGroups": [["capes"]],
+        "incompatibleCategories": [],
+    }
+    path.write_text(json.dumps(config), encoding="utf-8")
+    return config
+
+
+class PrepareSpritesTest(unittest.TestCase):
+    def test_import_uses_project_category_and_dry_run_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            original = source / "capes__cape-blue.png"
+            original.touch()
+            config_path = root / "project-config.json"
+            write_project_config(config_path)
+            module, optimizer, thumbnails = load_module()
+            output = StringIO()
+            with (
+                patch.object(module, "SPRITES_DIR", root / "sprites"),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(source), "--dry-run"]),
+                redirect_stdout(output),
+            ):
+                result = module.main()
+
+            snippet = output.getvalue()
+            self.assertEqual(result, 0)
+            self.assertIn("capes__cape-blue.png -> assets/sprites/cape-blue.png", snippet)
+            self.assertIn('category: "capes"', snippet)
+            self.assertIn('id: "cape-blue"', snippet)
+            self.assertIn("Dry run: no files changed.", snippet)
+            self.assertTrue(original.is_file())
+            self.assertFalse((root / "sprites").exists())
+            optimizer.optimize_all.assert_not_called()
+            thumbnails.write_thumbnail.assert_not_called()
+
+    def test_explicit_preset_is_added_without_hair_or_category_assumptions(self):
         catalog_text = """const catalog: Catalog = {
-  categories: [
-    { id: "tops", label: "Tops" },
-    { id: "pants", label: "Pants" },
-    { id: "dresses", label: "Dresses" },
-    { id: "hair", label: "Hair" },
-  ],
-  // Categories that cannot be worn together.
   items: [
     {
-      id: "top010",
-      category: "tops",
-      label: "Top 10",
-      source: "assets/sprites/top010.png",
-      thumbnailSource: "images/thumbnails/top010.png",
-      thumbnail: { x: 1, y: 1, width: 1, height: 1 },
+      id: "cape-blue",
+      category: "capes",
       placement: sharedSpritePlacement
     },
     {
-      id: "pants005",
-      category: "pants",
-      label: "Pants 05",
-      source: "assets/sprites/pants005.png",
-      thumbnailSource: "images/thumbnails/pants005.png",
-      thumbnail: { x: 2, y: 2, width: 2, height: 2 },
-      placement: sharedSpritePlacement
-    },
-    {
-      id: "hair001",
-      category: "hair",
-      label: "Hair 1",
-      source: "assets/sprites/hair001.png",
-      thumbnailSource: "images/thumbnails/hair001.png",
-      thumbnail: { x: 0, y: 0, width: 1, height: 1 },
+      id: "mask-red",
+      category: "masks",
       placement: sharedSpritePlacement
     }
   ],
@@ -102,81 +94,137 @@ class PrepareSpritesTest(unittest.TestCase):
 };"""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            optimizer = types.ModuleType("sprite_optimize")
-            optimizer.optimize_all = Mock()
-            thumbnails = types.ModuleType("thumbnail_utils")
-            thumbnails.THUMBNAILS_DIR = root / "thumbnails"
-            thumbnails.compute_alpha_bbox = Mock(return_value=(0, 0, 4, 4))
-            thumbnails.write_thumbnail = Mock()
-            spec = importlib.util.spec_from_file_location(
-                "prepare_sprites", SCRIPTS_DIR / "prepare-sprites.py"
-            )
-            module = importlib.util.module_from_spec(spec)
-            with patch.dict(sys.modules, {
-                "sprite_optimize": optimizer,
-                "thumbnail_utils": thumbnails,
-            }):
-                spec.loader.exec_module(module)
-
             catalog_path = root / "sprite-catalog.ts"
             catalog_path.write_text(catalog_text, encoding="utf-8")
-
-            module.update_catalog_items(
-                catalog_path,
-                [
-                    module.CatalogItemEntry(
-                        id="top001",
-                        category="tops",
-                        label="Top 01",
-                        source="assets/sprites/top001.png",
-                        thumbnail_source="images/thumbnails/top001.png",
-                        thumbnail=(0, 0, 5, 5),
-                    ),
-                    module.CatalogItemEntry(
-                        id="pants001",
-                        category="pants",
-                        label="Pants 01",
-                        source="assets/sprites/pants001.png",
-                        thumbnail_source="images/thumbnails/pants001.png",
-                        thumbnail=(0, 0, 6, 6),
-                    ),
+            config = {
+                "categories": [
+                    {"id": "capes", "label": "Capes"},
+                    {"id": "masks", "label": "Masks"},
                 ],
-            )
+                "requiredCategories": ["masks"],
+                "requiredCategoryGroups": [["capes"]],
+                "incompatibleCategories": [],
+            }
+            module, _, _ = load_module()
 
-            updated = catalog_path.read_text(encoding="utf-8")
-            self.assertLess(updated.index('id: "top001"'), updated.index('id: "top010"'))
-            self.assertLess(updated.index('id: "top010"'), updated.index('id: "pants001"'))
-            self.assertLess(updated.index('id: "pants001"'), updated.index('id: "pants005"'))
-            outfit = updated.split('outfits: [', 1)[1]
-            self.assertIn('id: "001"', outfit)
-            self.assertIn('label: "Outfit 01"', outfit)
-            self.assertIn('tops: "top001"', outfit)
-            self.assertIn('pants: "pants001"', outfit)
-            self.assertIn('hair: "hair001"', outfit)
-
-            module.update_catalog_items(
+            updated = module.update_catalog_items(
                 catalog_path,
-                [
-                    module.CatalogItemEntry(
-                        id="dress002",
-                        category="dresses",
-                        label="Dress 02",
-                        source="assets/sprites/dress002.png",
-                        thumbnail_source="images/thumbnails/dress002.png",
-                        thumbnail=(0, 0, 5, 5),
-                    ),
-                    module.CatalogItemEntry(
-                        id="hair002",
-                        category="hair",
-                        label="Hair 02",
-                        source="assets/sprites/hair002.png",
-                        thumbnail_source="images/thumbnails/hair002.png",
-                        thumbnail=(0, 0, 5, 5),
-                    ),
-                ],
+                [],
+                config["categories"],
+                config,
+                [("starter", {"capes": "cape-blue", "masks": "mask-red"})],
+                write=False,
             )
-            updated = catalog_path.read_text(encoding="utf-8")
-            outfit = updated.split('id: "002"', 1)[1].split('    },', 1)[0]
-            self.assertIn('dresses: "dress002"', outfit)
-            self.assertIn('hair: "hair002"', outfit)
-            self.assertNotIn('hair: "hair001"', outfit)
+            self.assertIn('id: "starter"', updated)
+            self.assertIn('capes: "cape-blue"', updated)
+            self.assertIn('masks: "mask-red"', updated)
+            self.assertNotIn("hair:", updated)
+            self.assertEqual(catalog_path.read_text(encoding="utf-8"), catalog_text)
+
+            with self.assertRaisesRegex(RuntimeError, 'required category "masks"'):
+                module.update_catalog_items(
+                    catalog_path,
+                    [],
+                    config["categories"],
+                    config,
+                    [("incomplete", {"capes": "cape-blue"})],
+                    write=False,
+                )
+
+    def test_invalid_filename_and_transparent_artwork_fail_before_modifying(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            invalid = source / "cape-blue.png"
+            invalid.touch()
+            unknown_category = source / "unknown__other.png"
+            unknown_category.touch()
+            transparent = source / "capes__cape-blue.png"
+            transparent.touch()
+            config_path = root / "project-config.json"
+            write_project_config(config_path)
+            module, optimizer, thumbnails = load_module()
+            output = StringIO()
+            errors = StringIO()
+            with (
+                patch.object(module, "SPRITES_DIR", root / "sprites"),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "inspect_png_artwork", side_effect=ValueError(
+                    "Invalid artwork capes__cape-blue.png: artwork is fully transparent"
+                )),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(source)]),
+                redirect_stdout(output),
+                redirect_stderr(errors),
+            ):
+                result = module.main()
+            self.assertEqual(result, 1)
+            self.assertIn("Invalid import name cape-blue.png", errors.getvalue())
+            self.assertIn('Unknown project category "unknown"', errors.getvalue())
+            self.assertIn("Invalid artwork capes__cape-blue.png", errors.getvalue())
+            self.assertTrue(invalid.exists())
+            self.assertTrue(unknown_category.exists())
+            self.assertTrue(transparent.exists())
+            self.assertFalse((root / "sprites").exists())
+            optimizer.optimize_all.assert_not_called()
+            thumbnails.write_thumbnail.assert_not_called()
+
+    def test_existing_sprite_collision_is_rejected_without_overwrite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            imported = source / "capes__cape-blue.png"
+            imported.touch()
+            sprites = root / "sprites"
+            sprites.mkdir()
+            existing = sprites / "cape-blue.png"
+            existing.write_text("keep", encoding="utf-8")
+            config_path = root / "project-config.json"
+            write_project_config(config_path)
+            module, optimizer, thumbnails = load_module()
+            errors = StringIO()
+            with (
+                patch.object(module, "SPRITES_DIR", sprites),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "inspect_png_artwork", return_value=((100, 80), (1, 1, 10, 10))),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(source)]),
+                redirect_stderr(errors),
+            ):
+                result = module.main()
+            self.assertEqual(result, 1)
+            self.assertIn("Target already exists: cape-blue.png", errors.getvalue())
+            self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
+            self.assertTrue(imported.exists())
+            optimizer.optimize_all.assert_not_called()
+            thumbnails.write_thumbnail.assert_not_called()
+
+    def test_inconsistent_canvas_dimensions_are_rejected_before_updates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            (source / "capes__cape-blue.png").touch()
+            (source / "masks__mask-red.png").touch()
+            config_path = root / "project-config.json"
+            write_project_config(config_path)
+            module, optimizer, thumbnails = load_module()
+            with (
+                patch.object(module, "SPRITES_DIR", root / "sprites"),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "inspect_png_artwork", side_effect=[
+                    ((100, 80), (1, 1, 10, 10)),
+                    ((120, 80), (1, 1, 10, 10)),
+                ]),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(source)]),
+                redirect_stderr(StringIO()),
+            ):
+                result = module.main()
+            self.assertEqual(result, 1)
+            self.assertFalse((root / "sprites").exists())
+            optimizer.optimize_all.assert_not_called()
+            thumbnails.write_thumbnail.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

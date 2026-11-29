@@ -5,14 +5,12 @@
  */
 
 import catalog from "./sprite-catalog";
+import projectConfig from "./project-config.json";
 import type { ProjectData } from "../types";
 
 const projectData: ProjectData = {
   catalog,
-  defaults: {
-    preferredPresetId: "001",
-    initialCategory: "tops",
-  },
+  defaults: projectConfig.defaults,
   composition: {
     layers: [
       { type: "base" },
