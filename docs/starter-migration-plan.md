@@ -48,16 +48,16 @@ deploy when that ref is `main`. Pushes to `develop` do not trigger this workflow
 
 ### Progress
 
-| Step | Scope                                 | Status      | PR / evidence                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---- | ------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | CI for develop PRs                    | Merged      | [PR #96](https://github.com/cocodesbois/ranma-dress-up/pull/96) merged into `develop`; develop PR build passed and deployment was skipped.                                                                                                                                                                                                                                                              |
-| 2    | Project configuration and defaults    | Merged      | [PR #97](https://github.com/cocodesbois/ranma-dress-up/pull/97) merged into `develop`; [build](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46196793155) passed and deployment was skipped. Browser checks remain maintainer-owned.                                                                                                                                                       |
-| 3    | Configurable wardrobe rules           | Merged      | [PR #99](https://github.com/cocodesbois/ranma-dress-up/pull/99) merged into `develop`; [CI passed and deployment was skipped](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46199357524). Local checks passed; browser checks remain maintainer-owned.                                                                                                                                     |
-| 4    | Configurable composition and geometry | Merged      | [PR #100](https://github.com/cocodesbois/ranma-dress-up/pull/100) merged into `develop`; [CI passed and deployment was skipped](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46250086216). Local checks passed. Portrait/landscape layout, sprite alignment and PNG output remain maintainer-owned browser checks.                                                                        |
-| 5    | Generalized asset preparation         | Merged      | [PR #101](https://github.com/cocodesbois/ranma-dress-up/pull/101) merged into `develop`; [CI passed and deployment was skipped](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46267296743). Local lint, formatting, typecheck, 232 Vitest tests, 9 Python tests, catalog validation, optimized-sprite check and production build passed.                                                   |
-| 6    | Identity, branding and PWA            | Merged      | [PR #102](https://github.com/cocodesbois/ranma-dress-up/pull/102) merged into `develop` on 2026-11-29; lint, formatting, typecheck, 235 Vitest tests, 9 Python tests, catalog validation, optimized-sprite check, production build and Vite development metadata check passed. Browser installation, offline reload and update checks remain maintainer-owned.                                          |
-| 7    | Starter setup and independent example | In progress | The project owner selected MIT for starter code, original sample artwork with documented provenance, and distribution within this repository only. The sample and clean-copy workflow are implemented; [PR #103](https://github.com/cocodesbois/ranma-dress-up/pull/103) is open against `develop`. Browser alignment, responsive layout, reset, PNG export and offline checks remain maintainer-owned. |
-| 8    | End-to-end handoff and integration    | Not started |                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Step | Scope                                 | Status      | PR / evidence                                                                                                                                                                                                                                                                                                                                                  |
+| ---- | ------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | CI for develop PRs                    | Merged      | [PR #96](https://github.com/cocodesbois/ranma-dress-up/pull/96) merged into `develop`; develop PR build passed and deployment was skipped.                                                                                                                                                                                                                     |
+| 2    | Project configuration and defaults    | Merged      | [PR #97](https://github.com/cocodesbois/ranma-dress-up/pull/97) merged into `develop`; [build](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46196793155) passed and deployment was skipped. Browser checks remain maintainer-owned.                                                                                                              |
+| 3    | Configurable wardrobe rules           | Merged      | [PR #99](https://github.com/cocodesbois/ranma-dress-up/pull/99) merged into `develop`; [CI passed and deployment was skipped](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46199357524). Local checks passed; browser checks remain maintainer-owned.                                                                                            |
+| 4    | Configurable composition and geometry | Merged      | [PR #100](https://github.com/cocodesbois/ranma-dress-up/pull/100) merged into `develop`; [CI passed and deployment was skipped](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46250086216). Local checks passed. Portrait/landscape layout, sprite alignment and PNG output remain maintainer-owned browser checks.                               |
+| 5    | Generalized asset preparation         | Merged      | [PR #101](https://github.com/cocodesbois/ranma-dress-up/pull/101) merged into `develop`; [CI passed and deployment was skipped](https://github.com/cocodesbois/ranma-dress-up/actions/runs/46267296743). Local lint, formatting, typecheck, 232 Vitest tests, 9 Python tests, catalog validation, optimized-sprite check and production build passed.          |
+| 6    | Identity, branding and PWA            | Merged      | [PR #102](https://github.com/cocodesbois/ranma-dress-up/pull/102) merged into `develop` on 2026-11-29; lint, formatting, typecheck, 235 Vitest tests, 9 Python tests, catalog validation, optimized-sprite check, production build and Vite development metadata check passed. Browser installation, offline reload and update checks remain maintainer-owned. |
+| 7    | Starter setup and independent example | Merged      | [PR #103](https://github.com/cocodesbois/ranma-dress-up/pull/103) merged into `develop` on 2026-11-29. The independent sample and clean-copy workflow are implemented. Browser checks remain maintainer-owned.                                                                                                                                                 |
+| 8    | End-to-end handoff and integration    | In progress | [PR #104](https://github.com/cocodesbois/ranma-dress-up/pull/104) records the review; maintainer browser evidence and the separate integration PR remain pending. See Step 8 below.                                                                                                                                                                            |
 
 ### Kickoff for each session
 
@@ -238,3 +238,31 @@ download and offline behavior. Resolve or clearly list remaining blockers.
 their documented workflows, and required checks and visual evidence are
 available. Open a separate integration PR from `develop` to `main`; merge only
 after review and required checks. Template publication is a separate decision.
+
+### Review and evidence (2026-11-29)
+
+- Started from `develop` at `29b2b3ed382d236f6a7e11490f10dcfb54e12db8`,
+  including merged Step 7. At review time `main` was an ancestor of `develop`;
+  recheck both branches before integration. The Step 7 PR build passed and its
+  deployment was skipped.
+- Reviewed the guide, architecture, constraints, starter documentation,
+  licensing, Pages workflow and both project configurations. Corrected stale
+  documentation about deployment, importer names, licensing and wardrobe rules.
+- Ran the full checks in the Ranma checkout: lint (11 warnings, no errors),
+  formatting, typecheck, 235 Vitest tests (one skipped), 12 Python tests,
+  catalog validation, optimized-sprite check and production build passed.
+  Catalog validation warned about the existing unused `background002.png`.
+- Reproduced the documented clean-copy workflow, including importer dry run,
+  import and icon generation, in a new destination. The sample passed lint
+  (8 warnings, no errors), formatting, typecheck, 87 Vitest tests, 12 Python
+  tests, catalog validation, optimized-sprite check and production build.
+  These checks do not establish browser or visual parity.
+- **Maintainer evidence pending:** Ranma visual parity, alignment and layer
+  order, desktop/mobile layout, reset, PNG download and offline behavior;
+  sample alignment and layer order, desktop/mobile layout, reset, PNG download
+  and offline behavior. Installation and update behavior also remain pending
+  from Step 6. Record the reviewer, date, environment and results when actually
+  checked; no maintainer browser evidence was supplied for this review.
+- **Integration blocked:** Do not open the separate `develop` to `main` PR
+  until the required evidence is available and the Step 8 PR is merged. Review
+  and required checks must precede any merge; template publication is separate.

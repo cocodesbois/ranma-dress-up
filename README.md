@@ -187,7 +187,7 @@ Pants, slips, and tights have their own categories; the Slips and Tights categor
 **Jumpsuits** contains one-piece garments with trouser legs, including
 `jumpsuit006` and `jumpsuit016`.
 **Bodysuits** contains leotard-style garments; **Dresses** contains actual dresses.
-Tops can be layered with dresses or jumpsuits. Jumpsuits exclude pants, dresses,
+Tops can be layered with jumpsuits, but not dresses. Jumpsuits exclude pants, dresses,
 and bodysuits, but preserve bras, slips, and tights. Bodysuits exclude tops,
 pants, dresses, slips, and jumpsuits; pants also exclude dresses.
 
