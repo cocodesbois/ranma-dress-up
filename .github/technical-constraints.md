@@ -12,12 +12,14 @@ Use this file as the source of truth for data and behavior constraints when chan
    Every key in `outfits[*].items` must match an existing category ID.
 3. `items[*].id` values are globally unique and are the only valid references in outfits.
 4. For every outfit mapping (`{ category: itemId }`), the referenced item must exist and its `item.category` must equal the mapping key category.
+   The selected item ID must also end with ASCII digits.
 5. `requiredCategories` lists categories every outfit must select;
    `requiredCategoryGroups` lists groups where each outfit must select at least
    one category. Both may be empty. Every reference must name a declared
    category, groups must be nonempty and contain unique IDs, and the combined
    requirements must be satisfiable with the incompatibility pairs.
-6. Outfit IDs and image filenames are independent. Do not infer item filenames from outfit IDs.
+6. Preset IDs contain ASCII digits only. Preset IDs and image filenames are
+   independent; do not infer item filenames from preset IDs.
 7. Keep shared item IDs reused across outfits instead of duplicating catalog items.
 8. `incompatibleCategories` is a list of `[categoryA, categoryB]` pairs of category IDs that cannot be worn together. Both IDs must exist, a pair works in both directions, and no outfit may contain items from both categories of a pair (`createOutfitPresets` throws otherwise).
 

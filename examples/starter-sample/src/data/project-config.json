@@ -30,7 +30,6 @@
   "numberedImport": {
     "filenameAliases": [],
     "triggerCategories": ["bottoms", "tops"],
-    "defaults": {},
-    "numericOutfitIdsOnly": true
+    "defaults": {}
   }
 }

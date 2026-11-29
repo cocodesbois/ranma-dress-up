@@ -253,16 +253,19 @@ TypeScript. Un groupe sans déclencheur est ignoré ; une spécification explici
 correspondante reste un preset autonome. Sans mise à jour du catalogue, aucun
 preset n'est créé.
 
-Les IDs de preset peuvent être des noms en minuscules ou des chiffres ASCII ;
-les IDs numériques sont comparés après normalisation des zéros initiaux, sans
-réécrire les IDs existants. La mise à jour conserve les records, commentaires
-et champs personnalisés du catalogue, et s'arrête si un record ne peut pas être
-interprété sans risque. `--dry-run` vérifie les noms, collisions insensibles à
-la casse, artwork, dimensions, groupes et règles sans écrire. L'application
-copie les PNG vers `assets/sprites/` en laissant les exports source intacts,
-prépare le catalogue, les miniatures, WebP et manifest en staging, puis publie
-les changements avec rollback ; si le rollback échoue, un dossier de récupération
-contient les sauvegardes et les consignes exactes.
+Les IDs de preset contiennent uniquement des chiffres ASCII ; le modèle runtime
+et l'importeur rejettent les IDs non numériques. Les IDs sont comparés après
+normalisation des zéros initiaux, sans réécrire les IDs existants. Chaque item
+sélectionné dans un preset doit aussi se terminer par des chiffres ASCII. La
+mise à jour conserve les records, commentaires et champs personnalisés du
+catalogue, et s'arrête si un record ne peut pas être interprété sans risque.
+`--dry-run`
+vérifie les noms, collisions insensibles à la casse, artwork, dimensions,
+groupes et règles sans écrire. L'application copie les PNG vers `assets/sprites/`
+en laissant les exports source intacts, prépare le catalogue, les miniatures,
+WebP et manifest en staging, puis publie les changements avec rollback ; si le
+rollback échoue, un dossier de récupération contient les sauvegardes et les
+consignes exactes.
 `scripts/generate-thumbnails.py --dry-run` vérifie également ses sources et
 recadrages avant de générer les images.
 

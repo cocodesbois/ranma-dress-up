@@ -32,7 +32,7 @@ The scaffold contains sample source art and an empty catalog. Install Pillow
 with `python -m pip install Pillow`, then follow its generated `README.md` to
 dry-run and apply the numbered `001` group using the four sample items. All
 starter staging items are numbered `001` because they make up one outfit. The
-starter requires preset IDs to be numeric; nonnumeric IDs are rejected. Every
+app requires preset IDs to be numeric; nonnumeric IDs are rejected. Every
 item selected by an outfit must also have a trailing numeric suffix. An
 explicit `--outfit "001:..."` mapping may supplement the inferred preset
 without creating a second one.

@@ -144,12 +144,12 @@ class PrepareSpritesTest(unittest.TestCase):
         catalog_text = """const catalog: Catalog = {
   items: [
     {
-      id: "cape-blue",
+      id: "cape-blue001",
       category: "capes",
       placement: sharedSpritePlacement
     },
     {
-      id: "mask-red",
+      id: "mask-red001",
       category: "masks",
       placement: sharedSpritePlacement
     }
@@ -176,12 +176,12 @@ class PrepareSpritesTest(unittest.TestCase):
                 [],
                 config["categories"],
                 config,
-                [("starter", {"capes": "cape-blue", "masks": "mask-red"})],
+                [("001", {"capes": "cape-blue001", "masks": "mask-red001"})],
                 write=False,
             )
-            self.assertIn('id: "starter"', updated)
-            self.assertIn('capes: "cape-blue"', updated)
-            self.assertIn('masks: "mask-red"', updated)
+            self.assertIn('id: "001"', updated)
+            self.assertIn('capes: "cape-blue001"', updated)
+            self.assertIn('masks: "mask-red001"', updated)
             self.assertNotIn("hair:", updated)
             self.assertEqual(catalog_path.read_text(encoding="utf-8"), catalog_text)
 
@@ -191,22 +191,22 @@ class PrepareSpritesTest(unittest.TestCase):
                     [],
                     config["categories"],
                     config,
-                    [("incomplete", {"capes": "cape-blue"})],
+                    [("002", {"capes": "cape-blue001"})],
                     write=False,
                 )
 
-    def test_numeric_and_named_preset_ids_are_supported_without_rewriting_existing_records(self):
+    def test_numeric_preset_ids_are_supported_without_rewriting_existing_records(self):
         catalog_text = """const catalog: Catalog = {
   // Keep this comment and all custom fields in place.
   items: [
     {
-      id: "cape-shared",
+      id: "cape-shared001",
       category: "capes",
       customMetadata: { note: "keep, {this}" },
       placement: sharedSpritePlacement
     },
     {
-      id: "mask-red",
+      id: "mask-red001",
       category: "masks",
       label: "Custom label",
       placement: sharedSpritePlacement
@@ -215,10 +215,10 @@ class PrepareSpritesTest(unittest.TestCase):
   projectExtension: { enabled: true },
   outfits: [
     {
-      id: "starter",
+      id: "001",
       label: "Keep this label",
       customMetadata: ["legacy"],
-      items: { capes: "cape-shared", masks: "mask-red" }
+      items: { capes: "cape-shared001", masks: "mask-red001" }
     }
   ],
 };"""
@@ -230,7 +230,7 @@ class PrepareSpritesTest(unittest.TestCase):
                 catalog_path,
                 [
                     module.CatalogItemEntry(
-                        id="cape-new",
+                        id="cape-new001",
                         category="capes",
                         label="Cape New",
                         source="assets/sprites/cape-new.png",
@@ -241,8 +241,8 @@ class PrepareSpritesTest(unittest.TestCase):
                 [{"id": "capes"}, {"id": "masks"}],
                 {"requiredCategories": ["masks"], "requiredCategoryGroups": [["capes"]]},
                 [
-                    ("028", {"capes": "cape-new", "masks": "mask-red"}),
-                    ("starter-new", {"capes": "cape-shared", "masks": "mask-red"}),
+                    ("028", {"capes": "cape-new001", "masks": "mask-red001"}),
+                    ("002", {"capes": "cape-shared001", "masks": "mask-red001"}),
                 ],
                 write=False,
             )
@@ -254,18 +254,18 @@ class PrepareSpritesTest(unittest.TestCase):
         self.assertIn("projectExtension: { enabled: true }", updated)
         self.assertIn('id: "028"', updated)
         self.assertIn('label: "Outfit 028"', updated)
-        self.assertIn('id: "starter-new"', updated)
-        self.assertIn('capes: "cape-shared"', updated)
-        self.assertIn('capes: "cape-new"', updated)
+        self.assertIn('id: "002"', updated)
+        self.assertIn('capes: "cape-shared001"', updated)
+        self.assertIn('capes: "cape-new001"', updated)
 
     def test_numeric_equivalent_existing_preset_collision_fails_without_writing(self):
         catalog_text = """const catalog: Catalog = {
   items: [
-    { id: "cape-blue", category: "capes", placement: sharedSpritePlacement },
-    { id: "mask-red", category: "masks", placement: sharedSpritePlacement }
+    { id: "cape-blue001", category: "capes", placement: sharedSpritePlacement },
+    { id: "mask-red001", category: "masks", placement: sharedSpritePlacement }
   ],
   outfits: [
-    { id: "1", label: "Existing", items: { capes: "cape-blue", masks: "mask-red" } }
+    { id: "1", label: "Existing", items: { capes: "cape-blue001", masks: "mask-red001" } }
   ],
 };"""
         with tempfile.TemporaryDirectory() as directory:
@@ -279,7 +279,7 @@ class PrepareSpritesTest(unittest.TestCase):
                     [],
                     [{"id": "capes"}, {"id": "masks"}],
                     {"requiredCategories": ["masks"], "requiredCategoryGroups": [["capes"]]},
-                    [("001", {"capes": "cape-blue", "masks": "mask-red"})],
+                    [("001", {"capes": "cape-blue001", "masks": "mask-red001"})],
                     write=True,
                 )
 
@@ -287,11 +287,14 @@ class PrepareSpritesTest(unittest.TestCase):
 
     def test_duplicate_explicit_numeric_ids_are_rejected_after_normalization(self):
         module, _, _ = load_module()
-        self.assertEqual(module.parse_outfit_spec("028:capes=cape-blue")[0], "028")
-        self.assertEqual(module.parse_outfit_spec("28:capes=cape-blue")[0], "28")
-        self.assertEqual(module.parse_outfit_spec("named:capes=cape-blue")[0], "named")
+        self.assertEqual(module.parse_outfit_spec("028:capes=cape-blue001")[0], "028")
+        self.assertEqual(module.parse_outfit_spec("28:capes=cape-blue001")[0], "28")
         self.assertEqual(module._normalize_outfit_id("0000"), "000")
         self.assertEqual(module._normalize_outfit_id("9" * 100), "9" * 100)
+        with self.assertRaisesRegex(RuntimeError, 'Invalid --outfit ID "sunny-day"'):
+            module.parse_outfit_spec("sunny-day:capes=cape-blue001")
+        with self.assertRaisesRegex(RuntimeError, "must end with ASCII digits"):
+            module.parse_outfit_spec("001:capes=cape-blue")
 
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "exports"
@@ -303,8 +306,8 @@ class PrepareSpritesTest(unittest.TestCase):
                 patch.object(module, "PROJECT_CONFIG_PATH", config_path),
                 patch.object(sys, "argv", [
                     "prepare-sprites.py", str(source),
-                    "--outfit", "28:capes=cape-blue",
-                    "--outfit", "028:capes=cape-blue",
+                    "--outfit", "28:capes=cape-blue001",
+                    "--outfit", "028:capes=cape-blue001",
                 ]),
                 redirect_stderr(errors),
             ):
@@ -313,47 +316,18 @@ class PrepareSpritesTest(unittest.TestCase):
             self.assertEqual(result, 1)
             self.assertIn("duplicates after numeric ID normalization", errors.getvalue())
 
-    def test_numeric_only_outfit_ids_are_validated_and_enforced(self):
+    def test_non_numeric_existing_preset_ids_are_rejected(self):
         module, _, _ = load_module()
-        numbered_import = {
-            "filenameAliases": [],
-            "triggerCategories": ["masks"],
-            "defaults": {},
-            "numericOutfitIdsOnly": True,
-        }
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source = root / "exports"
-            source.mkdir()
-            config_path = root / "project-config.json"
-            write_project_config(config_path, numbered_import)
-            self.assertEqual(
-                module.read_project_config(config_path)["numberedImport"]["numericOutfitIdsOnly"],
-                True,
-            )
-            self.assertEqual(
-                module.parse_outfit_spec("001:masks=mask001", numeric_outfit_ids_only=True)[0],
-                "001",
-            )
-            errors = StringIO()
-            with (
-                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
-                patch.object(
-                    sys,
-                    "argv",
-                    ["prepare-sprites.py", str(source), "--outfit", "sunny-day:masks=mask001"],
-                ),
-                redirect_stderr(errors),
-            ):
-                result = module.main()
+        catalog_text = """const catalog: Catalog = {
+  items: [],
+  outfits: [{ id: "sunny-day", label: "Sunny day", items: {} }],
+};"""
+        _, outfits_array = module._catalog_arrays(catalog_text)
 
-            self.assertEqual(result, 1)
-            self.assertIn("requires a numeric preset ID", errors.getvalue())
-
-            numbered_import["numericOutfitIdsOnly"] = "yes"
-            write_project_config(config_path, numbered_import)
-            with self.assertRaisesRegex(RuntimeError, "must be true or false"):
-                module.read_project_config(config_path)
+        with self.assertRaisesRegex(
+            RuntimeError, 'invalid outfit ID "sunny-day"'
+        ):
+            module._parse_existing_outfit_ids(catalog_text, outfits_array)
 
     def test_historical_aliases_are_case_insensitive_and_keep_explicit_item_ids(self):
         module, _, _ = load_module()
@@ -422,20 +396,20 @@ class PrepareSpritesTest(unittest.TestCase):
         config = {
             "numberedImport": {
                 "triggerCategories": ["capes"],
-                "defaults": {"masks": "mask-default"},
+                "defaults": {"masks": "mask-default001"},
             }
         }
 
         specs, created, skipped_groups = module._numbered_outfit_specs(
             [imported, skipped],
             [
-                ("28", {"masks": "mask-explicit"}),
+                ("28", {"masks": "mask-explicit001"}),
                 ("029", {"capes": "cape-existing"}),
             ],
             config,
             {
-                "mask-default": "masks",
-                "mask-explicit": "masks",
+                "mask-default001": "masks",
+                "mask-explicit001": "masks",
                 "cape-existing": "capes",
             },
         )
@@ -443,7 +417,7 @@ class PrepareSpritesTest(unittest.TestCase):
         self.assertEqual(
             specs,
             [
-                ("028", {"capes": "cape028", "masks": "mask-explicit"}),
+                ("028", {"capes": "cape028", "masks": "mask-explicit001"}),
                 ("029", {"capes": "cape-existing"}),
             ],
         )
@@ -488,7 +462,7 @@ class PrepareSpritesTest(unittest.TestCase):
             "cape028", (1, 2, 10, 12), "028",
         )
         catalog_text = """const catalog: Catalog = {
-  items: [{ id: "mask-default", category: "masks", placement: sharedSpritePlacement }],
+  items: [{ id: "mask-default001", category: "masks", placement: sharedSpritePlacement }],
   outfits: [],
 };"""
         config = {
@@ -497,14 +471,14 @@ class PrepareSpritesTest(unittest.TestCase):
             "incompatibleCategories": [["capes", "masks"]],
             "numberedImport": {
                 "triggerCategories": ["capes"],
-                "defaults": {"masks": "mask-default"},
+                "defaults": {"masks": "mask-default001"},
             },
         }
         with tempfile.TemporaryDirectory() as directory:
             catalog_path = Path(directory) / "sprite-catalog.ts"
             catalog_path.write_text(catalog_text, encoding="utf-8")
             specs, _, _ = module._numbered_outfit_specs(
-                [imported], [], config, {"mask-default": "masks", "cape028": "capes"}
+                [imported], [], config, {"mask-default001": "masks", "cape028": "capes"}
             )
             with self.assertRaisesRegex(RuntimeError, "incompatible categories"):
                 module.update_catalog_items(
@@ -534,13 +508,13 @@ class PrepareSpritesTest(unittest.TestCase):
             write_project_config(config_path, {
                 "filenameAliases": [],
                 "triggerCategories": ["capes"],
-                "defaults": {"masks": "mask-default"},
+                "defaults": {"masks": "mask-default001"},
             })
             catalog_path = root / "sprite-catalog.ts"
             catalog_before = """const catalog: Catalog = {
   items: [
-    { id: "mask-default", category: "masks", placement: sharedSpritePlacement },
-    { id: "mask-explicit", category: "masks", placement: sharedSpritePlacement }
+    { id: "mask-default001", category: "masks", placement: sharedSpritePlacement },
+    { id: "mask-explicit001", category: "masks", placement: sharedSpritePlacement }
   ],
   outfits: [],
 };"""
@@ -568,7 +542,7 @@ class PrepareSpritesTest(unittest.TestCase):
                 patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
                 patch.object(sys, "argv", [
                     "prepare-sprites.py", str(source), "--dry-run", "--update-catalog",
-                    "--outfit", "28:masks=mask-explicit",
+                    "--outfit", "28:masks=mask-explicit001",
                 ]) as argv,
             ):
                 with redirect_stdout(dry_output):
@@ -580,7 +554,7 @@ class PrepareSpritesTest(unittest.TestCase):
                 self.assertEqual(manifest_path.read_text(encoding="utf-8"), "before manifest")
                 argv[:] = [
                     "prepare-sprites.py", str(source), "--update-catalog",
-                    "--outfit", "28:masks=mask-explicit",
+                    "--outfit", "28:masks=mask-explicit001",
                 ]
                 with redirect_stdout(output):
                     result = module.main()
@@ -601,8 +575,8 @@ class PrepareSpritesTest(unittest.TestCase):
             self.assertEqual((optimized_dir / "cape028.webp").read_bytes(), b"optimized")
             updated = catalog_path.read_text(encoding="utf-8")
             self.assertIn('id: "028"', updated)
-            self.assertIn('masks: "mask-explicit"', updated)
-            self.assertNotIn('masks: "mask-default"', updated.split("outfits:", 1)[1])
+            self.assertIn('masks: "mask-explicit001"', updated)
+            self.assertNotIn('masks: "mask-default001"', updated.split("outfits:", 1)[1])
             self.assertIn("Source PNGs remain unchanged", output.getvalue())
             optimizer.optimize_all.assert_not_called()
             thumbnails.write_thumbnail.assert_called_once()
@@ -618,11 +592,11 @@ class PrepareSpritesTest(unittest.TestCase):
             write_project_config(config_path, {
                 "filenameAliases": [],
                 "triggerCategories": ["capes"],
-                "defaults": {"masks": "mask-default"},
+                "defaults": {"masks": "mask-default001"},
             })
             catalog_path = root / "sprite-catalog.ts"
             catalog_before = """const catalog: Catalog = {
-  items: [{ id: "mask-default", category: "masks", placement: sharedSpritePlacement }],
+  items: [{ id: "mask-default001", category: "masks", placement: sharedSpritePlacement }],
   outfits: [],
 };"""
             catalog_path.write_text(catalog_before, encoding="utf-8")
@@ -673,11 +647,11 @@ class PrepareSpritesTest(unittest.TestCase):
             write_project_config(config_path, {
                 "filenameAliases": [],
                 "triggerCategories": ["capes"],
-                "defaults": {"masks": "mask-default"},
+                "defaults": {"masks": "mask-default001"},
             })
             catalog_path = root / "sprite-catalog.ts"
             catalog_before = """const catalog: Catalog = {
-  items: [{ id: "mask-default", category: "masks", placement: sharedSpritePlacement }],
+  items: [{ id: "mask-default001", category: "masks", placement: sharedSpritePlacement }],
   outfits: [],
 };"""
             catalog_path.write_text(catalog_before, encoding="utf-8")

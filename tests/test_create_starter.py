@@ -75,7 +75,6 @@ class CreateStarterTests(unittest.TestCase):
                 config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
             )
             self.assertEqual(config["numberedImport"]["defaults"], {})
-            self.assertTrue(config["numberedImport"]["numericOutfitIdsOnly"])
             readme = (destination / "README.md").read_text(encoding="utf-8")
             self.assertIn("starter-assets", readme)
             self.assertIn('--outfit "001:hair=cloud-curls001', readme)

@@ -75,7 +75,7 @@ in `src/data/project-config.json` owns filename aliases, trigger categories and
 defaults. This sample has no aliases and no defaults. Defaults can fill missing
 categories only when they reference an existing item in that category; new
 imports take precedence. `--outfit` can add a shared existing item to a
-numbered group or create a standalone numeric preset. This starter rejects
+numbered group or create a standalone numeric preset. The app rejects
 nonnumeric preset IDs. Every item selected by an outfit must also have a
 trailing number in its item ID.
 

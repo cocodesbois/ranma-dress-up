@@ -6,6 +6,9 @@
 
 import type { Catalog, CategoryId, Item, Look, OutfitPreset, ProjectData } from "../types";
 
+const NUMERIC_PRESET_ID_PATTERN = /^[0-9]+$/;
+const NUMERIC_ITEM_SUFFIX_PATTERN = /[0-9]+$/;
+
 /** Validate that the scene draw order contains the base and every category exactly once. */
 export function validateProjectComposition(
   catalog: Catalog,
@@ -260,8 +263,13 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
     if (!outfit || typeof outfit !== "object") {
       throw new Error("Catalog outfits must contain outfit objects.");
     }
-    if (!outfit.id || outfitIds.has(outfit.id)) {
-      throw new Error(`Outfit ID is missing or duplicated: ${outfit.id || "(empty)"}.`);
+    if (typeof outfit.id !== "string" || !NUMERIC_PRESET_ID_PATTERN.test(outfit.id)) {
+      throw new Error(
+        `Outfit ID must contain only ASCII digits: ${String(outfit.id) || "(empty)"}.`,
+      );
+    }
+    if (outfitIds.has(outfit.id)) {
+      throw new Error(`Outfit ID is duplicated: ${outfit.id}.`);
     }
     outfitIds.add(outfit.id);
   }
@@ -293,6 +301,11 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
       if (item.category !== category) {
         throw new Error(
           `Item "${item.id}" belongs to "${item.category}", not "${category}" in outfit "${outfit.id}".`,
+        );
+      }
+      if (!NUMERIC_ITEM_SUFFIX_PATTERN.test(item.id)) {
+        throw new Error(
+          `Item "${item.id}" selected in outfit "${outfit.id}" must end with ASCII digits.`,
         );
       }
 
