@@ -125,9 +125,10 @@ Les couleurs de l'interface, la typographie, les espacements réutilisés, les t
 de contrôles, le focus, les durées de transition et les niveaux de superposition
 sont définis comme propriétés personnalisées dans `:root` de `main.css`. Les
 variantes responsive redéfinissent ces variables si nécessaire. Les seuils des
-media queries, les proportions du document et les ajustements géométriques propres
-à un composant restent littéraux ; les propriétés personnalisées ne peuvent pas
-remplacer les seuils dans les conditions des media queries.
+media queries et les ajustements géométriques propres à un composant restent
+littéraux ; les proportions du document proviennent du manifest. Les propriétés
+personnalisées ne peuvent pas remplacer les seuils dans les conditions des media
+queries.
 
 ### Démarrage
 
@@ -282,8 +283,9 @@ Les types n'excluent pas la validation des données à l'exécution. ESLint util
 le parseur Babel pour la syntaxe TypeScript ; les noms non définis et les variables
 locales inutilisées des fichiers TypeScript sont vérifiés par le compilateur.
 
-La CI applique lint, format, types, tests, vérification des sprites et build Vite.
-Les PR construisent `dist/` sans déploiement ; seul `main` (ou un lancement manuel
-hors PR) peut déclencher le déploiement Pages. Les vérifications navigateur
+La CI applique lint, format, types, validation du catalogue, tests, vérification des
+sprites et build Vite. Les PR vers `main` ou `develop` construisent `dist/` sans
+déploiement ; seuls les pushs sur `main` et les lancements manuels sur `main`
+peuvent déclencher le déploiement Pages. Les vérifications navigateur
 (parité visuelle, panneau mobile, téléchargement PNG, preview et Pages) restent à
 la charge du mainteneur conformément au [plan de migration](migration-vite.md).
