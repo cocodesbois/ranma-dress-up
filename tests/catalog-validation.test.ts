@@ -300,7 +300,7 @@ describe("file system access", () => {
   });
 
   it("lists a directory, or nothing when it is missing", () => {
-    expect(files.list("public/images/thumbnails")).toContain("top001.png");
+    expect(files.list("public/images/thumbnails").length).toBeGreaterThan(0);
     expect(files.list("does/not/exist")).toEqual([]);
   });
 

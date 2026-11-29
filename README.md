@@ -64,6 +64,8 @@ and the checked scope.
 
 The planned reusable starter migration is tracked in
 [Dress-up starter migration](docs/starter-migration-plan.md).
+The independent, rights-cleared sample and its local setup workflow are
+documented in [Starter setup](docs/starter-setup.md).
 
 ### App icons
 
