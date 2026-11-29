@@ -27,6 +27,7 @@ describe("independent starter sample", () => {
     expect(itemIds).toEqual(
       expect.arrayContaining(["star-pin001", "leaf-skirt001", "cloud-curls001", "sun-shirt001"]),
     );
+    expect(itemIds.every((id) => /\d+$/.test(id))).toBe(true);
     const outfits = Object.fromEntries(catalog.outfits.map(({ id, items }) => [id, items]));
     expect(outfits["sunny-day"]).toEqual({
       hair: "cloud-curls001",

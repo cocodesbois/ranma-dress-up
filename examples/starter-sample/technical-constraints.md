@@ -25,6 +25,8 @@
   defaults. All four items in the sample's single outfit use suffix `001`.
   A default must reference an existing item in its declared category; new
   imports take precedence.
+- Every item selected by a starter outfit must have a trailing numeric suffix.
+  A named preset ID such as `sunny-day` does not waive the item-ID suffix rule.
 - `--outfit` can supplement an inferred numbered preset with shared item IDs
   or add an explicit named preset. Named presets stay independent of numbered
   grouping. A source folder needs at least one PNG. Dry-run checks the same

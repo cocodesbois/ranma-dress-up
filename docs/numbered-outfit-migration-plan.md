@@ -198,7 +198,9 @@ and constraints, and, if needed, sample fixture names and tests to demonstrate
 both numbered automatic grouping with a shared item and the existing explicit
 named preset path. No Ranma artwork may enter the scaffold. Document staging,
 dry-run, triggers, defaults, collision remedies, recovery, and generated assets
-in both the repository setup guide and generated starter README.
+in both the repository setup guide and generated starter README. In the
+starter, every item selected by an outfit must have a trailing numeric suffix;
+a named preset ID does not waive this rule.
 
 **Acceptance:** From a fresh temporary scaffold, follow the published commands:
 dry-run and apply a numbered import, verify its exact preset and shared

@@ -75,7 +75,9 @@ in `src/data/project-config.json` owns filename aliases, trigger categories and
 defaults. This sample has no aliases and no defaults. Defaults can fill missing
 categories only when they reference an existing item in that category; new
 imports take precedence. `--outfit` can add a shared existing item to a
-numbered group or create a separate named preset.
+numbered group or create a separate named preset. In this starter, the rule is
+absolute: every item selected by an outfit must have a trailing number in its
+item ID, even when the preset ID is a name such as `sunny-day`.
 
 The `starter-assets` fixture contains the four pieces of one outfit, all
 numbered `001`. From the project root, preflight the automatic `001` group
