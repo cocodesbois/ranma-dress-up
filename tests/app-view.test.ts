@@ -2,9 +2,11 @@
 import { createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import catalog from "../src/data/sprite-catalog";
+import projectData from "../src/data/project";
 import * as catalogModel from "../src/core/catalog-model";
 import { createStore } from "../src/core/state-store";
 import { createStatusController } from "../src/ui/status-controller";
+import appMetadata from "../src/data/app-metadata";
 import AppView from "../src/ui/app-view.vue";
 import { required } from "./fixtures";
 
@@ -16,14 +18,16 @@ function setup({
   startApp = vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   initializationError,
   mobile = false,
+  metadata = appMetadata,
 }: {
   exportPreview?: () => Promise<Blob | null>;
   startApp?: () => Promise<void>;
   initializationError?: Error;
   mobile?: boolean;
+  metadata?: typeof appMetadata;
 } = {}) {
   document.body.innerHTML = '<div id="app"></div>';
-  const store = createStore({ defaultOutfit });
+  const store = createStore({ defaultOutfit, initialActiveCategory: "tops" });
   const mobileWardrobe = Object.assign(new EventTarget(), { matches: mobile }) as MediaQueryList;
   const stopWatchingDevicePixelRatio = vi.fn();
   const renderer = {
@@ -48,7 +52,8 @@ function setup({
   const onError = vi.fn();
   const app = createApp(AppView, {
     services: {
-      catalog,
+      appMetadata: metadata,
+      project: projectData,
       presets,
       store,
       mobileWardrobe,
@@ -205,7 +210,13 @@ describe("Vue application shell", () => {
     ) {
       clickedLink = this;
     });
-    const view = setup({ exportPreview });
+    const view = setup({
+      exportPreview,
+      metadata: {
+        ...appMetadata,
+        downloadFilename: "moonlight-wardrobe.png",
+      },
+    });
     const button = required(document.querySelector<HTMLButtonElement>("#download-look"));
     button.click();
     button.click();
@@ -217,10 +228,32 @@ describe("Vue application shell", () => {
     expect(clickLink).toHaveBeenCalledOnce();
     await nextTick();
     expect(button.disabled).toBe(false);
-    expect(clickedLink?.download).toBe("ranma-dress-up.png");
+    expect(clickedLink?.download).toBe("moonlight-wardrobe.png");
     expect(view.store.state.status.text).toBe("Your look has been downloaded.");
     vi.advanceTimersByTime(1000);
     expect(TestURL.revokeObjectURL).toHaveBeenCalledWith("blob:ranma");
+    view.app.unmount();
+  });
+
+  it("uses configured branding in visible, accessible, and downloaded app identity", () => {
+    const metadata = {
+      ...appMetadata,
+      name: "Moonlight Wardrobe",
+      homeLabel: "Moonlight Wardrobe home",
+      previewLabel: "Preview of the selected moonlight look",
+      brandKicker: "MOONLIGHT",
+      brandName: "Wardrobe",
+      downloadFilename: "moonlight-wardrobe.png",
+    };
+    const view = setup({ metadata });
+    expect(required(document.querySelector(".brand")).getAttribute("aria-label")).toBe(
+      "Moonlight Wardrobe home",
+    );
+    expect(document.querySelector(".brand-kicker")?.textContent).toBe("MOONLIGHT");
+    expect(document.querySelector(".brand-name")?.textContent).toBe("Wardrobe");
+    expect(required(document.querySelector("#outfit-preview")).getAttribute("aria-label")).toBe(
+      "Preview of the selected moonlight look",
+    );
     view.app.unmount();
   });
 

@@ -9,14 +9,22 @@ THUMBNAIL_CONTENT_SIZE = 88
 THUMBNAILS_DIR = Path(__file__).resolve().parent.parent / "public" / "images" / "thumbnails"
 
 
-def compute_alpha_bbox(image_path):
-    """Return (x, y, width, height) of non-transparent pixels, or None if empty."""
-    with Image.open(image_path) as image:
-        box = image.convert("RGBA").getchannel("A").getbbox()
-    if box is None:
-        return None
-    left, top, right, bottom = box
-    return left, top, right - left, bottom - top
+def inspect_png_artwork(image_path):
+    """Return canvas dimensions and the opaque-pixel bounds for a valid PNG."""
+    try:
+        with Image.open(image_path) as image:
+            if image.format != "PNG":
+                raise ValueError("file is not encoded as PNG")
+            image.verify()
+        with Image.open(image_path) as image:
+            rgba = image.convert("RGBA")
+            box = rgba.getchannel("A").getbbox()
+            if box is None:
+                raise ValueError("artwork is fully transparent")
+            left, top, right, bottom = box
+            return (rgba.width, rgba.height), (left, top, right - left, bottom - top)
+    except Exception as error:
+        raise ValueError(f"Invalid artwork {Path(image_path).name}: {error}") from error
 
 
 def write_thumbnail(source_path, item_id, crop_box, output_dir=THUMBNAILS_DIR):

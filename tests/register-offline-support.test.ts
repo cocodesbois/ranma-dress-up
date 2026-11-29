@@ -13,7 +13,7 @@ function deferred<T>() {
 
 function setup() {
   vi.stubEnv("PROD", true);
-  const store = createStore({ defaultOutfit: {} });
+  const store = createStore({ defaultOutfit: {}, initialActiveCategory: "tops" });
   const ready = deferred<object>();
   const worker = Object.assign(new EventTarget(), { state: "installing" });
   const registration = { installing: worker, active: null };

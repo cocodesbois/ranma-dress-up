@@ -70,6 +70,25 @@ def png_size(path):
     return struct.unpack(">II", header[16:24])
 
 
+def validate_pending_images(paths):
+    """Reject unreadable or fully transparent sources before writing any outputs."""
+    from PIL import Image
+
+    problems = []
+    for path in paths:
+        try:
+            with Image.open(path) as image:
+                if image.format != "PNG":
+                    raise ValueError("file is not encoded as PNG")
+                image.verify()
+            with Image.open(path) as image:
+                if image.convert("RGBA").getchannel("A").getbbox() is None:
+                    raise ValueError("artwork is fully transparent")
+        except Exception as error:
+            problems.append(f"{path.name}: invalid artwork ({error}).")
+    return problems
+
+
 def load_manifest():
     if not MANIFEST_PATH.exists():
         return None
@@ -176,6 +195,10 @@ def optimize_all(scale=DEFAULT_SCALE, quality=DEFAULT_QUALITY, lossless=DEFAULT_
             sprites[key] = entry
         else:
             pending.append(path)
+
+    artwork_problems = validate_pending_images(pending)
+    if artwork_problems:
+        sys.exit("Cannot optimize sprites:\n" + "\n".join(artwork_problems))
 
     ok = True
     if pending:

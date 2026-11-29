@@ -5,7 +5,15 @@
  */
 import * as catalogModel from "../core/catalog-model";
 import type { Store } from "../core/state-store";
-import type { Catalog, Look, OutfitPreset, Sprite, SpriteManifest } from "../types";
+import type {
+  CategoryId,
+  Catalog,
+  Look,
+  OutfitPreset,
+  ProjectData,
+  Sprite,
+  SpriteManifest,
+} from "../types";
 import { createOutfitController } from "../ui/outfit-controller";
 import type { createStatusController } from "../ui/status-controller";
 import { createCanvasRenderer } from "./canvas-renderer";
@@ -16,8 +24,10 @@ export function createPreview({
   preview,
   catalog,
   manifest,
+  composition,
   outfitPresets,
   defaultOutfit,
+  initialCategory,
   appState,
   statusController,
   imageLoader,
@@ -27,8 +37,10 @@ export function createPreview({
   preview: HTMLCanvasElement;
   catalog: Catalog;
   manifest: SpriteManifest;
+  composition: ProjectData["composition"];
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
+  initialCategory: CategoryId;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
   imageLoader: ReturnType<typeof createImageLoader>;
@@ -39,6 +51,7 @@ export function createPreview({
     preview,
     catalog,
     manifest,
+    composition,
     getSprite,
     getOutfit: () => appState.getOutfit(),
     isPreviewReady: () => appState.isPreviewReady(),
@@ -48,6 +61,7 @@ export function createPreview({
     catalogModel,
     outfitPresets,
     defaultOutfit,
+    initialCategory,
     appState,
     statusController,
     imageLoader,

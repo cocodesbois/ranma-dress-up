@@ -18,6 +18,7 @@ function createWorker() {
       .mockResolvedValue([
         `ranma-dress-up:${scope}:old`,
         cacheName,
+        `another-dress-up:${scope}:old`,
         "ranma-dress-up:https://example.com/another/:old",
       ]),
     delete: vi.fn().mockResolvedValue(true),
@@ -25,7 +26,8 @@ function createWorker() {
   const fetch = vi.fn().mockResolvedValue("network");
   const source = readFileSync(new URL("../src/pwa/sw.js", import.meta.url), "utf8")
     .replace('"__CACHE_VERSION__"', '"new"')
-    .replace('"__PRECACHE_ASSETS__"', '["index.html","images/optimized/top001.webp"]');
+    .replace('"__PRECACHE_ASSETS__"', '["index.html","images/optimized/top001.webp"]')
+    .replace('"__APP_CACHE_ID__"', '"ranma-dress-up"');
 
   runInNewContext(source, {
     URL,
@@ -69,6 +71,7 @@ describe("offline service worker", () => {
     await task;
     expect(caches.delete).toHaveBeenCalledTimes(1);
     expect(caches.delete).toHaveBeenCalledWith(`ranma-dress-up:${scope}:old`);
+    expect(caches.delete).not.toHaveBeenCalledWith(`another-dress-up:${scope}:old`);
   });
 
   it("serves the matching cached shell and assets without the network", async () => {

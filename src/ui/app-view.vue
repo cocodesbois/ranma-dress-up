@@ -12,7 +12,8 @@ import StatusView from "./status-view.vue";
 import ResetView from "./reset-view.vue";
 
 const props = defineProps<{ services: AppServices }>();
-const { catalog, presets, store, mobileWardrobe, getSprite } = props.services;
+const { appMetadata, project, presets, store, mobileWardrobe, getSprite } = props.services;
+const { catalog } = project;
 const {
   downloadPreview,
   resetOutfit,
@@ -22,7 +23,7 @@ const {
   selectOutfitById,
   selectAdjacentOutfit,
 } = useAppPreview(props.services);
-const faviconUrl = "favicon.svg";
+const faviconUrl = `${import.meta.env.BASE_URL}favicon.svg`;
 
 watch(
   () => [store.state.wardrobeOpen, store.state.wardrobeExpanded] as const,
@@ -43,7 +44,7 @@ onUnmounted(() => {
       <a
         class="brand"
         href="./"
-        aria-label="Ranma 1/2 Dress-up home"
+        :aria-label="appMetadata.homeLabel"
       >
         <img
           class="brand-mark"
@@ -51,8 +52,8 @@ onUnmounted(() => {
           alt=""
         />
         <h1 class="brand-copy">
-          <span class="brand-kicker">RANMA 1/2</span>
-          <span class="brand-name">Dress-up</span>
+          <span class="brand-kicker">{{ appMetadata.brandKicker }}</span>
+          <span class="brand-name">{{ appMetadata.brandName }}</span>
         </h1>
       </a>
       <StatusView :store="store" />
@@ -113,7 +114,7 @@ onUnmounted(() => {
             width="1196"
             height="1171"
             role="img"
-            aria-label="Preview of the selected Ranma outfit"
+            :aria-label="appMetadata.previewLabel"
           >
             Your browser does not support the outfit preview.
           </canvas>

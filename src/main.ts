@@ -4,7 +4,8 @@
  * @module main
  */
 
-import catalog from "./data/sprite-catalog";
+import projectData from "./data/project";
+import appMetadata from "./data/app-metadata";
 import spriteManifest from "./data/sprite-manifest";
 import { createApp } from "vue";
 import * as catalogModel from "./core/catalog-model";
@@ -24,12 +25,16 @@ if (!spriteManifest) {
   throw new Error("Sprite manifest is missing. Run: python scripts/optimize-sprites.py");
 }
 
+const { catalog } = projectData;
 const outfitPresets = catalogModel.createOutfitPresets(catalog);
-const defaultOutfit = catalogModel.requireDefaultOutfitLook(outfitPresets, "001");
+const { defaultOutfit, initialCategory } = catalogModel.resolveProjectDefaults(
+  projectData,
+  outfitPresets,
+);
 
 const appState = createStore({
   defaultOutfit,
-  initialActiveCategory: "tops",
+  initialActiveCategory: initialCategory,
 });
 const mobileWardrobe = window.matchMedia("(max-width: 720px)");
 const statusController = createStatusController(appState);
@@ -42,7 +47,8 @@ const showError = createErrorReporter(statusController);
 
 const app = createApp(AppView, {
   services: {
-    catalog,
+    project: projectData,
+    appMetadata,
     store: appState,
     presets: outfitPresets,
     mobileWardrobe,
@@ -50,8 +56,10 @@ const app = createApp(AppView, {
     createPreview: createPreviewFactory({
       catalog,
       manifest: spriteManifest,
+      composition: projectData.composition,
       outfitPresets,
       defaultOutfit,
+      initialCategory,
       appState,
       statusController,
       imageLoader,

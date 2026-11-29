@@ -1,0 +1,30 @@
+{
+  "identity": {
+    "id": "sunny-paper-doll",
+    "name": "Sunny Paper Doll",
+    "shortName": "Sunny Doll",
+    "description": "Dress a little paper character for a bright day.",
+    "homeLabel": "Sunny Paper Doll home",
+    "previewLabel": "Preview of the selected paper doll outfit",
+    "brandKicker": "SUNNY",
+    "brandName": "Paper Doll",
+    "downloadFilename": "sunny-paper-doll.png",
+    "basePath": "./",
+    "themeColor": "#b14c2b",
+    "backgroundColor": "#fff3d1",
+    "iconSource": "assets/branding/starter-icon.png"
+  },
+  "defaults": {
+    "preferredPresetId": "sunny-day",
+    "initialCategory": "tops"
+  },
+  "categories": [
+    { "id": "accessories", "label": "Accessories" },
+    { "id": "bottoms", "label": "Bottoms" },
+    { "id": "hair", "label": "Hair" },
+    { "id": "tops", "label": "Tops" }
+  ],
+  "requiredCategories": ["hair"],
+  "requiredCategoryGroups": [["bottoms", "tops"]],
+  "incompatibleCategories": []
+}

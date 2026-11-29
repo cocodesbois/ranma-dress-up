@@ -18,10 +18,18 @@ const exclusions: Partial<Record<CategoryId, CategoryId[]>> = {
   bracelets: ["gloves"],
 };
 
-function setup(activeCategory: CategoryId) {
+function setup(
+  activeCategory: CategoryId,
+  initialCategory: CategoryId = "tops",
+  activeCatalog = catalog,
+  initialLook: Look = {},
+) {
   const defaultOutfit: Look = Object.fromEntries(
-    catalog.categories.map(({ id }) => [id, `existing-${id}`]),
+    activeCatalog.categories.map(({ id }) => [id, null]),
   );
+  defaultOutfit.hair = "existing-hair";
+  defaultOutfit.tops = "existing-tops";
+  Object.assign(defaultOutfit, initialLook);
   const appState = createStore({ defaultOutfit, initialActiveCategory: activeCategory });
   const canvasRenderer = {
     drawOutfit: vi.fn(),
@@ -31,10 +39,11 @@ function setup(activeCategory: CategoryId) {
   };
   const statusController = { setStatusMessage: vi.fn(), setOutfitControlsDisabled: vi.fn() };
   const controller = createOutfitController({
-    catalog,
+    catalog: activeCatalog,
     catalogModel,
     outfitPresets: [],
     defaultOutfit,
+    initialCategory,
     appState,
     canvasRenderer,
     statusController,
@@ -70,7 +79,6 @@ describe("manual selection exclusivity", () => {
     expect(appState.getOutfit()).toEqual(expected);
     expect(appState.getActiveCategory()).toBe(category);
     expect(appState.state.outfitSelectionRequest).toBe(1);
-    expect(defaultOutfit[category]).toBe(`existing-${category}`);
     expect(canvasRenderer.drawOutfit).toHaveBeenCalledOnce();
     expect(statusController.setStatusMessage).toHaveBeenCalledWith("Selected item selected.");
   });
@@ -103,8 +111,55 @@ describe("manual selection exclusivity", () => {
     expect(statusController.setStatusMessage).toHaveBeenCalledWith("Item removed.");
   });
 
+  it("rejects manual changes that would violate a required category group", () => {
+    const restrictedCatalog = {
+      ...catalog,
+      requiredCategoryGroups: [["tops"]],
+    };
+    const { controller, appState, defaultOutfit, statusController, canvasRenderer } = setup(
+      "dresses",
+      "tops",
+      restrictedCatalog,
+    );
+    controller.selectItem(item("dress", "dresses", "Dress"));
+
+    expect(appState.getOutfit()).toEqual(defaultOutfit);
+    expect(canvasRenderer.drawOutfit).not.toHaveBeenCalled();
+    expect(statusController.setStatusMessage).toHaveBeenCalledWith(
+      'Cannot select Dress: At least one category in required group ("tops") must have a selected item.',
+      { isError: true },
+    );
+  });
+
+  it("allows an exclusion when another alternative still satisfies the required group", () => {
+    const { controller, appState } = setup("dresses", "tops", catalog, {
+      bras: "existing-bras",
+    });
+    controller.selectItem(item("dress", "dresses", "Dress"));
+    expect(appState.getOutfit()).toMatchObject({
+      dresses: "dress",
+      tops: null,
+      bras: "existing-bras",
+    });
+  });
+
+  it("rejects removing a required category even if called outside the UI", () => {
+    const { controller, appState, defaultOutfit, statusController } = setup("hair");
+    controller.removeActiveCategoryItem();
+    expect(appState.getOutfit()).toEqual(defaultOutfit);
+    expect(statusController.setStatusMessage).toHaveBeenCalledWith(
+      'Required category "hair" must have a selected item.',
+      { isError: true },
+    );
+  });
+
   it("preserves a jumpsuit and its underlayers when adding or removing an apron", () => {
-    const { controller, appState } = setup("jumpsuits");
+    const { controller, appState } = setup("jumpsuits", "tops", catalog, {
+      bras: "existing-bras",
+      slips: "existing-slips",
+      tights: "existing-tights",
+      aprons: "existing-aprons",
+    });
     controller.selectItem(item("jumpsuit", "jumpsuits"));
     expect(appState.getOutfit()).toMatchObject({
       jumpsuits: "jumpsuit",
@@ -138,5 +193,12 @@ describe("manual selection exclusivity", () => {
       categoryId: "tops",
       status: "ready",
     });
+  });
+
+  it("restores the configured initial category on Reset", () => {
+    const { controller, appState } = setup("bodysuits", "hair");
+    controller.resetOutfit();
+    expect(appState.getActiveCategory()).toBe("hair");
+    expect(appState.state.categoryLoad.categoryId).toBe("hair");
   });
 });

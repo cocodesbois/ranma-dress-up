@@ -183,7 +183,7 @@ button {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 6643 / 6507;
+  aspect-ratio: var(--document-aspect-ratio);
 }
 
 .status-message {
@@ -509,7 +509,7 @@ button {
   }
 
   .preview-panel {
-    width: min(100%, max(200px, (100dvh - 100px) * 6643 / 6507));
+    width: min(100%, max(200px, calc((100dvh - 100px) * var(--document-ratio))));
     justify-self: center;
   }
 
@@ -727,7 +727,7 @@ button {
     height: auto;
     max-width: calc(100vw - 24px);
     max-height: 100%;
-    aspect-ratio: 6643 / 6507;
+    aspect-ratio: var(--document-aspect-ratio);
     flex: 0 1 auto;
   }
 

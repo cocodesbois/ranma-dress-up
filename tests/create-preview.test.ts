@@ -15,7 +15,7 @@ describe("preview construction", () => {
       items: [top],
       outfits: [],
     };
-    const appState = createStore({ defaultOutfit: {} });
+    const appState = createStore({ defaultOutfit: {}, initialActiveCategory: "tops" });
     const preview = document.createElement("canvas");
     const context = {
       clearRect: vi.fn(),
@@ -43,8 +43,12 @@ describe("preview construction", () => {
     const createPreview = createPreviewFactory({
       catalog,
       manifest: manifest(),
+      composition: {
+        layers: [{ type: "base" }, { type: "category", category: "tops" }],
+      },
       outfitPresets: [],
       defaultOutfit: {},
+      initialCategory: "tops",
       appState,
       statusController: createStatusController(appState),
       imageLoader,

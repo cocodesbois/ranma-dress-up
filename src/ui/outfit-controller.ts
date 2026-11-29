@@ -4,7 +4,7 @@
  * reactive presentation state; exports createOutfitController.
  * @module ui/outfit-controller
  */
-import type { Catalog, Category, Item, Look, OutfitPreset } from "../types";
+import type { Catalog, Category, CategoryId, Item, Look, OutfitPreset } from "../types";
 import type { Store } from "../core/state-store";
 import type * as CatalogModel from "../core/catalog-model";
 import type { createStatusController } from "./status-controller";
@@ -17,6 +17,7 @@ export function createOutfitController({
   catalogModel,
   outfitPresets,
   defaultOutfit,
+  initialCategory,
   appState,
   statusController,
   imageLoader,
@@ -27,29 +28,49 @@ export function createOutfitController({
   catalogModel: typeof CatalogModel;
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
+  initialCategory: CategoryId;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
   imageLoader: ReturnType<typeof createImageLoader>;
   canvasRenderer: ReturnType<typeof createCanvasRenderer>;
   onError: (error: unknown) => void;
 }) {
-  /** Select a loaded item in the active category and clear exclusive selections. */
+  /** Select a loaded item while preserving required categories and clearing exclusions. */
   function selectItem(item: Item) {
+    const category = appState.getActiveCategory();
+    const nextOutfit = { ...appState.getOutfit() };
+    for (const excluded of catalogModel.getExcludedCategories(catalog, category)) {
+      nextOutfit[excluded] = null;
+    }
+    nextOutfit[category] = item.id;
+    const requirementErrors = catalogModel.getLookRequirementErrors(catalog, nextOutfit);
+    if (requirementErrors.length) {
+      statusController.setStatusMessage(`Cannot select ${item.label}: ${requirementErrors[0]}`, {
+        isError: true,
+      });
+      return;
+    }
+
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
-    appState.clearOutfitItems(
-      catalogModel.getExcludedCategories(catalog, appState.getActiveCategory()),
-    );
-    appState.setOutfitItem(appState.getActiveCategory(), item.id);
+    appState.setOutfit(nextOutfit);
     canvasRenderer.drawOutfit();
     statusController.setStatusMessage(`${item.label} selected.`);
   }
 
-  /** Clear the active category; the wardrobe UI does not offer this for hair. */
+  /** Clear the active category only when configured requirements remain satisfied. */
   function removeActiveCategoryItem() {
+    const category = appState.getActiveCategory();
+    const nextOutfit = { ...appState.getOutfit(), [category]: null };
+    const requirementErrors = catalogModel.getLookRequirementErrors(catalog, nextOutfit);
+    if (requirementErrors.length) {
+      statusController.setStatusMessage(requirementErrors[0], { isError: true });
+      return;
+    }
+
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
-    appState.setOutfitItem(appState.getActiveCategory(), null);
+    appState.setOutfit(nextOutfit);
     canvasRenderer.drawOutfit();
     statusController.setStatusMessage("Item removed.");
   }
@@ -193,15 +214,16 @@ export function createOutfitController({
     }
   }
 
-  /** Restore the default look and tops category, invalidating pending selections. */
+  /** Restore the project defaults, invalidating pending selections. */
   function resetOutfit() {
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
     appState.setOutfit(defaultOutfit);
-    const availableItemIds = getAvailableItemIds("tops");
+    const availableItemIds = getAvailableItemIds(initialCategory);
     appState.setCategoryLoadResult(
-      "tops",
-      catalog.items.filter((item) => item.category === "tops").length - availableItemIds.length,
+      initialCategory,
+      catalog.items.filter((item) => item.category === initialCategory).length -
+        availableItemIds.length,
       availableItemIds,
     );
     canvasRenderer.drawOutfit();

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { createCanvasRenderer } from "../src/render/canvas-renderer";
-import type { CategoryId, Look } from "../src/types";
+import type { CategoryId, Look, ProjectData } from "../src/types";
 import { item, layer, manifest } from "./fixtures";
 
 const expectedOrder: CategoryId[] = [
@@ -18,6 +18,7 @@ const expectedOrder: CategoryId[] = [
   "aprons",
   "hair",
   "hats",
+  "glasses",
   "necklace",
   "bracelets",
   "accessories",
@@ -31,6 +32,19 @@ function setup() {
     placement,
   }));
   const outfit: Look = Object.fromEntries(items.map((item) => [item.category, item.id]));
+  const composition: ProjectData["composition"] = {
+    layers: [
+      { type: "base" as const },
+      ...expectedOrder.map((category) => ({ type: "category" as const, category })),
+    ],
+    shadow: {
+      x: 25,
+      y: 180,
+      radiusX: 20,
+      radiusY: 4,
+      fillStyle: "rgba(0, 0, 0, 0.1)",
+    },
+  };
   const context = {
     drawImage: vi.fn<CanvasRenderingContext2D["drawImage"]>(),
     clearRect: vi.fn<CanvasRenderingContext2D["clearRect"]>(),
@@ -51,6 +65,7 @@ function setup() {
       outfits: [],
     },
     manifest: manifest(),
+    composition,
     getSprite: (item) => ({
       image: { src: item.source } as HTMLImageElement,
       x: 0,
@@ -64,7 +79,7 @@ function setup() {
   });
   const drawnImages = () =>
     context.drawImage.mock.calls.map(([image]) => (image as HTMLImageElement).src);
-  return { renderer, context, outfit, drawnImages };
+  return { renderer, context, outfit, composition, drawnImages };
 }
 
 describe("canvas layer order", () => {
@@ -80,6 +95,7 @@ describe("canvas layer order", () => {
     expect(context.drawImage.mock.invocationCallOrder[0]).toBeLessThan(
       context.fill.mock.invocationCallOrder[0],
     );
+    expect(context.ellipse).toHaveBeenCalledWith(25, 180, 20, 4, 0, 0, Math.PI * 2);
     expect(context.fill.mock.invocationCallOrder[0]).toBeLessThan(
       context.drawImage.mock.invocationCallOrder[1],
     );
@@ -139,6 +155,35 @@ describe("canvas layer order", () => {
       "shoes.png",
       "hair.png",
     ]);
+  });
+
+  it("draws categories before and after the base at their configured positions", () => {
+    const { renderer, composition, drawnImages } = setup();
+    composition.layers = [
+      { type: "category", category: "bras" },
+      { type: "base" },
+      ...composition.layers.filter(
+        (layer) => layer.type === "category" && layer.category !== "bras",
+      ),
+    ];
+
+    renderer.drawOutfit();
+    const images = drawnImages();
+    expect(images[0]).toBe("background.png");
+    expect(images[1]).toBe("bras.png");
+    expect(images[2]).toBe("body.png");
+    expect(images.slice(3)).toEqual(
+      expectedOrder.filter((category) => category !== "bras").map((category) => `${category}.png`),
+    );
+  });
+
+  it("omits the floor shadow when the project does not configure one", () => {
+    const { renderer, context, composition } = setup();
+    composition.shadow = undefined;
+
+    renderer.drawOutfit();
+
+    expect(context.ellipse).not.toHaveBeenCalled();
   });
 
   it("reports an unknown selected item instead of silently omitting its layer", () => {

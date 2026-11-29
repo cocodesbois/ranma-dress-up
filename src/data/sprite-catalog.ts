@@ -1,5 +1,5 @@
 /**
- * Author-maintained catalog of layers, categories and outfit mappings.
+ * Author-maintained catalog of layers, categories, wardrobe rules and outfit mappings.
  * Depends on shared data contracts; exports the catalog as the default value.
  * Source paths are stable manifest keys, not browser image URLs.
  * @module data/sprite-catalog
@@ -16,6 +16,7 @@ const sharedSpritePlacement = {
 };
 
 import type { Catalog } from "../types";
+import projectConfig from "./project-config.json";
 
 const catalog: Catalog = {
   background: {
@@ -27,39 +28,14 @@ const catalog: Catalog = {
     source: "assets/sprites/body.png",
     placement: sharedSpritePlacement,
   },
-  categories: [
-    { id: "bodysuits", label: "Bodysuits" },
-    { id: "jumpsuits", label: "Jumpsuits" },
-    { id: "bras", label: "Bras" },
-    { id: "slips", label: "Slips" },
-    { id: "tights", label: "Tights & socks" },
-    { id: "tops", label: "Tops" },
-    { id: "gloves", label: "Gloves" },
-    { id: "dresses", label: "Dresses" },
-    { id: "aprons", label: "Aprons & pinafores" },
-    { id: "pants", label: "Pants" },
-    { id: "hair", label: "Hair" },
-    { id: "hats", label: "Hats" },
-    { id: "glasses", label: "Glasses" },
-    { id: "shoes", label: "Shoes" },
-    { id: "necklace", label: "Necklace" },
-    { id: "bracelets", label: "Bracelets" },
-    { id: "accessories", label: "Accessories" },
-  ],
+  categories: projectConfig.categories,
+  requiredCategories: projectConfig.requiredCategories,
+  requiredCategoryGroups: projectConfig.requiredCategoryGroups,
   // Categories that cannot be worn together: choosing an item in one removes the item chosen
   // in the other. Each pair works both ways, and outfits are validated against it.
-  incompatibleCategories: [
-    ["bodysuits", "tops"],
-    ["bodysuits", "pants"],
-    ["bodysuits", "dresses"],
-    ["bodysuits", "slips"],
-    ["pants", "dresses"],
-    ["tops", "dresses"],
-    ["jumpsuits", "pants"],
-    ["jumpsuits", "dresses"],
-    ["jumpsuits", "bodysuits"],
-    ["gloves", "bracelets"],
-  ],
+  incompatibleCategories: projectConfig.incompatibleCategories.map(
+    ([first, second]): [string, string] => [first, second],
+  ),
   items: [
     {
       id: "bodysuit009",
