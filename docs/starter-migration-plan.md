@@ -274,7 +274,8 @@ after review and required checks. Template publication is a separate decision.
   session reported checks in Chrome on desktop and mobile emulation; the
   precise interactions and viewport sizes were not provided.
 - The sample previously drew bottoms before the body, hiding the skirt behind
-  it. The follow-up puts bottoms after the body. Existing generated copies
+  it. [PR #105](https://github.com/cocodesbois/ranma-dress-up/pull/105) puts
+  bottoms after the body. Existing generated copies
   retain their own `src/data/project.ts`; move the `bottoms` entry after
   `base` there or create a fresh scaffold to pick up the fix. Maintainer
   verification of the corrected order remains pending.
