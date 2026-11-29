@@ -10,11 +10,14 @@ description: Add new outfit sprites to Ranma Dress Up. Use when the user adds PN
    `src/data/project-config.json`.
 2. Run a dry run with an explicit outfit mapping, for example:
    `python scripts/prepare-sprites.py <folder> --dry-run --outfit "028:hair=hair028,tops=top028"`.
-   Use `ID:CATEGORY=ITEM,...` for each `--outfit`; this flag implies catalog
-   insertion. Without it, no preset is created.
+   Use a lowercase named ID or an ASCII numeric ID in `ID:CATEGORY=ITEM,...`
+   for each `--outfit`; this flag implies catalog insertion. Numeric IDs are
+   compared after zero normalization, and no preset is inferred from filenames.
+   Without `--outfit`, no preset is created.
 3. If the plan is correct, run the same command without `--dry-run`. The tool
    rejects invalid or transparent PNGs, unknown categories, canvas-size
-   mismatches, collisions and invalid preset rules before writing.
+   mismatches, collisions, catalogs it cannot safely parse and invalid preset
+   rules before writing. Existing catalog records and comments are preserved.
 4. Run:
    - `python scripts/optimize-sprites.py --check`
    - `npm run lint`

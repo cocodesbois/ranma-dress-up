@@ -243,8 +243,13 @@ manifest commencent donc par `images/`, sans préfixe `public/`.
 `<category-id>__<item-id>.png`, selon `project-config.json`, et n'infère ni
 alias ni preset. Les presets sont transmis explicitement avec
 `--outfit ID:CATEGORY=ITEM,...` et validés contre les mêmes catégories et règles
-que le catalogue TypeScript. `--dry-run` affiche le plan sans écrire ; les noms,
-collisions, formats/alpha et dimensions sont vérifiés avant tout déplacement.
+que le catalogue TypeScript. Les IDs peuvent être des noms en minuscules ou des
+chiffres ASCII ; les IDs numériques sont comparés après normalisation des zéros
+initiaux, sans réécrire les IDs existants. La mise à jour conserve les records,
+commentaires et champs personnalisés du catalogue, et s'arrête si un record ne
+peut pas être interprété sans risque. Aucun preset n'est inféré des noms de
+fichiers. `--dry-run` affiche le plan sans écrire ; les noms, collisions,
+formats/alpha et dimensions sont vérifiés avant tout déplacement.
 `scripts/generate-thumbnails.py --dry-run` vérifie également ses sources et
 recadrages avant de générer les images.
 

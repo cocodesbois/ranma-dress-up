@@ -23,20 +23,8 @@ from thumbnail_utils import THUMBNAILS_DIR, inspect_png_artwork, write_thumbnail
 SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "src" / "data" / "sprite-catalog.ts"
 PROJECT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "src" / "data" / "project-config.json"
-ITEMS_SECTION_PATTERN = re.compile(
-    r"items:\s*\[(?P<body>[\s\S]*?)\],\s*outfits:",
-    re.MULTILINE,
-)
-OUTFITS_SECTION_PATTERN = re.compile(
-    r"outfits:\s*\[(?P<body>[\s\S]*?)\],",
-    re.MULTILINE,
-)
-ITEM_BLOCK_PATTERN = re.compile(
-    r"\{[\s\S]*?placement:\s*sharedSpritePlacement\s*,?\s*\},?", re.MULTILINE
-)
-ID_PATTERN = re.compile(r'id:\s*"([^"]+)"')
-CATEGORY_PATTERN = re.compile(r'category:\s*"([^"]+)"')
 ITEM_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
+OUTFIT_ID_PATTERN = re.compile(r"^(?:[a-z][a-z0-9_-]*|[0-9]+)$")
 IMPORT_NAME_PATTERN = re.compile(
     r"^(?P<category>[a-z][a-z0-9_-]*)__"
     r"(?P<item>[a-z][a-z0-9_-]*)\.png$"
@@ -60,11 +48,290 @@ class ExistingCatalogItem:
     block: str
 
 
-def _normalize_block(block: str) -> str:
-    lines = [line.rstrip() for line in block.strip().splitlines()]
-    if lines and lines[-1].endswith(","):
-        lines[-1] = lines[-1][:-1]
-    return "\n".join(f"    {line.lstrip()}" for line in lines)
+@dataclass(frozen=True)
+class CatalogArray:
+    opening: int
+    closing: int
+    records: list[tuple[int, int, dict[str, tuple[int, int, str]]]]
+
+
+def _skip_catalog_trivia(source: str, offset: int) -> int:
+    """Skip whitespace and comments while reading catalog source."""
+    while offset < len(source):
+        if source[offset].isspace():
+            offset += 1
+        elif source.startswith("//", offset):
+            newline = source.find("\n", offset + 2)
+            offset = len(source) if newline == -1 else newline + 1
+        elif source.startswith("/*", offset):
+            closing = source.find("*/", offset + 2)
+            if closing == -1:
+                raise RuntimeError("Could not safely parse sprite-catalog.ts: unterminated comment.")
+            offset = closing + 2
+        else:
+            break
+    return offset
+
+
+def _read_catalog_string(source: str, offset: int) -> tuple[str, int]:
+    """Read one quoted catalog string and return its value and end offset."""
+    quote = source[offset]
+    if quote not in ('"', "'"):
+        raise RuntimeError("Could not safely parse sprite-catalog.ts: expected a quoted string.")
+    end = offset + 1
+    value = []
+    while end < len(source):
+        char = source[end]
+        if char == "\\":
+            if end + 1 >= len(source):
+                break
+            value.extend((char, source[end + 1]))
+            end += 2
+        elif char == quote:
+            return "".join(value), end + 1
+        else:
+            value.append(char)
+            end += 1
+    raise RuntimeError("Could not safely parse sprite-catalog.ts: unterminated string.")
+
+
+def _scan_catalog_value(source: str, offset: int) -> int:
+    """Find a top-level object-property value boundary without rewriting source."""
+    pairs = {"{": "}", "[": "]", "(": ")"}
+    closers = []
+    while offset < len(source):
+        if source.startswith("//", offset):
+            newline = source.find("\n", offset + 2)
+            offset = len(source) if newline == -1 else newline + 1
+        elif source.startswith("/*", offset):
+            closing = source.find("*/", offset + 2)
+            if closing == -1:
+                raise RuntimeError("Could not safely parse sprite-catalog.ts: unterminated comment.")
+            offset = closing + 2
+        elif source[offset] in ('"', "'"):
+            _, offset = _read_catalog_string(source, offset)
+        elif source[offset] in pairs:
+            closers.append(pairs[source[offset]])
+            offset += 1
+        elif source[offset] in ("}", "]", ")"):
+            if closers:
+                if source[offset] != closers.pop():
+                    raise RuntimeError(
+                        "Could not safely parse sprite-catalog.ts: mismatched delimiters."
+                    )
+                offset += 1
+            elif source[offset] == "}":
+                return offset
+            else:
+                raise RuntimeError(
+                    "Could not safely parse sprite-catalog.ts: unexpected closing delimiter."
+                )
+        elif source[offset] == "," and not closers:
+            return offset
+        else:
+            offset += 1
+    if closers:
+        raise RuntimeError("Could not safely parse sprite-catalog.ts: unclosed value.")
+    return offset
+
+
+def _parse_catalog_object(
+    source: str, opening: int
+) -> tuple[dict[str, tuple[int, int, str]], int]:
+    """Read the top-level properties of one object, failing on unknown syntax."""
+    if source[opening] != "{":
+        raise RuntimeError("Could not safely parse sprite-catalog.ts: expected an object record.")
+    fields = {}
+    offset = opening + 1
+    while True:
+        offset = _skip_catalog_trivia(source, offset)
+        if offset >= len(source):
+            raise RuntimeError("Could not safely parse sprite-catalog.ts: unclosed object.")
+        if source[offset] == "}":
+            return fields, offset + 1
+
+        if source[offset] in ('"', "'"):
+            key, offset = _read_catalog_string(source, offset)
+        else:
+            key_match = re.match(r"[A-Za-z_$][A-Za-z0-9_$]*", source[offset:])
+            if not key_match:
+                raise RuntimeError(
+                    "Could not safely parse sprite-catalog.ts: unrecognized object property."
+                )
+            key = key_match.group(0)
+            offset += len(key)
+        if key in fields:
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: duplicate "{key}" property.'
+            )
+        offset = _skip_catalog_trivia(source, offset)
+        if offset >= len(source) or source[offset] != ":":
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: property "{key}" has no value.'
+            )
+        value_start = _skip_catalog_trivia(source, offset + 1)
+        value_end = _scan_catalog_value(source, value_start)
+        value = source[value_start:value_end].strip()
+        if not value:
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: property "{key}" has no value.'
+            )
+        fields[key] = (value_start, value_end, value)
+        offset = _skip_catalog_trivia(source, value_end)
+        if offset < len(source) and source[offset] == ",":
+            offset += 1
+        elif offset >= len(source) or source[offset] != "}":
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: expected a comma after "{key}".'
+            )
+
+
+def _parse_catalog_array(source: str, value_start: int) -> CatalogArray:
+    """Read object records in an array without normalizing their source text."""
+    if source[value_start] != "[":
+        raise RuntimeError("Could not safely parse sprite-catalog.ts: expected an array.")
+    records = []
+    offset = value_start + 1
+    while True:
+        offset = _skip_catalog_trivia(source, offset)
+        if offset >= len(source):
+            raise RuntimeError("Could not safely parse sprite-catalog.ts: unclosed array.")
+        if source[offset] == "]":
+            return CatalogArray(value_start, offset, records)
+        if source[offset] != "{":
+            raise RuntimeError(
+                "Could not safely parse sprite-catalog.ts: array entries must be object records."
+            )
+        fields, record_end = _parse_catalog_object(source, offset)
+        records.append((offset, record_end, fields))
+        offset = _skip_catalog_trivia(source, record_end)
+        if offset < len(source) and source[offset] == ",":
+            offset += 1
+        elif offset >= len(source) or source[offset] != "]":
+            raise RuntimeError(
+                "Could not safely parse sprite-catalog.ts: expected a comma between records."
+            )
+
+
+def _catalog_arrays(source: str) -> tuple[CatalogArray, CatalogArray]:
+    """Locate and validate the item and outfit arrays in the catalog object."""
+    declaration = re.search(r"\bconst\s+catalog\s*:\s*Catalog\s*=", source)
+    if not declaration:
+        raise RuntimeError("Could not find the catalog object in sprite-catalog.ts.")
+    opening = _skip_catalog_trivia(source, declaration.end())
+    if opening >= len(source) or source[opening] != "{":
+        raise RuntimeError("Could not safely parse sprite-catalog.ts: expected catalog object.")
+    fields, _ = _parse_catalog_object(source, opening)
+    arrays = {}
+    for name in ("items", "outfits"):
+        if name not in fields:
+            raise RuntimeError(f'Could not find the "{name}" array in sprite-catalog.ts.')
+        value_start, _, value = fields[name]
+        if not value.startswith("["):
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: "{name}" must be an array.'
+            )
+        arrays[name] = _parse_catalog_array(source, value_start)
+    return arrays["items"], arrays["outfits"]
+
+
+def _record_string_field(
+    source: str, record: tuple[int, int, dict[str, tuple[int, int, str]]], field: str
+) -> str:
+    """Read a required string field from one parsed record."""
+    value = record[2].get(field)
+    if value is None:
+        raise RuntimeError(
+            f'Could not safely parse sprite-catalog.ts: catalog record has no "{field}" field.'
+        )
+    start = value[0]
+    if source[start] not in ('"', "'"):
+        raise RuntimeError(
+            f'Could not safely parse sprite-catalog.ts: catalog "{field}" must be a string.'
+        )
+    result, end = _read_catalog_string(source, start)
+    if source[end:value[1]].strip():
+        raise RuntimeError(
+            f'Could not safely parse sprite-catalog.ts: catalog "{field}" must be a string literal.'
+        )
+    return result
+
+
+def _parse_existing_items(source: str, items: CatalogArray) -> list[ExistingCatalogItem]:
+    """Extract item identifiers while retaining every existing record verbatim."""
+    parsed = []
+    for record in items.records:
+        item_id = _record_string_field(source, record, "id")
+        category = _record_string_field(source, record, "category")
+        if not ITEM_ID_PATTERN.fullmatch(item_id):
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: invalid item ID "{item_id}".'
+            )
+        if not ITEM_ID_PATTERN.fullmatch(category):
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: invalid item category "{category}".'
+            )
+        parsed.append(
+            ExistingCatalogItem(
+                id=item_id,
+                category=category,
+                block=source[record[0]:record[1]],
+            )
+        )
+    return parsed
+
+
+def _parse_existing_outfit_ids(source: str, outfits: CatalogArray) -> list[str]:
+    """Read existing preset IDs and reject ambiguous numeric-equivalent IDs."""
+    ids = [_record_string_field(source, record, "id") for record in outfits.records]
+    normalized = {}
+    for outfit_id in ids:
+        if not OUTFIT_ID_PATTERN.fullmatch(outfit_id):
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: invalid outfit ID "{outfit_id}".'
+            )
+        key = _normalize_outfit_id(outfit_id)
+        if key in normalized:
+            raise RuntimeError(
+                f'Existing outfits "{normalized[key]}" and "{outfit_id}" have equivalent IDs.'
+            )
+        normalized[key] = outfit_id
+    return ids
+
+
+def _append_array_records(source: str, array: CatalogArray, additions: list[str]) -> str:
+    """Append generated records while leaving all existing array text untouched."""
+    if not additions:
+        return source
+    closing = array.closing
+    if array.records:
+        next_token = _skip_catalog_trivia(source, array.records[-1][1])
+        if next_token >= array.closing or source[next_token] != ",":
+            record_end = array.records[-1][1]
+            source = source[:record_end] + "," + source[record_end:]
+            closing += 1
+    appended = "\n" + ",\n".join(additions) + "\n  "
+    return source[:closing] + appended + source[closing:]
+
+
+def _read_catalog(path: Path) -> str:
+    """Read catalog text without normalizing its line endings."""
+    with path.open("r", encoding="utf-8", newline="") as catalog_file:
+        return catalog_file.read()
+
+
+def _write_catalog(path: Path, source: str) -> None:
+    """Write catalog text without normalizing its line endings."""
+    with path.open("w", encoding="utf-8", newline="") as catalog_file:
+        catalog_file.write(source)
+
+
+def _normalize_outfit_id(outfit_id: str) -> str:
+    """Normalize numeric preset IDs without integer conversion or size limits."""
+    if not outfit_id.isascii() or not outfit_id.isdigit():
+        return outfit_id
+    number = outfit_id.lstrip("0") or "0"
+    return number.rjust(3, "0")
 
 
 def _format_catalog_item(item: CatalogItemEntry) -> str:
@@ -82,29 +349,15 @@ def _format_catalog_item(item: CatalogItemEntry) -> str:
     )
 
 
-def _parse_existing_items(items_body: str) -> list[ExistingCatalogItem]:
-    parsed: list[ExistingCatalogItem] = []
-    for block_match in ITEM_BLOCK_PATTERN.finditer(items_body):
-        block = block_match.group(0)
-        id_match = ID_PATTERN.search(block)
-        category_match = CATEGORY_PATTERN.search(block)
-        if not id_match or not category_match:
-            continue
-        parsed.append(
-            ExistingCatalogItem(
-                id=id_match.group(1),
-                category=category_match.group(1),
-                block=_normalize_block(block),
-            )
-        )
-    return parsed
-
-
 def _format_catalog_outfit(outfit_id: str, items: dict[str, str]) -> str:
     item_lines = ",\n".join(
         f'        {category}: "{item_id}"' for category, item_id in items.items()
     )
-    label = f"Outfit {int(outfit_id):02d}" if outfit_id.isdigit() else f"Outfit {outfit_id}"
+    label = (
+        f"Outfit {_normalize_outfit_id(outfit_id)}"
+        if outfit_id.isdigit()
+        else f"Outfit {outfit_id}"
+    )
     return (
         "    {\n"
         f'      id: "{outfit_id}",\n'
@@ -168,11 +421,12 @@ def read_project_config(path: Path | None = None) -> dict:
 
 
 def parse_outfit_spec(spec: str) -> tuple[str, dict[str, str]]:
+    """Parse one explicit named or numeric preset mapping from the CLI."""
     try:
         outfit_id, selections = spec.split(":", 1)
     except ValueError as error:
         raise RuntimeError(f'Invalid --outfit "{spec}": expected ID:CATEGORY=ITEM,...') from error
-    if not ITEM_ID_PATTERN.fullmatch(outfit_id):
+    if not OUTFIT_ID_PATTERN.fullmatch(outfit_id):
         raise RuntimeError(f'Invalid --outfit ID "{outfit_id}".')
     items = {}
     for selection in selections.split(","):
@@ -210,20 +464,33 @@ def _validate_outfit_rules(outfit_id: str, items: dict[str, str], config: dict) 
 
 def _new_catalog_outfits(
     catalog_text: str,
+    outfits: CatalogArray,
     outfit_specs: list[tuple[str, dict[str, str]]],
     categories: list[dict],
     config: dict,
     known_items: dict[str, str],
 ) -> list[tuple[str, str]]:
-    outfits_match = OUTFITS_SECTION_PATTERN.search(catalog_text)
-    if not outfits_match:
-        raise RuntimeError("Could not find the outfits section in sprite-catalog.ts.")
-    existing_ids = set(ID_PATTERN.findall(outfits_match.group("body")))
+    existing_ids = _parse_existing_outfit_ids(catalog_text, outfits)
+    existing_by_normalized_id = {
+        _normalize_outfit_id(outfit_id): outfit_id for outfit_id in existing_ids
+    }
     new_outfits = []
     category_ids = {category["id"] for category in categories}
+    new_by_normalized_id = {}
     for outfit_id, outfit_items in outfit_specs:
-        if outfit_id in existing_ids:
-            raise RuntimeError(f'Outfit "{outfit_id}" already exists in sprite-catalog.ts.')
+        normalized_id = _normalize_outfit_id(outfit_id)
+        if normalized_id in existing_by_normalized_id:
+            existing_id = existing_by_normalized_id[normalized_id]
+            raise RuntimeError(
+                f'Outfit "{outfit_id}" conflicts with existing outfit "{existing_id}" '
+                "after numeric ID normalization."
+            )
+        if normalized_id in new_by_normalized_id:
+            previous_id = new_by_normalized_id[normalized_id]
+            raise RuntimeError(
+                f'Outfit IDs "{previous_id}" and "{outfit_id}" are duplicates '
+                "after numeric ID normalization."
+            )
         for category, item_id in outfit_items.items():
             if category not in category_ids:
                 raise RuntimeError(f'Outfit "{outfit_id}" uses unknown category "{category}".')
@@ -236,7 +503,7 @@ def _new_catalog_outfits(
         ordered_items = {category["id"]: outfit_items[category["id"]]
                          for category in categories if category["id"] in outfit_items}
         new_outfits.append((outfit_id, _format_catalog_outfit(outfit_id, ordered_items)))
-        existing_ids.add(outfit_id)
+        new_by_normalized_id[normalized_id] = outfit_id
     return new_outfits
 
 
@@ -248,16 +515,22 @@ def update_catalog_items(
     outfit_specs: list[tuple[str, dict[str, str]]],
     write: bool = True,
 ) -> str:
-    catalog_text = catalog_path.read_text(encoding="utf-8")
-    items_section_match = ITEMS_SECTION_PATTERN.search(catalog_text)
-    if not items_section_match:
-        raise RuntimeError("Could not find the items section in sprite-catalog.ts.")
+    """Validate and optionally apply catalog additions while preserving existing source."""
+    catalog_text = _read_catalog(catalog_path)
+    items_array, outfits_array = _catalog_arrays(catalog_text)
 
     category_order = [category["id"] for category in categories]
     category_index = {category_id: index for index, category_id in enumerate(category_order)}
 
-    existing_items = _parse_existing_items(items_section_match.group("body"))
+    existing_items = _parse_existing_items(catalog_text, items_array)
     known_items = {item.id: item.category for item in existing_items}
+    if len(known_items) != len(existing_items):
+        raise RuntimeError("sprite-catalog.ts contains duplicate global item IDs.")
+    if any(item.category not in category_index for item in existing_items):
+        unknown = next(item for item in existing_items if item.category not in category_index)
+        raise RuntimeError(
+            f'Catalog item "{unknown.id}" uses unknown category "{unknown.category}".'
+        )
     for item in new_items:
         if item.id in known_items:
             raise RuntimeError(f'Catalog item "{item.id}" already exists in sprite-catalog.ts.')
@@ -266,43 +539,23 @@ def update_catalog_items(
         known_items[item.id] = item.category
 
     new_outfits = _new_catalog_outfits(
-        catalog_text, outfit_specs, categories, config, known_items
+        catalog_text, outfits_array, outfit_specs, categories, config, known_items
     )
-    merged = existing_items + [
-        ExistingCatalogItem(
-            id=item.id,
-            category=item.category,
-            block=_format_catalog_item(item),
-        )
-        for item in new_items
-    ]
-    merged.sort(key=lambda item: (category_index.get(item.category, len(category_index)), item.id))
-
-    items_body = "\n" + ",\n".join(item.block for item in merged) + "\n  "
-    updated_text = (
-        catalog_text[: items_section_match.start("body")]
-        + items_body
-        + catalog_text[items_section_match.end("body") :]
+    ordered_new_items = sorted(
+        new_items, key=lambda item: (category_index[item.category], item.id)
+    )
+    updated_text = _append_array_records(
+        catalog_text, items_array, [_format_catalog_item(item) for item in ordered_new_items]
     )
     if new_outfits:
-        outfits_section_match = OUTFITS_SECTION_PATTERN.search(updated_text)
-        if not outfits_section_match:
-            raise RuntimeError("Could not find the outfits section in sprite-catalog.ts.")
-        existing_outfits = outfits_section_match.group("body").rstrip()
-        appended_outfits = ",\n".join(outfit for _, outfit in new_outfits)
-        outfits_body = (
-            existing_outfits
-            + (",\n" if existing_outfits else "\n")
-            + appended_outfits
-            + "\n  "
-        )
-        updated_text = (
-            updated_text[: outfits_section_match.start("body")]
-            + outfits_body
-            + updated_text[outfits_section_match.end("body") :]
+        _, updated_outfits_array = _catalog_arrays(updated_text)
+        updated_text = _append_array_records(
+            updated_text,
+            updated_outfits_array,
+            [outfit for _, outfit in new_outfits],
         )
     if write:
-        catalog_path.write_text(updated_text, encoding="utf-8")
+        _write_catalog(catalog_path, updated_text)
     return updated_text
 
 
@@ -334,8 +587,15 @@ def main():
         categories = config["categories"]
         category_ids = {category["id"] for category in categories}
         outfit_specs = [parse_outfit_spec(spec) for spec in args.outfit]
-        if len({outfit_id for outfit_id, _ in outfit_specs}) != len(outfit_specs):
-            raise RuntimeError("Each --outfit ID must be unique.")
+        explicit_ids = {}
+        for outfit_id, _ in outfit_specs:
+            normalized_id = _normalize_outfit_id(outfit_id)
+            if normalized_id in explicit_ids:
+                raise RuntimeError(
+                    f'Outfit IDs "{explicit_ids[normalized_id]}" and "{outfit_id}" '
+                    "are duplicates after numeric ID normalization."
+                )
+            explicit_ids[normalized_id] = outfit_id
 
         if not args.source.is_dir():
             raise RuntimeError(f"Source folder does not exist: {args.source}")
@@ -344,12 +604,13 @@ def main():
             raise RuntimeError(f"No PNG files found in {args.source}")
 
         update_catalog = args.update_catalog or bool(outfit_specs)
-        catalog_text = CATALOG_PATH.read_text(encoding="utf-8")
-        items_section_match = ITEMS_SECTION_PATTERN.search(catalog_text)
-        if not items_section_match:
-            raise RuntimeError("Could not find the items section in sprite-catalog.ts.")
-        existing_items = _parse_existing_items(items_section_match.group("body"))
+        catalog_text = _read_catalog(CATALOG_PATH)
+        items_array, outfits_array = _catalog_arrays(catalog_text)
+        existing_items = _parse_existing_items(catalog_text, items_array)
         known_items = {item.id: item.category for item in existing_items}
+        if len(known_items) != len(existing_items):
+            raise RuntimeError("sprite-catalog.ts contains duplicate global item IDs.")
+        _parse_existing_outfit_ids(catalog_text, outfits_array)
 
         plan = []
         names = set()
@@ -448,7 +709,7 @@ def main():
         for entry in new_catalog_items:
             write_thumbnail(SPRITES_DIR / f"{entry.id}.png", entry.id, entry.thumbnail, THUMBNAILS_DIR)
         if updated_catalog is not None:
-            CATALOG_PATH.write_text(updated_catalog, encoding="utf-8")
+            _write_catalog(CATALOG_PATH, updated_catalog)
             print("\nCatalog updated: src/data/sprite-catalog.ts")
         if plan:
             print("\nOptimizing sprites for the app...")

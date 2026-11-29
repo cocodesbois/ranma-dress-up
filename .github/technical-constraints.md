@@ -52,9 +52,14 @@ Use this file as the source of truth for data and behavior constraints when chan
 7. Prepare imports as `<category-id>__<item-id>.png`, with lowercase IDs declared in
    `src/data/project-config.json`. The importer preserves source pixels and
    document-pixel crop offsets, generates thumbnails/WebP/manifest, and never
-   infers presets. Use explicit `--outfit ID:CATEGORY=ITEM,...` inputs. Dry-run
-   and preflight reject invalid names, collisions, malformed or fully transparent
-   PNGs, inconsistent canvas sizes and rule-breaking presets before file changes.
+   infers presets. Use explicit `--outfit ID:CATEGORY=ITEM,...` inputs; IDs may
+   be named lowercase identifiers or ASCII digits. Numeric IDs are compared
+   after leading-zero normalization and padding to at least three digits, while
+   existing IDs are preserved. Catalog updates append to the existing records
+   without rewriting them, and fail closed when records cannot be understood.
+   Dry-run and preflight reject invalid names, collisions, malformed or fully
+   transparent PNGs, inconsistent canvas sizes and rule-breaking presets before
+   file changes.
 
 ## Preview geometry (`src/render/canvas-renderer.ts`)
 
