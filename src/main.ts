@@ -5,6 +5,7 @@
  */
 
 import projectData from "./data/project";
+import appMetadata from "./data/app-metadata";
 import spriteManifest from "./data/sprite-manifest";
 import { createApp } from "vue";
 import * as catalogModel from "./core/catalog-model";
@@ -47,6 +48,7 @@ const showError = createErrorReporter(statusController);
 const app = createApp(AppView, {
   services: {
     project: projectData,
+    appMetadata,
     store: appState,
     presets: outfitPresets,
     mobileWardrobe,
