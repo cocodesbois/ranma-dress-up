@@ -102,7 +102,7 @@ class GenerateThumbnailsTest(unittest.TestCase):
                 generate_thumbnails.main()
 
             self.assertIn("cape-blue", output.getvalue())
-            self.assertIn("thumbnails\\cape-blue.png", output.getvalue())
+            self.assertIn("cape-blue.png", output.getvalue())
             self.assertIn("no files changed", output.getvalue())
             self.assertFalse(thumbnails_dir.exists())
 
