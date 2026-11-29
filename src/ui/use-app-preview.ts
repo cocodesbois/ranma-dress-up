@@ -7,11 +7,13 @@ import { onMounted, onUnmounted, useTemplateRef } from "vue";
 import type { Store } from "../core/state-store";
 import type { createPreviewFactory } from "../render/create-preview";
 import type { Category, Item, OutfitPreset, ProjectData, Sprite } from "../types";
+import type { AppMetadata } from "../data/app-metadata";
 import type { createOutfitController } from "./outfit-controller";
 import type { createStatusController } from "./status-controller";
 
 /** Services and presentation data supplied to the application shell. */
 export interface AppServices {
+  appMetadata: AppMetadata;
   project: ProjectData;
   presets: OutfitPreset[];
   store: Store;
@@ -58,7 +60,7 @@ export function useAppPreview(services: AppServices) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "ranma-dress-up.png";
+      link.download = services.appMetadata.downloadFilename;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       services.statusController.setStatusMessage("Your look has been downloaded.");

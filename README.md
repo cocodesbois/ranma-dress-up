@@ -67,10 +67,12 @@ The planned reusable starter migration is tracked in
 
 ### App icons
 
-The original logo is preserved in `assets/branding/app-icon.png`. Browser icons,
-the header logo, the 180px Apple touch icon, and the 192px/512px install icons all
-use this artwork, centered on the app's blue background without cropping or
-stretching. The SVG embeds the original raster artwork; it is not a vector trace.
+The identity section in `src/data/project-config.json` names the icon artwork
+and background color. Browser icons, the header logo, the 180px Apple touch
+icon, and the 192px/512px install icons use that artwork, centered without
+cropping or stretching. The SVG embeds the original raster artwork; it is not a
+vector trace. The same section configures the app's HTML title, accessible
+branding, download filename, web manifest and deployment base path.
 
 After replacing the source, regenerate the committed icons with Pillow installed:
 
@@ -82,8 +84,9 @@ python scripts/generate-icons.py
 
 The Photoshop exports live in `assets/sprites/` as PNGs, all with the same canvas size (the Photoshop document, currently 6643 x 6507 px). They are the source of truth and are never modified by the tooling. The app does not load them directly: it loads the optimized WebP equivalents from `images/optimized/` at runtime (generated under `public/images/optimized/`, see [Optimized sprites](#optimized-sprites-webp)), loading each wardrobe category only when it is opened. The preview shows the whole `background.png` scene, uncropped, with every sprite at its original position on it. Item cards use pre-generated thumbnail images from `images/thumbnails/` at runtime (generated under `public/images/thumbnails/`) and fall back to runtime crop rendering only when a thumbnail file is missing.
 
-Project categories, wardrobe rules and startup defaults live in
-`src/data/project-config.json`, which is shared by the app and sprite tooling.
+Project identity, deployment metadata, categories, wardrobe rules and startup
+defaults live in `src/data/project-config.json`, which is shared by the app,
+Vite and sprite tooling.
 Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 
 - Add every wearable as one entry in `items`, with a unique stable `id`, a category ID declared in `project-config.json`, a display `label`, its image `source` (the PNG export in `assets/sprites/`; the app maps it to the optimized WebP through the manifest), thumbnail image `thumbnailSource`, thumbnail crop (in pixels of the Photoshop document), and canvas `placement`.

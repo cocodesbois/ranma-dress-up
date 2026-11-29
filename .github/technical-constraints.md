@@ -21,6 +21,26 @@ Use this file as the source of truth for data and behavior constraints when chan
 7. Keep shared item IDs reused across outfits instead of duplicating catalog items.
 8. `incompatibleCategories` is a list of `[categoryA, categoryB]` pairs of category IDs that cannot be worn together. Both IDs must exist, a pair works in both directions, and no outfit may contain items from both categories of a pair (`createOutfitPresets` throws otherwise).
 
+## Application identity and PWA constraints
+
+1. `src/data/project-config.json` is the source of truth for the build identity:
+   app/cache ID, visible and accessible branding, download filename, deployment
+   base path, theme/background colors and icon artwork path.
+2. `src/data/app-metadata.ts` exposes the typed identity to the Vue shell. The
+   Vite metadata plugin generates pre-Vue HTML and the web manifest from the
+   same configuration; do not hardcode a second identity in `index.html` or a
+   static `public/manifest.webmanifest`.
+3. Keep the default Vite base path relative (`./`) unless the deployment needs
+   a configured path. The HTML icon links, manifest start URL/scope/icons and
+   service-worker registration must resolve consistently under that path.
+4. Generate all browser and install icons from the configured `iconSource` and
+   `backgroundColor` using `python scripts/generate-icons.py`. Do not hand-edit
+   generated files in `public/`.
+5. The generated service worker precaches the built HTML, manifest and assets.
+   Its cache namespace includes the configured app ID and registration scope;
+   the content hash distinguishes versions, and activation only removes prior
+   versions for that same app and scope.
+
 ## Sprite asset constraints
 
 1. `assets/sprites/*.png` are the Photoshop exports and the source of truth. All source layers within one project share its canvas size and pose; separate projects may use different document dimensions. Never resize, crop or rewrite them with tooling.

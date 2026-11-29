@@ -1,4 +1,19 @@
 {
+  "identity": {
+    "id": "ranma-dress-up",
+    "name": "Ranma 1/2 Dress-up",
+    "shortName": "Dress-up",
+    "description": "Mix and match Ranma's original outfits, hairstyles, and accessories.",
+    "homeLabel": "Ranma 1/2 Dress-up home",
+    "previewLabel": "Preview of the selected Ranma outfit",
+    "brandKicker": "RANMA 1/2",
+    "brandName": "Dress-up",
+    "downloadFilename": "ranma-dress-up.png",
+    "basePath": "./",
+    "themeColor": "#1759a8",
+    "backgroundColor": "#85c8f6",
+    "iconSource": "assets/branding/app-icon.png"
+  },
   "defaults": {
     "preferredPresetId": "001",
     "initialCategory": "tops"

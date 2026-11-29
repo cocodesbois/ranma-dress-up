@@ -3,8 +3,12 @@ import vue from "@vitejs/plugin-vue";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
+import projectConfig from "./src/data/project-config.json";
+import { createProjectMetadataPlugin } from "./scripts/project-metadata.ts";
 
-function offlineAssets() {
+const { identity } = projectConfig;
+
+function offlineAssets(metadata) {
   let outputDirectory;
 
   async function listFiles(directory) {
@@ -40,13 +44,14 @@ function offlineAssets() {
       hash.update(template);
       const worker = template
         .replace('"__CACHE_VERSION__"', JSON.stringify(hash.digest("hex").slice(0, 16)))
-        .replace('"__PRECACHE_ASSETS__"', JSON.stringify(urls));
+        .replace('"__PRECACHE_ASSETS__"', JSON.stringify(urls))
+        .replace('"__APP_CACHE_ID__"', JSON.stringify(metadata.id));
       await writeFile(join(outputDirectory, "sw.js"), worker);
     },
   };
 }
 
 export default defineConfig({
-  base: "./",
-  plugins: [vue(), offlineAssets()],
+  base: identity.basePath,
+  plugins: [vue(), createProjectMetadataPlugin(identity), offlineAssets(identity)],
 });

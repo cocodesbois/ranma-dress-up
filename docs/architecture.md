@@ -10,7 +10,8 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project-config.json`             | Contrat partagé catégories, règles de garde-robe et valeurs par défaut ; lu par TypeScript et les outils Python d'import.                                                                                                                              |
+| `src/data/project-config.json`             | Contrat partagé identité, déploiement, catégories, règles de garde-robe et valeurs par défaut ; lu par TypeScript, Vite et les outils Python.                                                                                                          |
+| `src/data/app-metadata.ts`                 | Contrat typé de l'identité, du nom de fichier exporté et des métadonnées de déploiement d'une application.                                                                                                                                             |
 | `src/data/project.ts`                      | Configuration de build typée : catalogue, défauts issus du contrat partagé, composition ordonnée et ombre facultative de la scène.                                                                                                                     |
 | `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories et règles issus du contrat partagé, `Item` et `Outfit` maintenus ici.                                                                                                                    |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
@@ -20,6 +21,7 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | `src/render/canvas-renderer.ts`            | Composition des calques selon le projet, géométrie de scène, redimensionnement selon la densité de pixels et export PNG à taille fixe. Lit le store via des getters et ne charge pas d'images.                                                         |
 | `src/render/create-preview.ts`             | Fournit la factory qui construit le renderer et le contrôleur de tenue pour le canvas monté, à partir des dépendances fournies par `main.ts`.                                                                                                          |
 | `src/pwa/register-offline-support.ts`      | Enregistre le service worker après le chargement de la page, publie son statut et nettoie ses écouteurs au démontage.                                                                                                                                  |
+| `scripts/project-metadata.ts`              | Génère le HTML initial et le manifeste installable depuis l'identité ; le plugin Vite sert le même manifeste en développement et en production.                                                                                                        |
 | `src/ui/outfit-controller.ts`              | Orchestre sélections, exclusivités, chargements, mutations du store et redessin explicite du canvas.                                                                                                                                                   |
 | `src/ui/wardrobe-island.vue`               | Région Vue des catégories et cartes accessibles et avis de reprise ; délègue les actions au contrôleur.                                                                                                                                                |
 | `src/ui/item-thumbnail.vue`                | Présente la miniature d'un item et dessine le sprite sur canvas si son image échoue, sans rendre le cache réactif.                                                                                                                                     |
@@ -33,8 +35,10 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 ## Flux des données
 
 ```text
-project-config.json ──→ sprite-catalog.ts ──→ catalog-model ──→ presets validés
-         └─────────────→ outils Python d'import                     │
+project-config.json ──→ app-metadata ──→ shell Vue, Vite et icônes
+         │
+         ├──→ sprite-catalog.ts ──→ catalog-model ──→ presets validés
+         └──→ outils Python d'import                     │
 project.ts ─────────────────────────────────────────────────────────┴──→ défauts résolus
     │                                          │
     └──→ services Vue                           ▼
@@ -56,6 +60,13 @@ actions et publient l'état via le store sans écrire directement dans les nœud
 présentation. Les factories reçoivent leurs collaborateurs et les tests injectent
 des doubles pour les API du navigateur, les images ou le contexte canvas sans
 lancer de navigateur ; les tests de présentation s'exécutent dans jsdom.
+
+L'identité du projet est injectée dans le shell Vue et le HTML livré avant
+l'exécution de Vue. Vite génère le manifeste depuis cette même configuration,
+sert ce manifeste en développement et inclut son contenu dans le cache hors
+ligne de production. Le service worker utilise l'identifiant du projet et son
+périmètre d'enregistrement pour isoler les caches, puis remplace l'ancienne
+version de ce même déploiement lors de l'activation.
 
 Le shell `app-view.vue` synchronise les classes de mise en page du `body` avec
 l'état du panneau dans le store et les retire à son démontage. Le panneau gère
