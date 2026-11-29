@@ -69,15 +69,18 @@ class CreateStarterTests(unittest.TestCase):
                 (destination / "src" / "data" / "project-config.json").read_text(encoding="utf-8")
             )
             self.assertEqual(config["identity"]["id"], "sunny-paper-doll")
+            self.assertEqual(config["defaults"]["preferredPresetId"], "001")
             self.assertEqual(config["numberedImport"]["filenameAliases"], [])
             self.assertEqual(
                 config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
             )
             self.assertEqual(config["numberedImport"]["defaults"], {})
+            self.assertTrue(config["numberedImport"]["numericOutfitIdsOnly"])
             readme = (destination / "README.md").read_text(encoding="utf-8")
             self.assertIn("starter-assets", readme)
-            self.assertIn('--outfit "sunny-day:hair=cloud-curls001', readme)
+            self.assertIn('--outfit "001:hair=cloud-curls001', readme)
             self.assertIn("numbered `001`", readme)
+            self.assertNotIn("sunny-day", readme)
             self.assertIn("RECOVERY.txt", readme)
             constraints = (
                 destination / ".github" / "technical-constraints.md"

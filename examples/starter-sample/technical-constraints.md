@@ -26,11 +26,12 @@
   A default must reference an existing item in its declared category; new
   imports take precedence.
 - Every item selected by a starter outfit must have a trailing numeric suffix.
-  A named preset ID such as `sunny-day` does not waive the item-ID suffix rule.
+- Starter preset IDs must contain ASCII digits only; nonnumeric IDs are
+  rejected by the importer. The sample has one preset, `001`.
 - `--outfit` can supplement an inferred numbered preset with shared item IDs
-  or add an explicit named preset. Named presets stay independent of numbered
-  grouping. A source folder needs at least one PNG. Dry-run checks the same
-  import plan without writing files.
+  but may not create a named preset. The sample's explicit `001` mapping agrees
+  with its inferred group. A source folder needs at least one PNG. Dry-run
+  checks the same import plan without writing files.
 - Resolve item, preset and case-insensitive output-path collisions by renaming
   the incoming item or choosing an unused preset ID; numeric-equivalent IDs
   collide. Never overwrite existing catalog or artwork data.

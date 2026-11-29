@@ -75,29 +75,28 @@ in `src/data/project-config.json` owns filename aliases, trigger categories and
 defaults. This sample has no aliases and no defaults. Defaults can fill missing
 categories only when they reference an existing item in that category; new
 imports take precedence. `--outfit` can add a shared existing item to a
-numbered group or create a separate named preset. In this starter, the rule is
-absolute: every item selected by an outfit must have a trailing number in its
-item ID, even when the preset ID is a name such as `sunny-day`.
+numbered group or create a standalone numeric preset. This starter rejects
+nonnumeric preset IDs. Every item selected by an outfit must also have a
+trailing number in its item ID.
 
 The `starter-assets` fixture contains the four pieces of one outfit, all
-numbered `001`. From the project root, preflight the automatic `001` group
-and an explicit named `sunny-day` preset using the same imported items:
+numbered `001`. From the project root, preflight the automatic `001` group and
+an explicit numeric mapping for that same preset:
 
 ```powershell
-python scripts/prepare-sprites.py .\starter-assets --dry-run --update-catalog --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
+python scripts/prepare-sprites.py .\starter-assets --dry-run --update-catalog --outfit "001:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
 ```
 
-Confirm the plan lists preset `001` with all four items and `sunny-day` with
-those same item IDs. The named preset is an alternate explicit ID for this
-single sample look; it does not represent another clothing set. If a filename,
-item ID, output path or preset ID collides, rename the incoming item or choose
-an unused preset ID; never overwrite or reuse an existing record. Numeric IDs
-that normalize to the same number also collide.
+Confirm the plan lists only preset `001` with all four numbered items. The
+explicit mapping agrees with the inferred group and does not create another
+preset. If a filename, item ID, output path or preset ID collides, rename the
+incoming item or choose an unused numeric preset ID; never overwrite or reuse
+an existing record. Numeric IDs that normalize to the same number also collide.
 
 When the plan is correct, repeat the same command without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py .\starter-assets --update-catalog --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
+python scripts/prepare-sprites.py .\starter-assets --update-catalog --outfit "001:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
 ```
 
 The importer leaves staging PNGs unchanged, adds catalog entries and presets,
@@ -111,17 +110,17 @@ a collision. Keep original artwork backed up outside the staging folder.
 and optimized images; remove only files it identifies after confirming they are
 no longer used, then rerun validation.
 
-The explicit named-preset path also works by itself. In a fresh scaffold, use
-the same numbered fixture and omit `--update-catalog`; `--outfit` implies the
-catalog update while creating the named preset alongside the inferred `001`:
+The explicit numeric-preset path also works by itself. In a fresh scaffold,
+use the same numbered fixture and omit `--update-catalog`; `--outfit` implies
+the catalog update and supplements the inferred `001` preset:
 
 ```powershell
-python scripts/prepare-sprites.py .\starter-assets --dry-run --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
-python scripts/prepare-sprites.py .\starter-assets --outfit "sunny-day:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
+python scripts/prepare-sprites.py .\starter-assets --dry-run --outfit "001:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
+python scripts/prepare-sprites.py .\starter-assets --outfit "001:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"
 ```
 
-The explicit named preset path remains supported independently of numbered
-grouping. Each import command requires at least one PNG in its staging folder.
+Preset IDs in this starter must be numeric, and each import command requires
+at least one PNG in its staging folder.
 
 ## Validate and run
 

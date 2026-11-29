@@ -29,12 +29,8 @@ describe("independent starter sample", () => {
     );
     expect(itemIds.every((id) => /\d+$/.test(id))).toBe(true);
     const outfits = Object.fromEntries(catalog.outfits.map(({ id, items }) => [id, items]));
-    expect(outfits["sunny-day"]).toEqual({
-      hair: "cloud-curls001",
-      tops: "sun-shirt001",
-      bottoms: "leaf-skirt001",
-      accessories: "star-pin001",
-    });
+    expect(Object.keys(outfits)).toEqual(["001"]);
+    expect(Object.keys(outfits).every((id) => /^[0-9]+$/.test(id))).toBe(true);
     expect(outfits["001"]).toEqual({
       bottoms: "leaf-skirt001",
       tops: "sun-shirt001",

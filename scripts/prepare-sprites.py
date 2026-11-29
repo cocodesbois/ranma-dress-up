@@ -549,17 +549,28 @@ def read_project_config(path: Path | None = None) -> dict:
         raise RuntimeError(
             f"{path}: numberedImport.defaults must map known categories to valid item IDs."
         )
+    numeric_outfit_ids_only = numbered.get("numericOutfitIdsOnly", False)
+    if not isinstance(numeric_outfit_ids_only, bool):
+        raise RuntimeError(
+            f"{path}: numberedImport.numericOutfitIdsOnly must be true or false."
+        )
     return config
 
 
-def parse_outfit_spec(spec: str) -> tuple[str, dict[str, str]]:
-    """Parse one explicit named or numeric preset mapping from the CLI."""
+def parse_outfit_spec(
+    spec: str, numeric_outfit_ids_only: bool = False
+) -> tuple[str, dict[str, str]]:
+    """Parse one explicit preset mapping permitted by the project configuration."""
     try:
         outfit_id, selections = spec.split(":", 1)
     except ValueError as error:
         raise RuntimeError(f'Invalid --outfit "{spec}": expected ID:CATEGORY=ITEM,...') from error
     if not OUTFIT_ID_PATTERN.fullmatch(outfit_id):
         raise RuntimeError(f'Invalid --outfit ID "{outfit_id}".')
+    if numeric_outfit_ids_only and not re.fullmatch(r"[0-9]+", outfit_id):
+        raise RuntimeError(
+            f'Invalid --outfit ID "{outfit_id}": this project requires a numeric preset ID.'
+        )
     items = {}
     for selection in selections.split(","):
         if "=" not in selection:
@@ -929,7 +940,12 @@ def main():
         config = read_project_config()
         categories = config["categories"]
         category_ids = {category["id"] for category in categories}
-        outfit_specs = [parse_outfit_spec(spec) for spec in args.outfit]
+        numeric_outfit_ids_only = config.get("numberedImport", {}).get(
+            "numericOutfitIdsOnly", False
+        )
+        outfit_specs = [
+            parse_outfit_spec(spec, numeric_outfit_ids_only) for spec in args.outfit
+        ]
         explicit_ids = {}
         for outfit_id, _ in outfit_specs:
             normalized_id = _normalize_outfit_id(outfit_id)

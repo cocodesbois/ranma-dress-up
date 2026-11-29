@@ -15,7 +15,7 @@
     "iconSource": "assets/branding/starter-icon.png"
   },
   "defaults": {
-    "preferredPresetId": "sunny-day",
+    "preferredPresetId": "001",
     "initialCategory": "tops"
   },
   "categories": [
@@ -30,6 +30,7 @@
   "numberedImport": {
     "filenameAliases": [],
     "triggerCategories": ["bottoms", "tops"],
-    "defaults": {}
+    "defaults": {},
+    "numericOutfitIdsOnly": true
   }
 }

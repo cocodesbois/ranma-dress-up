@@ -313,6 +313,48 @@ class PrepareSpritesTest(unittest.TestCase):
             self.assertEqual(result, 1)
             self.assertIn("duplicates after numeric ID normalization", errors.getvalue())
 
+    def test_numeric_only_outfit_ids_are_validated_and_enforced(self):
+        module, _, _ = load_module()
+        numbered_import = {
+            "filenameAliases": [],
+            "triggerCategories": ["masks"],
+            "defaults": {},
+            "numericOutfitIdsOnly": True,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            config_path = root / "project-config.json"
+            write_project_config(config_path, numbered_import)
+            self.assertEqual(
+                module.read_project_config(config_path)["numberedImport"]["numericOutfitIdsOnly"],
+                True,
+            )
+            self.assertEqual(
+                module.parse_outfit_spec("001:masks=mask001", numeric_outfit_ids_only=True)[0],
+                "001",
+            )
+            errors = StringIO()
+            with (
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(
+                    sys,
+                    "argv",
+                    ["prepare-sprites.py", str(source), "--outfit", "sunny-day:masks=mask001"],
+                ),
+                redirect_stderr(errors),
+            ):
+                result = module.main()
+
+            self.assertEqual(result, 1)
+            self.assertIn("requires a numeric preset ID", errors.getvalue())
+
+            numbered_import["numericOutfitIdsOnly"] = "yes"
+            write_project_config(config_path, numbered_import)
+            with self.assertRaisesRegex(RuntimeError, "must be true or false"):
+                module.read_project_config(config_path)
+
     def test_historical_aliases_are_case_insensitive_and_keep_explicit_item_ids(self):
         module, _, _ = load_module()
         config = {
