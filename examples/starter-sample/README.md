@@ -66,8 +66,8 @@ python examples\starter-sample\create_artwork.py --force
 ```
 
 For your own art, copy the new PNGs to a fresh staging directory first and name each
-`<category-id>__<item-id>.png`. Never point the importer at your only copy
-of source artwork: it moves validated staging files into `assets/sprites/`.
+`<category-id>__<item-id>.png`. The importer copies validated staging files
+into `assets/sprites/` and leaves the staging originals untouched.
 The dry run checks names, transparency, dimensions, collisions and explicit
 preset rules before writing:
 

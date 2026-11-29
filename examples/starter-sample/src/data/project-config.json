@@ -26,5 +26,10 @@
   ],
   "requiredCategories": ["hair"],
   "requiredCategoryGroups": [["bottoms", "tops"]],
-  "incompatibleCategories": []
+  "incompatibleCategories": [],
+  "numberedImport": {
+    "filenameAliases": [],
+    "triggerCategories": ["bottoms", "tops"],
+    "defaults": {}
+  }
 }

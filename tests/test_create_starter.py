@@ -35,6 +35,11 @@ class CreateStarterTests(unittest.TestCase):
                 (destination / "src" / "data" / "project-config.json").read_text(encoding="utf-8")
             )
             self.assertEqual(config["identity"]["id"], "sunny-paper-doll")
+            self.assertEqual(config["numberedImport"]["filenameAliases"], [])
+            self.assertEqual(
+                config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
+            )
+            self.assertEqual(config["numberedImport"]["defaults"], {})
 
     def test_refuses_existing_destination_without_changing_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:

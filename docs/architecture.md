@@ -10,7 +10,7 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project-config.json`             | Contrat partagé identité, déploiement, catégories, règles de garde-robe et valeurs par défaut ; lu par TypeScript, Vite et les outils Python.                                                                                                          |
+| `src/data/project-config.json`             | Contrat partagé identité, déploiement, catégories, règles, valeurs par défaut et options d'import numéroté propres au projet ; lu par TypeScript, Vite et les outils Python.                                                                           |
 | `src/data/app-metadata.ts`                 | Contrat typé de l'identité, du nom de fichier exporté et des métadonnées de déploiement d'une application.                                                                                                                                             |
 | `src/data/project.ts`                      | Configuration de build typée : catalogue, défauts issus du contrat partagé, composition ordonnée et ombre facultative de la scène.                                                                                                                     |
 | `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories et règles issus du contrat partagé, `Item` et `Outfit` maintenus ici.                                                                                                                    |
@@ -239,17 +239,30 @@ ne pas modifier ce fichier généré manuellement. Les miniatures sont produites
 Vite copie `public/` dans `dist/` et utilise la base relative `./` ; les URLs du
 manifest commencent donc par `images/`, sans préfixe `public/`.
 
-`scripts/prepare-sprites.py` importe les exports nommés
-`<category-id>__<item-id>.png`, selon `project-config.json`, et n'infère ni
-alias ni preset. Les presets sont transmis explicitement avec
-`--outfit ID:CATEGORY=ITEM,...` et validés contre les mêmes catégories et règles
-que le catalogue TypeScript. Les IDs peuvent être des noms en minuscules ou des
-chiffres ASCII ; les IDs numériques sont comparés après normalisation des zéros
-initiaux, sans réécrire les IDs existants. La mise à jour conserve les records,
-commentaires et champs personnalisés du catalogue, et s'arrête si un record ne
-peut pas être interprété sans risque. Aucun preset n'est inféré des noms de
-fichiers. `--dry-run` affiche le plan sans écrire ; les noms, collisions,
-formats/alpha et dimensions sont vérifiés avant tout déplacement.
+`scripts/prepare-sprites.py` importe les exports explicites
+`<category-id>__<item-id>.png` et les alias historiques déclarés par le projet
+dans `project-config.json`. Les noms explicites gardent l'ID exact ; les alias
+sont comparés sans tenir compte de la casse et normalisent leur suffixe
+numérique. Avec `--update-catalog` ou `--outfit`, les items numérotés ne forment
+un preset que si une catégorie déclencheuse configurée est présente. Les valeurs
+par défaut du projet complètent les catégories manquantes si leurs items existent
+dans ces catégories ; les sélections explicites peuvent compléter ou remplacer
+ces valeurs, mais pas contredire un nouvel item importé. Les groupes incomplets
+ou incompatibles échouent aux mêmes vérifications de règles que le catalogue
+TypeScript. Un groupe sans déclencheur est ignoré ; une spécification explicite
+correspondante reste un preset autonome. Sans mise à jour du catalogue, aucun
+preset n'est créé.
+
+Les IDs de preset peuvent être des noms en minuscules ou des chiffres ASCII ;
+les IDs numériques sont comparés après normalisation des zéros initiaux, sans
+réécrire les IDs existants. La mise à jour conserve les records, commentaires
+et champs personnalisés du catalogue, et s'arrête si un record ne peut pas être
+interprété sans risque. `--dry-run` vérifie les noms, collisions insensibles à
+la casse, artwork, dimensions, groupes et règles sans écrire. L'application
+copie les PNG vers `assets/sprites/` en laissant les exports source intacts,
+prépare le catalogue, les miniatures, WebP et manifest en staging, puis publie
+les changements avec rollback ; si le rollback échoue, un dossier de récupération
+contient les sauvegardes et les consignes exactes.
 `scripts/generate-thumbnails.py --dry-run` vérifie également ses sources et
 recadrages avant de générer les images.
 

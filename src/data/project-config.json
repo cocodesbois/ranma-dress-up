@@ -52,5 +52,52 @@
     ["jumpsuits", "dresses"],
     ["jumpsuits", "bodysuits"],
     ["gloves", "bracelets"]
-  ]
+  ],
+  "numberedImport": {
+    "filenameAliases": [
+      { "alias": "bodysuit", "category": "bodysuits", "itemPrefix": "bodysuit" },
+      { "alias": "bodysuits", "category": "bodysuits", "itemPrefix": "bodysuit" },
+      { "alias": "jumpsuit", "category": "jumpsuits", "itemPrefix": "jumpsuit" },
+      { "alias": "jumpsuits", "category": "jumpsuits", "itemPrefix": "jumpsuit" },
+      { "alias": "apron", "category": "aprons", "itemPrefix": "apron" },
+      { "alias": "aprons", "category": "aprons", "itemPrefix": "apron" },
+      { "alias": "bra", "category": "bras", "itemPrefix": "bras" },
+      { "alias": "bras", "category": "bras", "itemPrefix": "bras" },
+      { "alias": "slip", "category": "slips", "itemPrefix": "slip" },
+      { "alias": "slips", "category": "slips", "itemPrefix": "slip" },
+      { "alias": "tights", "category": "tights", "itemPrefix": "tights" },
+      { "alias": "top", "category": "tops", "itemPrefix": "top" },
+      { "alias": "tops", "category": "tops", "itemPrefix": "top" },
+      { "alias": "glove", "category": "gloves", "itemPrefix": "gloves" },
+      { "alias": "gloves", "category": "gloves", "itemPrefix": "gloves" },
+      { "alias": "dress", "category": "dresses", "itemPrefix": "dress" },
+      { "alias": "dresses", "category": "dresses", "itemPrefix": "dress" },
+      { "alias": "pant", "category": "pants", "itemPrefix": "pants" },
+      { "alias": "pants", "category": "pants", "itemPrefix": "pants" },
+      { "alias": "hair", "category": "hair", "itemPrefix": "hair" },
+      { "alias": "hat", "category": "hats", "itemPrefix": "hat" },
+      { "alias": "hats", "category": "hats", "itemPrefix": "hat" },
+      { "alias": "glasses", "category": "glasses", "itemPrefix": "glasses" },
+      { "alias": "sock", "category": "tights", "itemPrefix": "tights" },
+      { "alias": "socks", "category": "tights", "itemPrefix": "tights" },
+      { "alias": "shoes", "category": "shoes", "itemPrefix": "shoes" },
+      { "alias": "necklace", "category": "necklace", "itemPrefix": "necklace" },
+      { "alias": "bracelets", "category": "bracelets", "itemPrefix": "bracelets" },
+      { "alias": "accessoires", "category": "accessories", "itemPrefix": "accessories" },
+      { "alias": "accessories", "category": "accessories", "itemPrefix": "accessories" }
+    ],
+    "triggerCategories": [
+      "bodysuits",
+      "jumpsuits",
+      "bras",
+      "slips",
+      "tights",
+      "tops",
+      "dresses",
+      "pants"
+    ],
+    "defaults": {
+      "hair": "hair001"
+    }
+  }
 }

@@ -1,28 +1,36 @@
-"""Import project-defined sprite exports, prepare runtime assets, and print catalog snippets.
+"""Import project-defined sprite exports, prepare runtime assets, and plan presets.
 
 Usage: python scripts/prepare-sprites.py <source-folder> [--dry-run] [--update-catalog]
        [--outfit ID:CATEGORY=ITEM,...]
 
-Source files use the exact form "<category-id>__<item-id>.png" and are moved to
-assets/sprites/<item-id>.png. Project categories and wardrobe rules are read
-from src/data/project-config.json. Presets are never inferred; pass each
-explicitly with --outfit. A dry run performs all validation and prints the
-planned catalog/assets without writing files.
+Files use "<category-id>__<item-id>.png" or project-configured historical
+aliases. When catalog updates are requested, numbered imports are grouped into
+presets only when a configured trigger category is present. --outfit supplements
+numbered groups or creates standalone presets. Project categories, aliases,
+triggers, defaults and wardrobe rules are read from project-config.json.
+Imports preserve their source files; dry-run validates and prints the complete
+plan without writing files.
 """
 import argparse
+import hashlib
 import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from sprite_optimize import optimize_all, png_size
+from sprite_optimize import load_manifest, png_size, stage_new_sprites, write_manifest
 from thumbnail_utils import THUMBNAILS_DIR, inspect_png_artwork, write_thumbnail
 
+ROOT = Path(__file__).resolve().parent.parent
 SPRITES_DIR = Path(__file__).resolve().parent.parent / "assets" / "sprites"
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "src" / "data" / "sprite-catalog.ts"
 PROJECT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "src" / "data" / "project-config.json"
+OPTIMIZED_DIR = ROOT / "public" / "images" / "optimized"
+MANIFEST_PATH = ROOT / "src" / "data" / "sprite-manifest.ts"
 ITEM_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
 OUTFIT_ID_PATTERN = re.compile(r"^(?:[a-z][a-z0-9_-]*|[0-9]+)$")
 IMPORT_NAME_PATTERN = re.compile(
@@ -39,6 +47,17 @@ class CatalogItemEntry:
     source: str
     thumbnail_source: str
     thumbnail: tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class PlannedImport:
+    source: Path
+    target: Path
+    category: str
+    item_id: str
+    crop: tuple[int, int, int, int]
+    outfit_number: str | None
+    source_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -330,8 +349,73 @@ def _normalize_outfit_id(outfit_id: str) -> str:
     """Normalize numeric preset IDs without integer conversion or size limits."""
     if not outfit_id.isascii() or not outfit_id.isdigit():
         return outfit_id
-    number = outfit_id.lstrip("0") or "0"
-    return number.rjust(3, "0")
+    return _normalize_number(outfit_id)
+
+
+def _normalize_number(number: str) -> str:
+    """Normalize an ASCII number to at least three digits without integer conversion."""
+    normalized = number.lstrip("0") or "0"
+    return normalized.rjust(3, "0")
+
+
+def _outfit_number(item_id: str) -> str | None:
+    """Return a normalized trailing ASCII number from an item ID, if present."""
+    match = re.search(r"([0-9]+)$", item_id)
+    return _normalize_number(match.group(1)) if match else None
+
+
+def _parse_import_name(name: str, config: dict) -> tuple[str, str, str | None] | None:
+    """Resolve an explicit category name first, then a configured historical alias."""
+    explicit = IMPORT_NAME_PATTERN.fullmatch(name)
+    if explicit:
+        category, item_id = explicit.group("category"), explicit.group("item")
+        return category, item_id, _outfit_number(item_id)
+    if "__" in name and name.split("__", 1)[0].casefold() in {
+        category["id"].casefold() for category in config.get("categories", [])
+    }:
+        return None
+
+    stem, suffix = Path(name).stem, Path(name).suffix
+    if suffix.casefold() != ".png":
+        return None
+    digits = re.search(r"([0-9]+)$", stem)
+    if not digits:
+        return None
+    prefix_and_alias = stem[:digits.start()]
+    number = _normalize_number(digits.group(1))
+    aliases = sorted(
+        config.get("numberedImport", {}).get("filenameAliases", []),
+        key=lambda alias: (-len(alias["alias"]), alias["alias"]),
+    )
+    matches = []
+    for alias in aliases:
+        alias_name = alias["alias"]
+        if not prefix_and_alias.casefold().endswith(alias_name.casefold()):
+            continue
+        prefix = prefix_and_alias[:-len(alias_name)]
+        if prefix and prefix[-1].isalpha():
+            continue
+        matches.append(alias)
+    if not matches:
+        return None
+    longest = len(matches[0]["alias"])
+    matches = [alias for alias in matches if len(alias["alias"]) == longest]
+    definitions = {
+        (alias["category"], alias["itemPrefix"]) for alias in matches
+    }
+    if len(definitions) > 1:
+        raise RuntimeError(
+            f"Ambiguous filename aliases match {name}; use an explicit "
+            "<category-id>__<item-id>.png name or make the aliases distinct."
+        )
+    alias = matches[0]
+    item_id = f"{alias['itemPrefix']}{number}"
+    if not ITEM_ID_PATTERN.fullmatch(item_id):
+        raise RuntimeError(
+            f'Filename alias "{alias["alias"]}" creates invalid item ID "{item_id}" '
+            f"for {name}; correct its itemPrefix in project-config.json."
+        )
+    return alias["category"], item_id, number
 
 
 def _format_catalog_item(item: CatalogItemEntry) -> str:
@@ -417,6 +501,54 @@ def read_project_config(path: Path | None = None) -> dict:
         for pair in incompatible
     ):
         raise RuntimeError(f"{path}: incompatibleCategories must contain pairs of distinct known categories.")
+    numbered = config.get("numberedImport", {})
+    if not isinstance(numbered, dict):
+        raise RuntimeError(f"{path}: numberedImport must be an object.")
+    aliases = numbered.get("filenameAliases", [])
+    if not isinstance(aliases, list):
+        raise RuntimeError(f"{path}: numberedImport.filenameAliases must be an array.")
+    seen_aliases = set()
+    for alias in aliases:
+        if (
+            not isinstance(alias, dict)
+            or not isinstance(alias.get("alias"), str)
+            or not ITEM_ID_PATTERN.fullmatch(alias["alias"])
+            or not isinstance(alias.get("category"), str)
+            or alias["category"] not in known
+            or not isinstance(alias.get("itemPrefix"), str)
+            or not ITEM_ID_PATTERN.fullmatch(alias["itemPrefix"])
+        ):
+            raise RuntimeError(
+                f"{path}: each filename alias needs a lowercase alias, known category "
+                "and valid itemPrefix."
+            )
+        key = alias["alias"].casefold()
+        if key in seen_aliases:
+            raise RuntimeError(
+                f'{path}: duplicate filename alias "{alias["alias"]}" '
+                "after case-insensitive comparison; keep one definition or choose a unique alias."
+            )
+        seen_aliases.add(key)
+    triggers = numbered.get("triggerCategories", [])
+    if (
+        not isinstance(triggers, list)
+        or any(not isinstance(category, str) or category not in known for category in triggers)
+        or len(set(triggers)) != len(triggers)
+    ):
+        raise RuntimeError(
+            f"{path}: numberedImport.triggerCategories must contain unique known categories."
+        )
+    defaults = numbered.get("defaults", {})
+    if not isinstance(defaults, dict) or any(
+        not isinstance(category, str)
+        or category not in known
+        or not isinstance(item_id, str)
+        or not ITEM_ID_PATTERN.fullmatch(item_id)
+        for category, item_id in defaults.items()
+    ):
+        raise RuntimeError(
+            f"{path}: numberedImport.defaults must map known categories to valid item IDs."
+        )
     return config
 
 
@@ -462,6 +594,83 @@ def _validate_outfit_rules(outfit_id: str, items: dict[str, str], config: dict) 
             )
 
 
+def _numbered_outfit_specs(
+    imports: list[PlannedImport],
+    explicit_specs: list[tuple[str, dict[str, str]]],
+    config: dict,
+    known_items: dict[str, str],
+) -> tuple[list[tuple[str, dict[str, str]]], list[str], list[str]]:
+    """Merge triggered numbered groups with explicit selections and project defaults."""
+    groups: dict[str, list[PlannedImport]] = {}
+    for imported in imports:
+        if imported.outfit_number is not None:
+            groups.setdefault(imported.outfit_number, []).append(imported)
+
+    numbered_config = config.get("numberedImport", {})
+    trigger_categories = set(numbered_config.get("triggerCategories", []))
+    defaults = numbered_config.get("defaults", {})
+    created = []
+    skipped = []
+    triggered_numbers = set()
+    generated_specs = []
+
+    for number in sorted(groups, key=lambda value: (len(value), value)):
+        grouped_items: dict[str, str] = {}
+        for imported in groups[number]:
+            if imported.category in grouped_items:
+                raise RuntimeError(
+                    f'Cannot create numbered outfit "{number}": multiple new items use '
+                    f'category "{imported.category}" (including "{imported.item_id}"); '
+                    "keep one item per category in this numbered group or change its suffix."
+                )
+            grouped_items[imported.category] = imported.item_id
+        if not trigger_categories.intersection(grouped_items):
+            skipped.append(number)
+            continue
+
+        outfit_items = dict(grouped_items)
+        explicit = next(
+            (
+                spec
+                for spec in explicit_specs
+                if _normalize_outfit_id(spec[0]) == number
+            ),
+            None,
+        )
+        if explicit:
+            explicit_id, explicit_items = explicit
+            for category, item_id in explicit_items.items():
+                imported_id = grouped_items.get(category)
+                if imported_id is not None and imported_id != item_id:
+                    raise RuntimeError(
+                        f'Explicit --outfit "{explicit_id}" selects "{item_id}" in '
+                        f'"{category}", conflicting with newly imported item "{imported_id}".'
+                        " Use the imported item or change the explicit mapping."
+                    )
+                outfit_items[category] = item_id
+
+        for category, item_id in defaults.items():
+            if category in outfit_items:
+                continue
+            if known_items.get(item_id) != category:
+                raise RuntimeError(
+                    f'Numbered outfit "{number}" default for category "{category}" '
+                    f'references missing or wrong-category item "{item_id}"; configure an '
+                    "existing item of that category or import that category into the group."
+                )
+            outfit_items[category] = item_id
+
+        generated_specs.append((number, outfit_items))
+        triggered_numbers.add(number)
+        created.append(number)
+
+    standalone_specs = [
+        spec for spec in explicit_specs
+        if _normalize_outfit_id(spec[0]) not in triggered_numbers
+    ]
+    return generated_specs + standalone_specs, created, skipped
+
+
 def _new_catalog_outfits(
     catalog_text: str,
     outfits: CatalogArray,
@@ -483,13 +692,14 @@ def _new_catalog_outfits(
             existing_id = existing_by_normalized_id[normalized_id]
             raise RuntimeError(
                 f'Outfit "{outfit_id}" conflicts with existing outfit "{existing_id}" '
-                "after numeric ID normalization."
+                "after numeric ID normalization; choose a different ID because existing presets "
+                "are never modified."
             )
         if normalized_id in new_by_normalized_id:
             previous_id = new_by_normalized_id[normalized_id]
             raise RuntimeError(
                 f'Outfit IDs "{previous_id}" and "{outfit_id}" are duplicates '
-                "after numeric ID normalization."
+                "after numeric ID normalization; keep one mapping or choose a different ID."
             )
         for category, item_id in outfit_items.items():
             if category not in category_ids:
@@ -525,7 +735,10 @@ def update_catalog_items(
     existing_items = _parse_existing_items(catalog_text, items_array)
     known_items = {item.id: item.category for item in existing_items}
     if len(known_items) != len(existing_items):
-        raise RuntimeError("sprite-catalog.ts contains duplicate global item IDs.")
+        raise RuntimeError(
+            "sprite-catalog.ts contains duplicate global item IDs; choose unique item IDs "
+            "before importing."
+        )
     if any(item.category not in category_index for item in existing_items):
         unknown = next(item for item in existing_items if item.category not in category_index)
         raise RuntimeError(
@@ -533,7 +746,10 @@ def update_catalog_items(
         )
     for item in new_items:
         if item.id in known_items:
-            raise RuntimeError(f'Catalog item "{item.id}" already exists in sprite-catalog.ts.')
+            raise RuntimeError(
+                f'Catalog item "{item.id}" already exists in sprite-catalog.ts; choose a '
+                "different item ID rather than reusing or overwriting it."
+            )
         if item.category not in category_index:
             raise RuntimeError(f'Unknown catalog category "{item.category}" for item "{item.id}".')
         known_items[item.id] = item.category
@@ -559,6 +775,131 @@ def update_catalog_items(
     return updated_text
 
 
+class ImportPublicationError(RuntimeError):
+    """Report a failed publication and preserve recovery files if rollback was incomplete."""
+
+    def __init__(self, message: str, recovery_path: Path | None = None):
+        super().__init__(message)
+        self.recovery_path = recovery_path
+
+
+def _file_digest(path: Path) -> str:
+    """Return a streaming SHA-256 digest for comparing transaction files."""
+    digest = hashlib.sha256()
+    with path.open("rb") as file_handle:
+        for block in iter(lambda: file_handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _casefold_path(directory: Path, name: str) -> Path | None:
+    """Find a same-name path without relying on the host filesystem's case rules."""
+    if not directory.is_dir():
+        return None
+    expected = name.casefold()
+    return next(
+        (path for path in directory.iterdir() if path.name.casefold() == expected),
+        None,
+    )
+
+
+def _publish_new_file(staged: Path, target: Path) -> None:
+    """Publish a staged file atomically without replacing an existing path."""
+    os.link(staged, target)
+
+
+def _make_parent_directories(path: Path, created: list[Path]) -> None:
+    """Create missing parent directories and record them for transaction rollback."""
+    missing = []
+    parent = path.parent
+    while not parent.exists():
+        missing.append(parent)
+        parent = parent.parent
+    for directory in reversed(missing):
+        directory.mkdir()
+        created.append(directory)
+
+
+def _publish_transaction(
+    staged_files: list[tuple[Path, Path]],
+    replacements: list[tuple[Path, Path, str]],
+    staging_root: Path,
+) -> None:
+    """Publish staged outputs and restore them if any publication step fails."""
+    created_files: list[tuple[Path, str]] = []
+    replaced_files: list[tuple[Path, Path, str]] = []
+    created_directories: list[Path] = []
+    backup_directory = staging_root / "backups"
+    try:
+        for staged, target in staged_files:
+            _make_parent_directories(target, created_directories)
+            digest = _file_digest(staged)
+            _publish_new_file(staged, target)
+            created_files.append((target, digest))
+
+        backup_directory.mkdir(exist_ok=True)
+        for index, (staged, target, original_digest) in enumerate(replacements):
+            current_digest = _file_digest(target)
+            if current_digest != original_digest:
+                raise RuntimeError(
+                    f"{target} changed after preflight; no replacement was made."
+                )
+            backup = backup_directory / f"{index}-{target.name}"
+            shutil.copy2(target, backup)
+            staged_digest = _file_digest(staged)
+            os.replace(staged, target)
+            replaced_files.append((target, backup, staged_digest))
+    except Exception as error:
+        rollback_problems = []
+        for target, backup, published_digest in reversed(replaced_files):
+            try:
+                if _file_digest(target) != published_digest:
+                    rollback_problems.append(
+                        f"{target} changed after publication; original kept at {backup}"
+                    )
+                else:
+                    os.replace(backup, target)
+            except OSError as rollback_error:
+                rollback_problems.append(f"{target}: {rollback_error}; original at {backup}")
+        for target, published_digest in reversed(created_files):
+            try:
+                if _file_digest(target) != published_digest:
+                    rollback_problems.append(
+                        f"{target} changed after publication; left untouched"
+                    )
+                else:
+                    target.unlink()
+            except OSError as rollback_error:
+                rollback_problems.append(f"{target}: {rollback_error}")
+        for directory in reversed(created_directories):
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+        if rollback_problems:
+            recovery_file = staging_root / "RECOVERY.txt"
+            try:
+                recovery_file.write_text(
+                    "The import publication failed and rollback was incomplete.\n"
+                    "Do not delete this directory until the listed files are reviewed.\n"
+                    + "\n".join(f"- {problem}" for problem in rollback_problems)
+                    + "\n",
+                    encoding="utf-8",
+                )
+            except OSError as recovery_error:
+                rollback_problems.append(f"Could not write recovery instructions: {recovery_error}")
+            raise ImportPublicationError(
+                f"Import publication failed: {error}\n"
+                "Rollback was incomplete; preserve the recovery directory and follow its "
+                f"instructions: {staging_root}\n"
+                + "\n".join(f"- {problem}" for problem in rollback_problems),
+                recovery_path=staging_root,
+            ) from error
+        raise ImportPublicationError(
+            f"Import publication failed and all published changes were rolled back: {error}"
+        ) from error
+
+
 def _item_label(item_id: str) -> str:
     words = re.sub(r"(?<=[a-z])(?=\d)", " ", item_id)
     return words.replace("-", " ").replace("_", " ").title()
@@ -571,17 +912,19 @@ def main():
     parser.add_argument(
         "--update-catalog",
         action="store_true",
-        help="Insert prepared items into src/data/sprite-catalog.ts; presets are never inferred.",
+        help="Insert items and infer configured numbered presets in the catalog.",
     )
     parser.add_argument(
         "--outfit",
         action="append",
         default=[],
         metavar="ID:CATEGORY=ITEM,...",
-        help="Explicitly add a preset using item IDs (repeatable); implies --update-catalog.",
+        help="Add explicit selections to a numbered preset or create a standalone preset; implies --update-catalog.",
     )
     args = parser.parse_args()
 
+    staging_root = None
+    keep_staging = False
     try:
         config = read_project_config()
         categories = config["categories"]
@@ -593,13 +936,20 @@ def main():
             if normalized_id in explicit_ids:
                 raise RuntimeError(
                     f'Outfit IDs "{explicit_ids[normalized_id]}" and "{outfit_id}" '
-                    "are duplicates after numeric ID normalization."
+                    "are duplicates after numeric ID normalization; keep one mapping or choose "
+                    "a different ID."
                 )
             explicit_ids[normalized_id] = outfit_id
 
         if not args.source.is_dir():
             raise RuntimeError(f"Source folder does not exist: {args.source}")
-        source_files = sorted(args.source.glob("*.png"))
+        source_files = sorted(
+            (
+                path for path in args.source.iterdir()
+                if path.is_file() and path.suffix.casefold() == ".png"
+            ),
+            key=lambda path: (path.name.casefold(), path.name),
+        )
         if not source_files:
             raise RuntimeError(f"No PNG files found in {args.source}")
 
@@ -611,20 +961,47 @@ def main():
         if len(known_items) != len(existing_items):
             raise RuntimeError("sprite-catalog.ts contains duplicate global item IDs.")
         _parse_existing_outfit_ids(catalog_text, outfits_array)
+        manifest = load_manifest(MANIFEST_PATH)
+        if not isinstance(manifest, dict) or not isinstance(manifest.get("sprites"), dict):
+            raise RuntimeError(
+                f"{MANIFEST_PATH}: generated sprite manifest is missing or cannot be read safely."
+            )
+        manifest_document = manifest.get("document")
+        if not isinstance(manifest_document, dict) or any(
+            not isinstance(manifest_document.get(dimension), int)
+            or isinstance(manifest_document.get(dimension), bool)
+            or manifest_document[dimension] < 1
+            for dimension in ("width", "height")
+        ):
+            raise RuntimeError(f"{MANIFEST_PATH}: document dimensions are invalid.")
+        if any(
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("file"), str)
+            or not isinstance(entry.get("sourceHash"), str)
+            for entry in manifest["sprites"].values()
+        ):
+            raise RuntimeError(f"{MANIFEST_PATH}: sprite entries are invalid.")
+        original_catalog_digest = _file_digest(CATALOG_PATH)
+        original_manifest_digest = _file_digest(MANIFEST_PATH)
 
-        plan = []
-        names = set()
+        plan: list[PlannedImport] = []
+        names: dict[str, str] = {}
         dimensions = set()
         document_sizes = {png_size(path) for path in SPRITES_DIR.glob("*.png")}
         errors = []
         for source_path in source_files:
-            match = IMPORT_NAME_PATTERN.fullmatch(source_path.name)
-            if not match:
+            try:
+                parsed_name = _parse_import_name(source_path.name, config)
+            except RuntimeError as error:
+                errors.append(str(error))
+                continue
+            if not parsed_name:
                 errors.append(
-                    f"Invalid import name {source_path.name}; use <category-id>__<item-id>.png."
+                    f"Invalid import name {source_path.name}; use "
+                    "<category-id>__<item-id>.png or a configured historical alias ending in digits."
                 )
                 continue
-            category, item_id = match.group("category"), match.group("item")
+            category, item_id, outfit_number = parsed_name
             if category not in category_ids:
                 errors.append(
                     f'Unknown project category "{category}" in {source_path.name}; '
@@ -632,25 +1009,74 @@ def main():
                 )
                 continue
             target = SPRITES_DIR / f"{item_id}.png"
-            if item_id in names:
-                errors.append(f"Several imports use item ID {item_id}.")
+            item_key = item_id.casefold()
+            if item_key in names:
+                errors.append(
+                    f'Several imports map to item ID "{item_id}" '
+                    f'(including {names[item_key]} and {source_path.name}).'
+                )
                 continue
-            names.add(item_id)
-            if target.exists():
-                errors.append(f"Target already exists: {target.name} (from {source_path.name}).")
+            names[item_key] = source_path.name
+            existing_source = _casefold_path(SPRITES_DIR, target.name)
+            if existing_source:
+                errors.append(
+                    f'Source path collision for {source_path.name}: "{existing_source.name}" '
+                    "already exists (case-insensitive). Choose a different item ID."
+                )
                 continue
-            optimized_target = (
-                Path(__file__).resolve().parent.parent
-                / "public" / "images" / "optimized" / f"{item_id}.webp"
+            optimized_name = f"{item_id}.webp"
+            optimized_target = OPTIMIZED_DIR / optimized_name
+            existing_optimized = _casefold_path(OPTIMIZED_DIR, optimized_name)
+            if existing_optimized:
+                errors.append(
+                    f'Optimized output collision for {source_path.name}: '
+                    f'"{existing_optimized.name}" already exists (case-insensitive).'
+                )
+                continue
+            if item_key in {existing_id.casefold() for existing_id in known_items}:
+                errors.append(
+                    f'Catalog item "{item_id}" already exists; choose a different item ID.'
+                )
+                continue
+            source_key = f"assets/sprites/{item_id}.png"
+            manifest_source_collision = next(
+                (
+                    key
+                    for key in manifest["sprites"]
+                    if key.casefold() == source_key.casefold()
+                ),
+                None,
             )
-            if optimized_target.exists():
-                errors.append(f"Optimized image already exists: {optimized_target.name}.")
+            if manifest_source_collision:
+                errors.append(
+                    f'Source path for {source_path.name} is already referenced by manifest '
+                    f'entry "{manifest_source_collision}"; choose a different item ID.'
+                )
                 continue
-            if item_id in known_items:
-                errors.append(f'Catalog item "{item_id}" already exists.')
+            thumbnail_name = f"{item_id}.png"
+            existing_thumbnail = _casefold_path(THUMBNAILS_DIR, thumbnail_name)
+            if existing_thumbnail:
+                errors.append(
+                    f'Thumbnail output collision for {source_path.name}: '
+                    f'"{existing_thumbnail.name}" already exists (case-insensitive); choose a '
+                    "different item ID."
+                )
                 continue
-            if (THUMBNAILS_DIR / f"{item_id}.png").exists():
-                errors.append(f"Thumbnail already exists: {item_id}.png.")
+            manifest_collision = next(
+                (
+                    key
+                    for key, entry in manifest["sprites"].items()
+                    if isinstance(entry, dict)
+                    and isinstance(entry.get("file"), str)
+                    and entry["file"].casefold() == f"images/optimized/{optimized_name}".casefold()
+                ),
+                None,
+            )
+            if manifest_collision:
+                errors.append(
+                    f'Optimized output for {source_path.name} is already referenced by '
+                    f'manifest entry "{manifest_collision}"; choose a different item ID.'
+                )
                 continue
             try:
                 size, crop = inspect_png_artwork(source_path)
@@ -658,7 +1084,17 @@ def main():
             except (RuntimeError, ValueError) as error:
                 errors.append(str(error))
                 continue
-            plan.append((source_path, target, category, item_id, crop))
+            plan.append(
+                PlannedImport(
+                    source=source_path,
+                    target=target,
+                    category=category,
+                    item_id=item_id,
+                    crop=crop,
+                    outfit_number=outfit_number,
+                    source_digest=_file_digest(source_path),
+                )
+            )
 
         if len(dimensions) > 1:
             errors.append(f"Imported PNGs have inconsistent canvas sizes: {sorted(dimensions)}.")
@@ -667,58 +1103,137 @@ def main():
                 f"Imported canvas size {sorted(dimensions)} does not match project assets "
                 f"{sorted(document_sizes)}."
             )
+        manifest_size = (manifest_document["width"], manifest_document["height"])
+        if dimensions and dimensions != {manifest_size}:
+            errors.append(
+                f"Imported canvas size {sorted(dimensions)} does not match manifest document "
+                f"{manifest_size}."
+            )
         if errors:
             raise RuntimeError("\n".join(errors))
 
         new_catalog_items = []
-        for _, target, category, item_id, crop in plan:
+        for imported in plan:
             entry = CatalogItemEntry(
-                id=item_id,
-                category=category,
-                label=_item_label(item_id),
-                source=f"assets/sprites/{target.name}",
-                thumbnail_source=f"images/thumbnails/{item_id}.png",
-                thumbnail=crop,
+                id=imported.item_id,
+                category=imported.category,
+                label=_item_label(imported.item_id),
+                source=f"assets/sprites/{imported.target.name}",
+                thumbnail_source=f"images/thumbnails/{imported.item_id}.png",
+                thumbnail=imported.crop,
             )
             new_catalog_items.append(entry)
 
+        planned_outfits = []
+        created_groups = []
+        skipped_groups = []
         updated_catalog = None
         if update_catalog:
-            updated_catalog = update_catalog_items(
-                CATALOG_PATH, new_catalog_items, categories, config, outfit_specs, write=False
+            all_known_items = dict(known_items)
+            for entry in new_catalog_items:
+                if entry.id in all_known_items:
+                    raise RuntimeError(f'Catalog item "{entry.id}" already exists.')
+                all_known_items[entry.id] = entry.category
+            planned_outfits, created_groups, skipped_groups = _numbered_outfit_specs(
+                plan, outfit_specs, config, all_known_items
             )
-        elif outfit_specs:
-            raise RuntimeError("--outfit requires catalog updates.")
+            updated_catalog = update_catalog_items(
+                CATALOG_PATH,
+                new_catalog_items,
+                categories,
+                config,
+                planned_outfits,
+                write=False,
+            )
 
-        for (source_path, target, _, _, _), entry in zip(plan, new_catalog_items):
-            print(f"{source_path.name} -> assets/sprites/{target.name}")
+        for imported, entry in zip(plan, new_catalog_items):
+            print(f"{imported.source.name} -> assets/sprites/{imported.target.name}")
             print(_format_catalog_item(entry) + ",")
             print(f"  thumbnail -> public/images/thumbnails/{entry.id}.png")
             print(f"  optimized -> public/images/optimized/{entry.id}.webp")
-        for outfit_id, outfit_items in outfit_specs:
+        for outfit_id, outfit_items in planned_outfits:
             print(f"  preset -> {outfit_id}: {outfit_items}")
+        for number in created_groups:
+            print(f"  numbered group -> preset {number}")
+        for number in skipped_groups:
+            print(f'  skipped numbered group {number}: no newly imported trigger category')
 
         if args.dry_run:
             print("Dry run: no files changed.")
             return 0
 
-        if plan:
-            SPRITES_DIR.mkdir(parents=True, exist_ok=True)
-        for source_path, target, _, _, _ in plan:
-            shutil.move(str(source_path), str(target))
-        for entry in new_catalog_items:
-            write_thumbnail(SPRITES_DIR / f"{entry.id}.png", entry.id, entry.thumbnail, THUMBNAILS_DIR)
+        staging_root = Path(tempfile.mkdtemp(prefix=".prepare-sprites-", dir=ROOT))
+        staged_sprites = staging_root / "sprites"
+        staged_thumbnails = staging_root / "thumbnails"
+        staged_optimized = staging_root / "optimized"
+        staged_sprites.mkdir()
+        staged_thumbnails.mkdir()
+        staged_optimized.mkdir()
+        staged_sources = []
+        staged_files = []
+        for imported, entry in zip(plan, new_catalog_items):
+            staged_source = staged_sprites / imported.target.name
+            shutil.copy2(imported.source, staged_source)
+            staged_size, staged_crop = inspect_png_artwork(staged_source)
+            if staged_size != manifest_size or staged_crop != imported.crop:
+                raise RuntimeError(
+                    f"{imported.source.name} changed after preflight; run the dry run again."
+                )
+            if imported.source_digest and _file_digest(staged_source) != imported.source_digest:
+                raise RuntimeError(
+                    f"{imported.source.name} changed after preflight; run the dry run again."
+                )
+            staged_thumbnail = write_thumbnail(
+                staged_source, entry.id, entry.thumbnail, staged_thumbnails
+            )
+            staged_sources.append((staged_source, entry.id))
+            staged_files.extend(
+                [
+                    (staged_source, imported.target),
+                    (staged_thumbnail, THUMBNAILS_DIR / staged_thumbnail.name),
+                ]
+            )
+
+        updated_manifest = stage_new_sprites(
+            staged_sources, staged_optimized, MANIFEST_PATH
+        )
+        staged_manifest = staging_root / "sprite-manifest.ts"
+        write_manifest(updated_manifest, staged_manifest, staged_optimized)
+        staged_files.extend(
+            (staged_optimized / f"{entry.id}.webp", OPTIMIZED_DIR / f"{entry.id}.webp")
+            for entry in new_catalog_items
+        )
+        replacements = []
         if updated_catalog is not None:
-            _write_catalog(CATALOG_PATH, updated_catalog)
-            print("\nCatalog updated: src/data/sprite-catalog.ts")
-        if plan:
-            print("\nOptimizing sprites for the app...")
-            if not optimize_all():
-                return 1
+            staged_catalog = staging_root / "sprite-catalog.ts"
+            _write_catalog(staged_catalog, updated_catalog)
+            replacements.append(
+                (staged_catalog, CATALOG_PATH, original_catalog_digest)
+            )
+        replacements.append((staged_manifest, MANIFEST_PATH, original_manifest_digest))
+
+        try:
+            _publish_transaction(staged_files, replacements, staging_root)
+        except ImportPublicationError as error:
+            keep_staging = error.recovery_path is not None
+            raise
+        print("\nImport completed. Source PNGs remain unchanged in the staging folder.")
+        if updated_catalog is not None:
+            print("Catalog updated: src/data/sprite-catalog.ts")
         return 0
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as error:
         print(str(error), file=sys.stderr)
         return 1
+    finally:
+        if staging_root is not None and not keep_staging:
+            try:
+                shutil.rmtree(staging_root)
+            except OSError as error:
+                print(
+                    f"Could not remove temporary import staging directory "
+                    f"{staging_root}: {error}",
+                    file=sys.stderr,
+                )
 
 
 if __name__ == "__main__":
