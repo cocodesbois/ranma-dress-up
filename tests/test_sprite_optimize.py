@@ -1,4 +1,5 @@
 import importlib
+import json
 import struct
 import sys
 import tempfile
@@ -18,6 +19,58 @@ def write_png_header(path, width, height):
 
 
 class SpriteOptimizeTest(unittest.TestCase):
+    def test_stages_new_sprite_and_merges_manifest_without_writing_live_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "incoming.png"
+            source.write_bytes(b"fixture source")
+            output = root / "optimized"
+            manifest_path = root / "sprite-manifest.ts"
+            original_manifest = {
+                "version": 1,
+                "document": {"width": 400, "height": 700},
+                "settings": {"scale": 0.5, "quality": 85, "lossless": False},
+                "sprites": {
+                    "assets/sprites/existing.png": {
+                        "file": "images/optimized/existing.webp",
+                        "sourceHash": "existing-hash",
+                    }
+                },
+            }
+            manifest_path.write_text(
+                "// generated\n" + json.dumps(original_manifest),
+                encoding="utf-8",
+            )
+            manifest_before = manifest_path.read_text(encoding="utf-8")
+            worker_args = []
+
+            def optimize_one(args):
+                worker_args.append(args)
+                return args[7], {
+                    "file": args[9],
+                    "sourceHash": "new-hash",
+                }, "staged fixture"
+
+            with (
+                patch.dict(sys.modules, {"PIL": types.ModuleType("PIL")}),
+                patch.object(sprite_optimize, "_optimize_one", side_effect=optimize_one),
+            ):
+                updated = sprite_optimize.stage_new_sprites(
+                    [(source, "cape-new")], output, manifest_path, log=lambda _: None
+                )
+
+            self.assertEqual(
+                updated["sprites"]["assets/sprites/existing.png"],
+                original_manifest["sprites"]["assets/sprites/existing.png"],
+            )
+            self.assertEqual(
+                updated["sprites"]["assets/sprites/cape-new.png"]["file"],
+                "images/optimized/cape-new.webp",
+            )
+            self.assertEqual(worker_args[0][4], output)
+            self.assertEqual(worker_args[0][8], "cape-new")
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), manifest_before)
+
     def test_generates_and_rechecks_project_sprites_repeatably(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

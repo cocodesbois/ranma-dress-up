@@ -99,49 +99,67 @@ Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 
 When you receive new Photoshop exports, follow this sequence from the repository root.
 
-1. Pick a folder containing the new PNG exports. Name each file
-   `<category-id>__<item-id>.png`, using a declared project category and a
-   unique lowercase item ID. For example, `tops__top028.png` and
-   `hair__hair028.png` become `top028.png` and `hair028.png`. Export every
+1. Copy the new PNG exports to a staging folder; the importer never modifies
+   or removes those source files. Keep a separate backup outside the staging
+   folder. Name files
+   `<category-id>__<item-id>.png`, using a declared category and a unique
+   lowercase item ID. For example, `tops__top028.png` and
+   `pants__pants28.png` become `top028.png` and `pants28.png`. These explicit
+   names keep their item IDs exactly as supplied. Projects may also configure
+   historical filename aliases; Ranma accepts recognized garment aliases with
+   an optional non-letter-delimited prefix, case-insensitively. Export every
    sprite on the project's shared document canvas.
-   - If you want to preserve that source folder untouched, copy only the new files to a temporary folder first.
 2. Run a dry run first:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --dry-run --outfit "028:hair=hair028,tops=top028"
+python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
 ```
 
-    - `--outfit` is explicit and repeatable: use a lowercase named ID or an
-      ASCII numeric ID in `ID:CATEGORY=ITEM,...` to describe each preset. It
-      implies `--update-catalog`; no preset or default hair item is inferred
-      from filenames. Numeric IDs such as `28` and `028` are equivalent for
-      duplicate checks; existing catalog IDs are not rewritten.
-    - The dry run lists planned names, catalog entries, thumbnails and presets
-      without writing files. It rejects unknown categories, invalid or
-      transparent PNGs, inconsistent canvas sizes, duplicate IDs, collisions,
-      catalogs it cannot safely parse and presets that violate project rules
-      before modifying files.
+      - With catalog updates enabled, trailing ASCII digits on an item ID group
+        new items by outfit number (`top028` and `pants28` both map to `028`).
+        Numbers are zero-normalized and padded to at least three digits; large
+        values have no integer-size limit. Ranma creates groups only when a new
+        clothing item is present and fills missing hair with the configured
+        existing `hair001` item. A new item takes precedence over that default.
+      - Projects own their filename aliases, trigger categories and defaults in
+        `src/data/project-config.json`. The starter has its own independent
+        configuration and does not inherit Ranma aliases or defaults.
+      - `--outfit` remains repeatable for named or numeric IDs. It supplements a
+        matching triggered group, can add shared existing items such as
+        `shoes001`, and may override a configured default. A different explicit
+        item for a category already imported into that group is an error. If a
+        numbered group has no trigger category, an explicit mapping for that
+        number creates a separate preset and does not absorb the skipped items.
+        An explicit mapping with no matching triggered group remains standalone.
+        `--outfit` implies `--update-catalog`.
+      - `--update-catalog` without `--outfit` adds items and eligible numbered
+        presets. Without either option, the importer prints item snippets but
+        does not update the catalog or create presets.
+      - The dry run lists item, preset, default/shared selection, skipped-group
+        and generated-output plans without writing files. It rejects invalid
+        names and aliases, case-insensitive path collisions, invalid or
+        transparent PNGs, inconsistent canvas sizes, duplicate IDs, unsafe
+        catalogs and presets that violate project rules.
 
 3. If the dry run looks correct, run the same command without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --outfit "028:hair=hair028,tops=top028"
+python scripts/prepare-sprites.py <folder> --update-catalog
 ```
 
-    This command:
-    - moves new full-size PNGs to `assets/sprites/`
-    - generates `public/images/thumbnails/<item-id>.png`
-    - generates/updates `public/images/optimized/<name>.webp`
-    - updates `src/data/sprite-manifest.ts`
-    - appends new `items` and only explicitly requested presets in
-      `src/data/sprite-catalog.ts`, preserving existing records and source text
-    - prints catalog snippets with `thumbnailSource` and document-pixel crop data
+      The importer stages catalog, thumbnail, optimized sprite and manifest
+      outputs before publishing them. Publication failure rolls back the files
+      it changed. If rollback itself cannot safely complete, it preserves a
+      `.prepare-sprites-*` recovery directory with the original catalog/manifest
+      backups and exact recovery instructions; review that directory before
+      retrying. It never overwrites colliding sprite/output files or deletes
+      source PNGs; catalog and manifest replacements are staged and recoverable.
 
-4. Review the generated labels and preset mappings. `--update-catalog` without
-`--outfit` inserts only items; edit or add outfit mappings explicitly when
-needed. A preset must use existing item IDs from the matching categories and
-satisfy `requiredCategories`, `requiredCategoryGroups` and
-`incompatibleCategories` in `project-config.json`.
+4. Review the generated labels and preset mappings. The importer validates
+every inferred and explicit preset against existing item categories and the
+project's `requiredCategories`, `requiredCategoryGroups` and
+`incompatibleCategories`. Preset IDs are compared after numeric normalization;
+existing catalog IDs and mappings are never rewritten.
 
 - Keep `source` as `assets/sprites/<name>.png`.
 - Keep `thumbnailSource` as `images/thumbnails/<item-id>.png` (no `public/` prefix).

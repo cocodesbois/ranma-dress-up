@@ -2,13 +2,15 @@
 
 ## Scope and baseline
 
-This is a **proposed** migration, not implemented behavior. It restores the
-convenience of grouping newly imported numbered clothes for both Ranma and the
-generic starter. It does not change Ranma's wardrobe concepts, existing item or
-preset IDs, shared selections, rules, rendering, artwork or generated assets.
-There is no other project to migrate, so the starter may be changed freely.
+This document tracks the migration to project-configured numbered imports.
+Step 1 is merged in PR #109; Step 2 is implemented in PR #110 and pending
+merge; Step 3 remains separate. The migration restores the convenience of
+grouping newly imported numbered clothes for both Ranma and the generic starter.
+It does not change Ranma's wardrobe concepts, existing item or preset IDs,
+shared selections, rules, rendering, artwork or generated assets. There is no
+other project to migrate, so the starter may be changed freely.
 
-At `main` commit `862e52154a91c72500be44204efdb20e9bf51b36`,
+Before Step 1, at `main` commit `862e52154a91c72500be44204efdb20e9bf51b36`,
 `scripts/prepare-sprites.py` accepts only
 `<category-id>__<item-id>.png`. `--update-catalog` adds items but infers no
 presets; repeatable `--outfit` specifies a complete mapping and implies catalog
@@ -32,11 +34,10 @@ excludes Ranma assets. Its sample catalog initially has no wearables; its
 `sunny-day` example uses explicit named items and a named preset. The shared
 importer must work in both contexts without embedding Ranma assumptions.
 
-## Proposed behavior contract
+## Step 2 behavior contract
 
-The following are proposed implementation decisions, not instructions already
-approved by the user. Apply them consistently in the main repository and fresh
-scaffolds.
+Apply these implementation decisions consistently in the main repository and
+fresh scaffolds.
 
 ### Names and numbers
 
@@ -133,18 +134,18 @@ scaffolds.
 
 ## Session and PR workflow
 
-Each numbered step below is a **separate future session and separate PR** against
+Each numbered step below is a **separate session and separate PR** against
 `main`. Start from the latest merged `main`, confirm the preceding PR is merged,
 and implement only that step. Keep the app buildable and the current behavior
 documented between steps; do not mark a pending PR merged. Record the PR and
 verification in this table. If a policy needs revision, document it in that
 step's PR rather than silently changing the contract.
 
-| Step | Scope                                       | Status      | PR / evidence                                                                                                                                                                                                                |
-| ---- | ------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | Safe catalog planning and numeric IDs       | PR open     | [#109](https://github.com/cocodesbois/ranma-dress-up/pull/109); required lint, format, typecheck, tests, catalog/asset checks and build passed; fresh starter named-preset dry run passed; maintainer browser checks pending |
-| 2    | Configurable numbered import                | Not started | —                                                                                                                                                                                                                            |
-| 3    | Starter handoff and end-to-end verification | Not started | —                                                                                                                                                                                                                            |
+| Step | Scope                                       | Status      | PR / evidence                                                                                                                                                                                                                                          |
+| ---- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | Safe catalog planning and numeric IDs       | Merged      | [#109](https://github.com/cocodesbois/ranma-dress-up/pull/109); required lint, format, typecheck, tests, catalog/asset checks and build passed; fresh starter named-preset dry run passed; maintainer browser checks pending                           |
+| 2    | Configurable numbered import                | PR open     | [#110](https://github.com/cocodesbois/ranma-dress-up/pull/110); lint, format, typecheck, tests, focused importer tests, catalog/asset checks and build passed; Ranma numbered dry run passed; maintainer browser/rendering/PNG-download checks pending |
+| 3    | Starter handoff and end-to-end verification | Not started | —                                                                                                                                                                                                                                                      |
 
 For code steps run `npm run lint`, `npm run format:check`,
 `npm run typecheck`, `npm test`, `npm run validate:catalog`,

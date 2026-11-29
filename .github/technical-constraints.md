@@ -49,17 +49,27 @@ Use this file as the source of truth for data and behavior constraints when chan
 4. Files whose name starts with `background` are never cropped; the preview shows the full image.
 5. `items[*].source` keeps pointing at the PNG path. `items[*].thumbnail` and `placement` are expressed in document pixels, not in optimized-image pixels. Static thumbnails are generated from the PNG exports.
 6. The Pages workflow builds with Vite and publishes only `dist/`, not source directories or `assets/sprites/`. Vite bundles `index.html` and `src/`, and copies `public/` into `dist/`. Keep runtime assets under `public/images/`; URLs start with `images/`, never `public/`. There is no "Assemble site" step.
-7. Prepare imports as `<category-id>__<item-id>.png`, with lowercase IDs declared in
-   `src/data/project-config.json`. The importer preserves source pixels and
-   document-pixel crop offsets, generates thumbnails/WebP/manifest, and never
-   infers presets. Use explicit `--outfit ID:CATEGORY=ITEM,...` inputs; IDs may
-   be named lowercase identifiers or ASCII digits. Numeric IDs are compared
-   after leading-zero normalization and padding to at least three digits, while
-   existing IDs are preserved. Catalog updates append to the existing records
-   without rewriting them, and fail closed when records cannot be understood.
-   Dry-run and preflight reject invalid names, collisions, malformed or fully
-   transparent PNGs, inconsistent canvas sizes and rule-breaking presets before
-   file changes.
+7. Prepare explicit imports as `<category-id>__<item-id>.png`, with lowercase
+   IDs declared in `src/data/project-config.json`. Exact-form item IDs and
+   basenames are preserved. Configured historical filename aliases are
+   case-insensitive, select the longest alias, and normalize trailing ASCII
+   digits to at least three digits without integer conversion. Project-owned
+   `numberedImport.filenameAliases`, `triggerCategories` and `defaults` control
+   grouping; only newly imported numbered groups containing a trigger category
+   become presets. New selections override defaults; `--outfit` selections may
+   replace defaults or add shared existing items, but cannot conflict with a
+   new item in the same category. Skipped groups stay separate from standalone
+   explicit presets. Both paths validate item categories, required categories
+   and groups, and incompatible categories. The no-catalog-update mode prints
+   item snippets and creates no presets.
+
+   The importer preserves source pixels and leaves input PNGs untouched. It
+   preflights case-insensitive path collisions, catalog IDs, aliases, artwork,
+   geometry and rules, then stages catalog, thumbnails, WebP and manifest
+   before publishing. Failed publication rolls back changed files; if rollback
+   cannot safely finish, preserve the reported recovery directory and follow
+   its exact file-level instructions. Catalog records and unrelated source text
+   remain intact; parsing fails closed when records cannot be understood.
 
 ## Preview geometry (`src/render/canvas-renderer.ts`)
 

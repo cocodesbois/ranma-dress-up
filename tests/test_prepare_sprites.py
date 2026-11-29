@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import types
@@ -16,10 +17,44 @@ def load_module():
     optimizer = types.ModuleType("sprite_optimize")
     optimizer.optimize_all = Mock()
     optimizer.png_size = Mock(return_value=(100, 80))
+    optimizer.load_manifest = Mock(
+        return_value={"document": {"width": 100, "height": 80}, "sprites": {}}
+    )
+
+    def stage_new_sprites(source_items, output_directory, manifest_path):
+        output_directory.mkdir(parents=True, exist_ok=True)
+        sprites = {}
+        for _, item_id in source_items:
+            output = output_directory / f"{item_id}.webp"
+            output.write_bytes(b"optimized")
+            sprites[f"assets/sprites/{item_id}.png"] = {
+                "file": f"images/optimized/{item_id}.webp",
+                "sourceHash": "test",
+            }
+        return {
+            "version": 1,
+            "document": {"width": 100, "height": 80},
+            "settings": {"scale": 0.5, "quality": 85, "lossless": False},
+            "sprites": sprites,
+        }
+
+    optimizer.stage_new_sprites = Mock(side_effect=stage_new_sprites)
+    optimizer.write_manifest = Mock(
+        side_effect=lambda manifest, path, optimized_dir: path.write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+    )
     thumbnails = types.ModuleType("thumbnail_utils")
     thumbnails.THUMBNAILS_DIR = Path("thumbnails")
     thumbnails.inspect_png_artwork = Mock(return_value=((100, 80), (4, 8, 20, 30)))
-    thumbnails.write_thumbnail = Mock()
+
+    def write_thumbnail(source_path, item_id, crop_box, output_dir):
+        output_dir.mkdir(parents=True, exist_ok=True)
+        thumbnail_path = output_dir / f"{item_id}.png"
+        thumbnail_path.write_bytes(b"thumbnail")
+        return thumbnail_path
+
+    thumbnails.write_thumbnail = Mock(side_effect=write_thumbnail)
     spec = importlib.util.spec_from_file_location(
         "prepare_sprites", SCRIPTS_DIR / "prepare-sprites.py"
     )
@@ -29,7 +64,7 @@ def load_module():
     return module, optimizer, thumbnails
 
 
-def write_project_config(path):
+def write_project_config(path, numbered_import=None):
     config = {
         "defaults": {"preferredPresetId": "starter", "initialCategory": "capes"},
         "categories": [
@@ -39,6 +74,11 @@ def write_project_config(path):
         "requiredCategories": ["masks"],
         "requiredCategoryGroups": [["capes"]],
         "incompatibleCategories": [],
+        "numberedImport": numbered_import or {
+            "filenameAliases": [],
+            "triggerCategories": ["masks"],
+            "defaults": {},
+        },
     }
     path.write_text(json.dumps(config), encoding="utf-8")
     return config
@@ -59,13 +99,21 @@ class PrepareSpritesTest(unittest.TestCase):
                 'const catalog: Catalog = { items: [], outfits: [] };',
                 encoding="utf-8",
             )
+            manifest_path = root / "sprite-manifest.ts"
+            manifest_path.write_text("before manifest", encoding="utf-8")
+            thumbnails_dir = root / "thumbnails"
+            optimized_dir = root / "optimized"
             module, optimizer, thumbnails = load_module()
             catalog_before = catalog_path.read_text(encoding="utf-8")
+            manifest_before = manifest_path.read_text(encoding="utf-8")
             output = StringIO()
             with (
                 patch.object(module, "SPRITES_DIR", root / "sprites"),
                 patch.object(module, "PROJECT_CONFIG_PATH", config_path),
                 patch.object(module, "CATALOG_PATH", catalog_path),
+                patch.object(module, "MANIFEST_PATH", manifest_path),
+                patch.object(module, "THUMBNAILS_DIR", thumbnails_dir),
+                patch.object(module, "OPTIMIZED_DIR", optimized_dir),
                 patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
                 patch.object(sys, "argv", [
                     "prepare-sprites.py", str(source), "--dry-run", "--update-catalog"
@@ -80,11 +128,16 @@ class PrepareSpritesTest(unittest.TestCase):
             self.assertIn('category: "capes"', snippet)
             self.assertIn('id: "cape028"', snippet)
             self.assertNotIn("preset ->", snippet)
+            self.assertIn("skipped numbered group 028", snippet)
             self.assertIn("Dry run: no files changed.", snippet)
             self.assertTrue(original.is_file())
             self.assertFalse((root / "sprites").exists())
             self.assertEqual(catalog_path.read_text(encoding="utf-8"), catalog_before)
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), manifest_before)
+            self.assertFalse(thumbnails_dir.exists())
+            self.assertFalse(optimized_dir.exists())
             optimizer.optimize_all.assert_not_called()
+            optimizer.stage_new_sprites.assert_not_called()
             thumbnails.write_thumbnail.assert_not_called()
 
     def test_explicit_preset_is_added_without_hair_or_category_assumptions(self):
@@ -260,6 +313,376 @@ class PrepareSpritesTest(unittest.TestCase):
             self.assertEqual(result, 1)
             self.assertIn("duplicates after numeric ID normalization", errors.getvalue())
 
+    def test_historical_aliases_are_case_insensitive_and_keep_explicit_item_ids(self):
+        module, _, _ = load_module()
+        config = {
+            "categories": [{"id": "tops"}, {"id": "pants"}],
+            "numberedImport": {
+                "filenameAliases": [
+                    {"alias": "pant", "category": "pants", "itemPrefix": "pants"},
+                    {"alias": "pants", "category": "pants", "itemPrefix": "pants"},
+                    {"alias": "top", "category": "tops", "itemPrefix": "top"},
+                    {"alias": "tops", "category": "tops", "itemPrefix": "top"},
+                ]
+            }
+        }
+
+        self.assertEqual(
+            module._parse_import_name("export-TOPS0000.PNG", config),
+            ("tops", "top000", "000"),
+        )
+        self.assertEqual(
+            module._parse_import_name("PANTS12345678901234567890.png", config),
+            ("pants", "pants12345678901234567890", "12345678901234567890"),
+        )
+        self.assertEqual(
+            module._parse_import_name("tops__custom0004.png", config),
+            ("tops", "custom0004", "004"),
+        )
+        self.assertIsNone(module._parse_import_name("tops__Top028.png", config))
+        self.assertIsNone(module._parse_import_name("TOPS__top028.png", config))
+        self.assertIsNone(module._parse_import_name("prefixTOP002.png", config))
+
+    def test_configured_aliases_must_be_unique(self):
+        module, _, _ = load_module()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "project-config.json"
+            config = write_project_config(path, {
+                "filenameAliases": [
+                    {"alias": "cape", "category": "capes", "itemPrefix": "cape"},
+                    {"alias": "cape", "category": "masks", "itemPrefix": "mask"},
+                ],
+                "triggerCategories": [],
+                "defaults": {},
+            })
+
+            with self.assertRaisesRegex(RuntimeError, "duplicate filename alias"):
+                module.read_project_config(path)
+
+    def test_numbered_groups_merge_explicit_items_defaults_and_skip_non_triggers(self):
+        module, _, _ = load_module()
+        imported = module.PlannedImport(
+            Path("capes__cape028.png"),
+            Path("cape028.png"),
+            "capes",
+            "cape028",
+            (1, 2, 10, 12),
+            "028",
+        )
+        skipped = module.PlannedImport(
+            Path("masks__mask029.png"),
+            Path("mask029.png"),
+            "masks",
+            "mask029",
+            (1, 2, 10, 12),
+            "029",
+        )
+        config = {
+            "numberedImport": {
+                "triggerCategories": ["capes"],
+                "defaults": {"masks": "mask-default"},
+            }
+        }
+
+        specs, created, skipped_groups = module._numbered_outfit_specs(
+            [imported, skipped],
+            [
+                ("28", {"masks": "mask-explicit"}),
+                ("029", {"capes": "cape-existing"}),
+            ],
+            config,
+            {
+                "mask-default": "masks",
+                "mask-explicit": "masks",
+                "cape-existing": "capes",
+            },
+        )
+
+        self.assertEqual(
+            specs,
+            [
+                ("028", {"capes": "cape028", "masks": "mask-explicit"}),
+                ("029", {"capes": "cape-existing"}),
+            ],
+        )
+        self.assertEqual(created, ["028"])
+        self.assertEqual(skipped_groups, ["029"])
+
+    def test_numbered_groups_reject_category_duplicates_conflicts_and_invalid_defaults(self):
+        module, _, _ = load_module()
+        first = module.PlannedImport(
+            Path("capes__cape028.png"), Path("cape028.png"), "capes",
+            "cape028", (1, 2, 10, 12), "028",
+        )
+        duplicate = module.PlannedImport(
+            Path("another__cape028.png"), Path("other.png"), "capes",
+            "other", (1, 2, 10, 12), "028",
+        )
+        config = {
+            "numberedImport": {
+                "triggerCategories": ["capes"],
+                "defaults": {"masks": "not-a-mask"},
+            }
+        }
+        with self.assertRaisesRegex(RuntimeError, "multiple new items"):
+            module._numbered_outfit_specs([first, duplicate], [], config, {})
+        with self.assertRaisesRegex(RuntimeError, "conflicting with newly imported item"):
+            module._numbered_outfit_specs(
+                [first], [("028", {"capes": "cape-other"})],
+                {"numberedImport": {"triggerCategories": ["capes"], "defaults": {}}},
+                {},
+            )
+        with self.assertRaisesRegex(RuntimeError, "missing or wrong-category"):
+            module._numbered_outfit_specs(
+                [first], [], config, {"not-a-mask": "capes"}
+            )
+        with self.assertRaisesRegex(RuntimeError, 'item "not-a-mask"'):
+            module._numbered_outfit_specs([first], [], config, {})
+
+    def test_inferred_presets_are_checked_against_project_wardrobe_rules(self):
+        module, _, _ = load_module()
+        imported = module.PlannedImport(
+            Path("capes__cape028.png"), Path("cape028.png"), "capes",
+            "cape028", (1, 2, 10, 12), "028",
+        )
+        catalog_text = """const catalog: Catalog = {
+  items: [{ id: "mask-default", category: "masks", placement: sharedSpritePlacement }],
+  outfits: [],
+};"""
+        config = {
+            "requiredCategories": ["masks"],
+            "requiredCategoryGroups": [["capes"]],
+            "incompatibleCategories": [["capes", "masks"]],
+            "numberedImport": {
+                "triggerCategories": ["capes"],
+                "defaults": {"masks": "mask-default"},
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            catalog_path = Path(directory) / "sprite-catalog.ts"
+            catalog_path.write_text(catalog_text, encoding="utf-8")
+            specs, _, _ = module._numbered_outfit_specs(
+                [imported], [], config, {"mask-default": "masks", "cape028": "capes"}
+            )
+            with self.assertRaisesRegex(RuntimeError, "incompatible categories"):
+                module.update_catalog_items(
+                    catalog_path,
+                    [module.CatalogItemEntry(
+                        id="cape028",
+                        category="capes",
+                        label="Cape 028",
+                        source="assets/sprites/cape028.png",
+                        thumbnail_source="images/thumbnails/cape028.png",
+                        thumbnail=(1, 2, 10, 12),
+                    )],
+                    [{"id": "capes"}, {"id": "masks"}],
+                    config,
+                    specs,
+                    write=False,
+                )
+
+    def test_apply_preserves_sources_and_publishes_the_merged_numbered_preset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            original = source / "capes__cape028.png"
+            original.write_bytes(b"original sprite pixels")
+            config_path = root / "project-config.json"
+            write_project_config(config_path, {
+                "filenameAliases": [],
+                "triggerCategories": ["capes"],
+                "defaults": {"masks": "mask-default"},
+            })
+            catalog_path = root / "sprite-catalog.ts"
+            catalog_before = """const catalog: Catalog = {
+  items: [
+    { id: "mask-default", category: "masks", placement: sharedSpritePlacement },
+    { id: "mask-explicit", category: "masks", placement: sharedSpritePlacement }
+  ],
+  outfits: [],
+};"""
+            catalog_path.write_text(catalog_before, encoding="utf-8")
+            manifest_path = root / "sprite-manifest.ts"
+            manifest_path.write_text("before manifest", encoding="utf-8")
+            sprites = root / "sprites"
+            sprites.mkdir()
+            thumbnails_dir = root / "thumbnails"
+            optimized_dir = root / "optimized"
+            module, optimizer, thumbnails = load_module()
+            optimizer.load_manifest.return_value = {
+                "document": {"width": 100, "height": 80}, "sprites": {}
+            }
+            dry_output = StringIO()
+            output = StringIO()
+            with (
+                patch.object(module, "SPRITES_DIR", sprites),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "CATALOG_PATH", catalog_path),
+                patch.object(module, "MANIFEST_PATH", manifest_path),
+                patch.object(module, "THUMBNAILS_DIR", thumbnails_dir),
+                patch.object(module, "OPTIMIZED_DIR", optimized_dir),
+                patch.object(module, "ROOT", root),
+                patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
+                patch.object(sys, "argv", [
+                    "prepare-sprites.py", str(source), "--dry-run", "--update-catalog",
+                    "--outfit", "28:masks=mask-explicit",
+                ]) as argv,
+            ):
+                with redirect_stdout(dry_output):
+                    dry_result = module.main()
+                self.assertEqual(dry_result, 0)
+                self.assertTrue(original.is_file())
+                self.assertFalse((sprites / "cape028.png").exists())
+                self.assertEqual(catalog_path.read_text(encoding="utf-8"), catalog_before)
+                self.assertEqual(manifest_path.read_text(encoding="utf-8"), "before manifest")
+                argv[:] = [
+                    "prepare-sprites.py", str(source), "--update-catalog",
+                    "--outfit", "28:masks=mask-explicit",
+                ]
+                with redirect_stdout(output):
+                    result = module.main()
+
+            self.assertEqual(result, 0)
+            dry_plan = [
+                line for line in dry_output.getvalue().splitlines()
+                if line.startswith(("capes__cape028.png ->", "  preset ->", "  numbered group ->"))
+            ]
+            applied_plan = [
+                line for line in output.getvalue().splitlines()
+                if line.startswith(("capes__cape028.png ->", "  preset ->", "  numbered group ->"))
+            ]
+            self.assertEqual(dry_plan, applied_plan)
+            self.assertEqual(original.read_bytes(), b"original sprite pixels")
+            self.assertEqual((sprites / "cape028.png").read_bytes(), original.read_bytes())
+            self.assertTrue((thumbnails_dir / "cape028.png").is_file())
+            self.assertEqual((optimized_dir / "cape028.webp").read_bytes(), b"optimized")
+            updated = catalog_path.read_text(encoding="utf-8")
+            self.assertIn('id: "028"', updated)
+            self.assertIn('masks: "mask-explicit"', updated)
+            self.assertNotIn('masks: "mask-default"', updated.split("outfits:", 1)[1])
+            self.assertIn("Source PNGs remain unchanged", output.getvalue())
+            optimizer.optimize_all.assert_not_called()
+            thumbnails.write_thumbnail.assert_called_once()
+
+    def test_optimization_failure_during_staging_leaves_all_project_files_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            original = source / "capes__cape028.png"
+            original.write_bytes(b"original sprite pixels")
+            config_path = root / "project-config.json"
+            write_project_config(config_path, {
+                "filenameAliases": [],
+                "triggerCategories": ["capes"],
+                "defaults": {"masks": "mask-default"},
+            })
+            catalog_path = root / "sprite-catalog.ts"
+            catalog_before = """const catalog: Catalog = {
+  items: [{ id: "mask-default", category: "masks", placement: sharedSpritePlacement }],
+  outfits: [],
+};"""
+            catalog_path.write_text(catalog_before, encoding="utf-8")
+            manifest_path = root / "sprite-manifest.ts"
+            manifest_before = "before manifest"
+            manifest_path.write_text(manifest_before, encoding="utf-8")
+            sprites = root / "sprites"
+            sprites.mkdir()
+            thumbnails_dir = root / "thumbnails"
+            optimized_dir = root / "optimized"
+            module, optimizer, _ = load_module()
+            optimizer.load_manifest.return_value = {
+                "document": {"width": 100, "height": 80}, "sprites": {}
+            }
+            errors = StringIO()
+            with (
+                patch.object(module, "SPRITES_DIR", sprites),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "CATALOG_PATH", catalog_path),
+                patch.object(module, "MANIFEST_PATH", manifest_path),
+                patch.object(module, "THUMBNAILS_DIR", thumbnails_dir),
+                patch.object(module, "OPTIMIZED_DIR", optimized_dir),
+                patch.object(module, "ROOT", root),
+                patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
+                patch.object(module, "stage_new_sprites", side_effect=RuntimeError("injected optimization failure")),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(source), "--update-catalog"]),
+                redirect_stderr(errors),
+            ):
+                result = module.main()
+
+            self.assertEqual(result, 1)
+            self.assertIn("injected optimization failure", errors.getvalue())
+            self.assertEqual(original.read_bytes(), b"original sprite pixels")
+            self.assertFalse((sprites / "cape028.png").exists())
+            self.assertEqual(catalog_path.read_text(encoding="utf-8"), catalog_before)
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), manifest_before)
+            self.assertEqual(list(thumbnails_dir.iterdir()) if thumbnails_dir.exists() else [], [])
+            self.assertEqual(list(optimized_dir.iterdir()) if optimized_dir.exists() else [], [])
+
+    def test_partial_publication_failure_rolls_back_catalog_assets_and_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "exports"
+            source.mkdir()
+            original = source / "capes__cape028.png"
+            original.write_bytes(b"original sprite pixels")
+            config_path = root / "project-config.json"
+            write_project_config(config_path, {
+                "filenameAliases": [],
+                "triggerCategories": ["capes"],
+                "defaults": {"masks": "mask-default"},
+            })
+            catalog_path = root / "sprite-catalog.ts"
+            catalog_before = """const catalog: Catalog = {
+  items: [{ id: "mask-default", category: "masks", placement: sharedSpritePlacement }],
+  outfits: [],
+};"""
+            catalog_path.write_text(catalog_before, encoding="utf-8")
+            manifest_path = root / "sprite-manifest.ts"
+            manifest_before = "before manifest"
+            manifest_path.write_text(manifest_before, encoding="utf-8")
+            sprites = root / "sprites"
+            sprites.mkdir()
+            thumbnails_dir = root / "thumbnails"
+            optimized_dir = root / "optimized"
+            module, optimizer, _ = load_module()
+            optimizer.load_manifest.return_value = {
+                "document": {"width": 100, "height": 80}, "sprites": {}
+            }
+            actual_replace = os.replace
+
+            def fail_manifest_replace(staged, destination):
+                if Path(destination) == manifest_path:
+                    raise OSError("injected manifest publication failure")
+                actual_replace(staged, destination)
+
+            errors = StringIO()
+            with (
+                patch.object(module, "SPRITES_DIR", sprites),
+                patch.object(module, "PROJECT_CONFIG_PATH", config_path),
+                patch.object(module, "CATALOG_PATH", catalog_path),
+                patch.object(module, "MANIFEST_PATH", manifest_path),
+                patch.object(module, "THUMBNAILS_DIR", thumbnails_dir),
+                patch.object(module, "OPTIMIZED_DIR", optimized_dir),
+                patch.object(module, "ROOT", root),
+                patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
+                patch.object(module.os, "replace", side_effect=fail_manifest_replace),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(source), "--update-catalog"]),
+                redirect_stderr(errors),
+            ):
+                result = module.main()
+
+            self.assertEqual(result, 1)
+            self.assertIn("all published changes were rolled back", errors.getvalue())
+            self.assertIn("injected manifest publication failure", errors.getvalue())
+            self.assertEqual(original.read_bytes(), b"original sprite pixels")
+            self.assertFalse((sprites / "cape028.png").exists())
+            self.assertEqual(catalog_path.read_text(encoding="utf-8"), catalog_before)
+            self.assertEqual(manifest_path.read_text(encoding="utf-8"), manifest_before)
+            self.assertEqual(list(thumbnails_dir.iterdir()) if thumbnails_dir.exists() else [], [])
+            self.assertEqual(list(optimized_dir.iterdir()) if optimized_dir.exists() else [], [])
+
     def test_catalog_records_that_cannot_be_parsed_fail_closed(self):
         catalog_text = """const catalog: Catalog = {
   items: [
@@ -327,7 +750,7 @@ class PrepareSpritesTest(unittest.TestCase):
             imported.touch()
             sprites = root / "sprites"
             sprites.mkdir()
-            existing = sprites / "cape-blue.png"
+            existing = sprites / "CAPE-BLUE.png"
             existing.write_text("keep", encoding="utf-8")
             config_path = root / "project-config.json"
             write_project_config(config_path)
@@ -342,7 +765,7 @@ class PrepareSpritesTest(unittest.TestCase):
             ):
                 result = module.main()
             self.assertEqual(result, 1)
-            self.assertIn("Target already exists: cape-blue.png", errors.getvalue())
+            self.assertIn('Source path collision for capes__cape-blue.png: "CAPE-BLUE.png"', errors.getvalue())
             self.assertEqual(existing.read_text(encoding="utf-8"), "keep")
             self.assertTrue(imported.exists())
             optimizer.optimize_all.assert_not_called()
