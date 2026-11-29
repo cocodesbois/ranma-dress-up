@@ -38,16 +38,16 @@ function createCatalog(): Catalog {
     requiredCategories: ["hair"],
     requiredCategoryGroups: [clothingCategories],
     items: [
-      item("shared-hair", "hair"),
-      ...clothingCategories.map((category) => item(`${category}-item`, category)),
-      item("hat", "hats"),
-      item("apron", "aprons"),
-      item("gloves-item", "gloves"),
-      item("bracelets-item", "bracelets"),
+      item("shared-hair001", "hair"),
+      ...clothingCategories.map((category) => item(`${category}-item001`, category)),
+      item("hat001", "hats"),
+      item("apron001", "aprons"),
+      item("gloves-item001", "gloves"),
+      item("bracelets-item001", "bracelets"),
     ],
     outfits: [
-      { id: "005", label: "Default", items: { hair: "shared-hair", tops: "tops-item" } },
-      { id: "alternate", label: "Alternate", items: { hair: "shared-hair", pants: "pants-item" } },
+      { id: "005", label: "Default", items: { hair: "shared-hair001", tops: "tops-item001" } },
+      { id: "006", label: "Alternate", items: { hair: "shared-hair001", pants: "pants-item001" } },
     ],
   };
 }
@@ -131,11 +131,11 @@ describe("createOutfitPresets", () => {
     expect(presets[0]).toEqual({
       id: "005",
       label: "Default",
-      items: [input.items[0], input.items.find(({ id }) => id === "tops-item")],
+      items: [input.items[0], input.items.find(({ id }) => id === "tops-item001")],
       look: Object.fromEntries(
         input.categories.map(({ id }) => [
           id,
-          id === "hair" ? "shared-hair" : id === "tops" ? "tops-item" : null,
+          id === "hair" ? "shared-hair001" : id === "tops" ? "tops-item001" : null,
         ]),
       ),
     });
@@ -154,7 +154,7 @@ describe("createOutfitPresets", () => {
   it("rejects unknown categories", () => {
     const input = createCatalog();
     // Deliberately pass invalid external data to exercise runtime validation.
-    Object.assign(input.outfits[0].items, { unknown: "tops-item" });
+    Object.assign(input.outfits[0].items, { unknown: "tops-item001" });
     expect(() => createOutfitPresets(input)).toThrow('Unknown category "unknown" in outfit "005".');
   });
 
@@ -166,27 +166,41 @@ describe("createOutfitPresets", () => {
 
   it("rejects items assigned to the wrong category", () => {
     const input = createCatalog();
-    input.outfits[0].items.tops = "pants-item";
+    input.outfits[0].items.tops = "pants-item001";
     expect(() => createOutfitPresets(input)).toThrow(
-      'Item "pants-item" belongs to "pants", not "tops" in outfit "005".',
+      'Item "pants-item001" belongs to "pants", not "tops" in outfit "005".',
+    );
+  });
+
+  it("rejects selected items without a numeric suffix", () => {
+    const input = createCatalog();
+    input.items.find(({ id }) => id === "tops-item001")!.id = "tops-item";
+    input.outfits[0].items.tops = "tops-item";
+
+    expect(() => createOutfitPresets(input)).toThrow(
+      'Item "tops-item" selected in outfit "005" must end with ASCII digits.',
     );
   });
 
   it.each([
-    ["missing hair", { tops: "tops-item" }, 'Required category "hair" must have a selected item.'],
+    [
+      "missing hair",
+      { tops: "tops-item001" },
+      'Required category "hair" must have a selected item.',
+    ],
     [
       "missing clothing",
-      { hair: "shared-hair" },
+      { hair: "shared-hair001" },
       'At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
     ],
     [
       "accessory only",
-      { hair: "shared-hair", hats: "hat" },
+      { hair: "shared-hair001", hats: "hat001" },
       'At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
     ],
     [
       "apron only",
-      { hair: "shared-hair", aprons: "apron" },
+      { hair: "shared-hair001", aprons: "apron001" },
       'At least one category in required group ("bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants") must have a selected item.',
     ],
     [
@@ -206,8 +220,8 @@ describe("createOutfitPresets", () => {
     "accepts hair with %s as the only required alternative",
     (category) => {
       const input = createCatalog();
-      input.outfits[0].items = { hair: "shared-hair", [category]: `${category}-item` };
-      expect(createOutfitPresets(input)[0].look[category]).toBe(`${category}-item`);
+      input.outfits[0].items = { hair: "shared-hair001", [category]: `${category}-item001` };
+      expect(createOutfitPresets(input)[0].look[category]).toBe(`${category}-item001`);
     },
   );
 
@@ -217,15 +231,24 @@ describe("createOutfitPresets", () => {
       { id: "wig", label: "Wig" },
       { id: "cape", label: "Cape" },
     ];
-    input.items = [item("wig-item", "wig"), item("cape-item", "cape")];
-    input.outfits = [{ id: "custom", label: "Custom", items: { cape: "cape-item" } }];
+    input.items = [item("wig-item001", "wig"), item("cape-item001", "cape")];
+    input.outfits = [{ id: "001", label: "Custom", items: { cape: "cape-item001" } }];
     input.requiredCategories = [];
     input.requiredCategoryGroups = [];
 
     expect(createOutfitPresets(input)[0].look).toEqual({
       wig: null,
-      cape: "cape-item",
+      cape: "cape-item001",
     });
+  });
+
+  it("rejects nonnumeric preset IDs", () => {
+    const input = createCatalog();
+    input.outfits[0].id = "sunny-day";
+
+    expect(() => createOutfitPresets(input)).toThrow(
+      "Outfit ID must contain only ASCII digits: sunny-day.",
+    );
   });
 
   it("validates category uniqueness and references at runtime", () => {
@@ -262,14 +285,12 @@ describe("createOutfitPresets", () => {
     const duplicateItem = createCatalog();
     duplicateItem.items.push({ ...duplicateItem.items[0] });
     expect(() => createOutfitPresets(duplicateItem)).toThrow(
-      "Item ID is missing or duplicated: shared-hair.",
+      "Item ID is missing or duplicated: shared-hair001.",
     );
 
     const duplicateOutfit = createCatalog();
     duplicateOutfit.outfits.push({ ...duplicateOutfit.outfits[0] });
-    expect(() => createOutfitPresets(duplicateOutfit)).toThrow(
-      "Outfit ID is missing or duplicated: 005.",
-    );
+    expect(() => createOutfitPresets(duplicateOutfit)).toThrow("Outfit ID is duplicated: 005.");
   });
 
   it("rejects conflicting and unsatisfiable requirements", () => {
@@ -315,9 +336,9 @@ describe("createOutfitPresets", () => {
       const input = createCatalog();
       input.incompatibleCategories = catalog.incompatibleCategories;
       input.outfits[0].items = {
-        hair: "shared-hair",
-        [category]: `${category}-item`,
-        aprons: "apron",
+        hair: "shared-hair001",
+        [category]: `${category}-item001`,
+        aprons: "apron001",
       };
       expect(createOutfitPresets(input)[0].look).toMatchObject(input.outfits[0].items);
     },
@@ -329,7 +350,7 @@ describe("preset lookup", () => {
   const presets = createOutfitPresets(input);
 
   it("resolves preferred IDs and falls back to the first preset or undefined", () => {
-    expect(getDefaultOutfitLook(presets, "alternate")).toBe(presets[1].look);
+    expect(getDefaultOutfitLook(presets, "006")).toBe(presets[1].look);
     expect(getDefaultOutfitLook(presets, "missing")).toBe(presets[0].look);
     expect(getDefaultOutfitLook([])).toBeUndefined();
     const numericPreset = { ...presets[0], id: 5 };
@@ -339,7 +360,7 @@ describe("preset lookup", () => {
   });
 
   it("requires a default look while preserving preferred and fallback selection", () => {
-    expect(requireDefaultOutfitLook(presets, "alternate")).toBe(presets[1].look);
+    expect(requireDefaultOutfitLook(presets, "006")).toBe(presets[1].look);
     expect(requireDefaultOutfitLook(presets, "missing")).toBe(presets[0].look);
     expect(() => requireDefaultOutfitLook([])).toThrow("No complete outfits are available.");
   });
@@ -347,7 +368,7 @@ describe("preset lookup", () => {
   it("resolves declared project defaults and rejects missing references", () => {
     const project: ProjectData = {
       catalog: input,
-      defaults: { preferredPresetId: "alternate", initialCategory: "pants" },
+      defaults: { preferredPresetId: "006", initialCategory: "pants" },
       composition: {
         layers: [
           { type: "base" },
@@ -434,7 +455,9 @@ describe("preset lookup", () => {
     const omittedCategory = { ...presets[0].look };
     delete omittedCategory.hats;
     expect(getMatchingOutfit(input, presets, omittedCategory)).toBe(presets[0]);
-    expect(getMatchingOutfit(input, presets, { ...presets[0].look, hats: "hat" })).toBeUndefined();
+    expect(
+      getMatchingOutfit(input, presets, { ...presets[0].look, hats: "hat001" }),
+    ).toBeUndefined();
     expect(getMatchingOutfit(input, presets, { ...presets[0].look, hair: null })).toBeUndefined();
     expect(getMatchingOutfit(input, [], presets[0].look)).toBeUndefined();
   });
@@ -480,7 +503,11 @@ describe("incompatible categories", () => {
 
   it("rejects an outfit that combines incompatible categories", () => {
     const input = withPairs([["tops", "pants"]]);
-    input.outfits[0].items = { hair: "shared-hair", tops: "tops-item", pants: "pants-item" };
+    input.outfits[0].items = {
+      hair: "shared-hair001",
+      tops: "tops-item001",
+      pants: "pants-item001",
+    };
     expect(() => createOutfitPresets(input)).toThrow(
       'Outfit "005" combines tops and pants, which are mutually exclusive.',
     );
@@ -496,7 +523,11 @@ describe("incompatible categories", () => {
   it("rejects an outfit that combines tops and dresses", () => {
     const input = createCatalog();
     input.incompatibleCategories = catalog.incompatibleCategories;
-    input.outfits[0].items = { hair: "shared-hair", tops: "tops-item", dresses: "dresses-item" };
+    input.outfits[0].items = {
+      hair: "shared-hair001",
+      tops: "tops-item001",
+      dresses: "dresses-item001",
+    };
     expect(() => createOutfitPresets(input)).toThrow(
       'Outfit "005" combines tops and dresses, which are mutually exclusive.',
     );
@@ -508,9 +539,9 @@ describe("incompatible categories", () => {
       const input = createCatalog();
       input.incompatibleCategories = catalog.incompatibleCategories;
       input.outfits[0].items = {
-        hair: "shared-hair",
-        jumpsuits: "jumpsuits-item",
-        [category]: `${category}-item`,
+        hair: "shared-hair001",
+        jumpsuits: "jumpsuits-item001",
+        [category]: `${category}-item001`,
       };
       expect(() => createOutfitPresets(input)).toThrow("which are mutually exclusive");
     },

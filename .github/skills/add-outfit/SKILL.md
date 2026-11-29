@@ -19,10 +19,13 @@ description: Add new outfit sprites to Ranma Dress Up. Use when the user adds PN
      matches that category. Other numbered groups are reported as skipped.
    - Repeat `--outfit ID:CATEGORY=ITEM,...` to supplement a triggered group
      with shared/existing items, replace a configured default, or create a
-     standalone named/numeric preset. A conflicting selection for a category
+     standalone numeric preset. A conflicting selection for a category
      already imported into that group is an error. Numeric IDs compare after
      leading-zero normalization and padding to three digits. `--outfit`
      implies `--update-catalog`.
+     Every item selected in a preset must end with an ASCII numeric suffix.
+     Non-numbered items may be imported without creating a preset, but cannot be
+     selected into one.
    - Without either option, the importer prints item snippets but creates no
      presets and does not update the catalog.
 3. Run a dry run, for example:

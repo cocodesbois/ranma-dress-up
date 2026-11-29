@@ -32,7 +32,7 @@ PROJECT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "src" / "data" / 
 OPTIMIZED_DIR = ROOT / "public" / "images" / "optimized"
 MANIFEST_PATH = ROOT / "src" / "data" / "sprite-manifest.ts"
 ITEM_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
-OUTFIT_ID_PATTERN = re.compile(r"^(?:[a-z][a-z0-9_-]*|[0-9]+)$")
+OUTFIT_ID_PATTERN = re.compile(r"^[0-9]+$")
 IMPORT_NAME_PATTERN = re.compile(
     r"^(?P<category>[a-z][a-z0-9_-]*)__"
     r"(?P<item>[a-z][a-z0-9_-]*)\.png$"
@@ -347,8 +347,6 @@ def _write_catalog(path: Path, source: str) -> None:
 
 def _normalize_outfit_id(outfit_id: str) -> str:
     """Normalize numeric preset IDs without integer conversion or size limits."""
-    if not outfit_id.isascii() or not outfit_id.isdigit():
-        return outfit_id
     return _normalize_number(outfit_id)
 
 
@@ -553,7 +551,7 @@ def read_project_config(path: Path | None = None) -> dict:
 
 
 def parse_outfit_spec(spec: str) -> tuple[str, dict[str, str]]:
-    """Parse one explicit named or numeric preset mapping from the CLI."""
+    """Parse one explicit numeric preset mapping from the CLI."""
     try:
         outfit_id, selections = spec.split(":", 1)
     except ValueError as error:
@@ -569,6 +567,10 @@ def parse_outfit_spec(spec: str) -> tuple[str, dict[str, str]]:
             raise RuntimeError(f'Outfit "{outfit_id}" selects category "{category}" more than once.')
         if not ITEM_ID_PATTERN.fullmatch(item_id):
             raise RuntimeError(f'Invalid item ID "{item_id}" in outfit "{outfit_id}".')
+        if _outfit_number(item_id) is None:
+            raise RuntimeError(
+                f'Item ID "{item_id}" in outfit "{outfit_id}" must end with ASCII digits.'
+            )
         items[category] = item_id
     if not items:
         raise RuntimeError(f'Outfit "{outfit_id}" must select at least one item.')
@@ -576,6 +578,12 @@ def parse_outfit_spec(spec: str) -> tuple[str, dict[str, str]]:
 
 
 def _validate_outfit_rules(outfit_id: str, items: dict[str, str], config: dict) -> None:
+    for category, item_id in items.items():
+        if _outfit_number(item_id) is None:
+            raise RuntimeError(
+                f'Outfit "{outfit_id}" selects item "{item_id}" in "{category}" without '
+                "a trailing ASCII number; outfit items must have numbered suffixes."
+            )
     selected = set(items)
     for category in config.get("requiredCategories", []):
         if category not in selected:

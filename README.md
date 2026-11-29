@@ -124,7 +124,8 @@ python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
       - Projects own their filename aliases, trigger categories and defaults in
         `src/data/project-config.json`. The starter has its own independent
         configuration and does not inherit Ranma aliases or defaults.
-      - `--outfit` remains repeatable for named or numeric IDs. It supplements a
+      - `--outfit` remains repeatable for numeric IDs only. Every item selected
+        by a preset must also have a trailing ASCII number. It supplements a
         matching triggered group, can add shared existing items such as
         `shoes001`, and may override a configured default. A different explicit
         item for a category already imported into that group is an error. If a

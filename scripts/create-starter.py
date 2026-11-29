@@ -19,7 +19,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = ROOT / "examples" / "starter-sample"
 OMIT_DIRECTORY_NAMES = {".git", ".venv", "__pycache__", "dist", "node_modules"}
-OMIT_ROOTS = {"assets", "docs", "examples", "public"}
+OMIT_ROOTS = {
+    "assets",
+    "docs",
+    "examples",
+    "public",
+    "starter-assets",
+}
 OMIT_DATA_FILES = {
     "src/data/project-config.json",
     "src/data/project.ts",

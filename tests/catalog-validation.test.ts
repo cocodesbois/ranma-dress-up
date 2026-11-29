@@ -92,6 +92,16 @@ describe("catalog validation", () => {
     expect(validate()).toEqual({ errors: [], warnings: [] });
   });
 
+  it("rejects outfit items without numeric suffixes", () => {
+    const fixture = createFixture();
+    fixture.catalog.items[0].id = "top";
+    fixture.catalog.outfits[0].items.tops = "top";
+
+    expect(validate(fixture).errors).toContain(
+      'Item "top" selected in outfit "005" must end with ASCII digits.',
+    );
+  });
+
   describe("categories", () => {
     it("allows categories to be defined independently from the renderer draw order", () => {
       const fixture = createFixture();
@@ -103,8 +113,8 @@ describe("catalog validation", () => {
 
     it("validates a different project with new categories and document dimensions", () => {
       const fixture = createFixture();
-      const cape = sourceItem("cape-blue", "capes");
-      const mask = sourceItem("mask-red", "masks");
+      const cape = sourceItem("cape-blue001", "capes");
+      const mask = sourceItem("mask-red001", "masks");
       fixture.catalog.categories = [
         { id: "capes", label: "Capes" },
         { id: "masks", label: "Masks" },
@@ -113,7 +123,7 @@ describe("catalog validation", () => {
       fixture.catalog.requiredCategoryGroups = [["capes"]];
       fixture.catalog.incompatibleCategories = [];
       fixture.catalog.items = [cape, mask];
-      fixture.catalog.outfits = [{ id: "sample", label: "Sample", items: { capes: cape.id } }];
+      fixture.catalog.outfits = [{ id: "001", label: "Sample", items: { capes: cape.id } }];
       fixture.manifest.document = { width: 400, height: 700 };
       fixture.manifest.sprites = {
         "assets/sprites/background.png": sprite("background", {
@@ -123,16 +133,16 @@ describe("catalog validation", () => {
           height: 700,
         }),
         "assets/sprites/body.png": sprite("body"),
-        "assets/sprites/cape-blue.png": sprite("cape-blue"),
-        "assets/sprites/mask-red.png": sprite("mask-red"),
+        "assets/sprites/cape-blue001.png": sprite("cape-blue001"),
+        "assets/sprites/mask-red001.png": sprite("mask-red001"),
       };
       fixture.paths.clear();
-      for (const name of ["background", "body", "cape-blue", "mask-red"]) {
+      for (const name of ["background", "body", "cape-blue001", "mask-red001"]) {
         fixture.paths.add(`assets/sprites/${name}.png`);
         fixture.paths.add(`public/images/optimized/${name}.webp`);
       }
-      fixture.paths.add("public/images/thumbnails/cape-blue.png");
-      fixture.paths.add("public/images/thumbnails/mask-red.png");
+      fixture.paths.add("public/images/thumbnails/cape-blue001.png");
+      fixture.paths.add("public/images/thumbnails/mask-red001.png");
 
       expect(validate(fixture)).toEqual({ errors: [], warnings: [] });
     });

@@ -204,7 +204,7 @@ generated files; give explicit steps and diagnostics.
 the generated README document the starter workflow. The clean-copy command is
 `python scripts/create-starter.py ..\sunny-paper-doll`; from that copy, the
 sample was imported with
-`python scripts/prepare-sprites.py .\starter-assets --outfit "sunny-day:hair=cloud-curls,tops=sun-shirt,bottoms=leaf-skirt,accessories=star-pin"`
+`python scripts/prepare-sprites.py .\starter-assets --outfit "001:hair=cloud-curls001,tops=sun-shirt001,bottoms=leaf-skirt001,accessories=star-pin001"`
 after a successful dry run. The existing icon, sprite optimization,
 thumbnail, catalog validation and Vite commands then produced a valid app with
 4 categories, 4 items and 1 preset. Its 480 x 720 original artwork, distinct

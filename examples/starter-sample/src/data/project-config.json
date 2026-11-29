@@ -15,7 +15,7 @@
     "iconSource": "assets/branding/starter-icon.png"
   },
   "defaults": {
-    "preferredPresetId": "sunny-day",
+    "preferredPresetId": "001",
     "initialCategory": "tops"
   },
   "categories": [

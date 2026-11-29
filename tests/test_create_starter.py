@@ -12,6 +12,31 @@ ARTWORK_SCRIPT = ROOT / "examples" / "starter-sample" / "create_artwork.py"
 
 
 class CreateStarterTests(unittest.TestCase):
+    def test_artwork_generator_numbers_the_single_sample_outfit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            project = Path(temporary)
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ARTWORK_SCRIPT),
+                    "--output-root",
+                    str(project),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            imports = project / "starter-assets"
+            self.assertEqual(
+                {path.name for path in imports.iterdir()},
+                {
+                    "accessories__star-pin001.png",
+                    "bottoms__leaf-skirt001.png",
+                    "hair__cloud-curls001.png",
+                    "tops__sun-shirt001.png",
+                },
+            )
+
     def test_creates_clean_sample_without_ranma_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
             destination = Path(temporary) / "new-app"
@@ -24,7 +49,16 @@ class CreateStarterTests(unittest.TestCase):
 
             self.assertTrue((destination / "assets" / "sprites" / "body.png").is_file())
             self.assertTrue((destination / "assets" / "sprites" / "background.png").is_file())
-            self.assertTrue((destination / "starter-assets" / "tops__sun-shirt.png").is_file())
+            fixture = destination / "starter-assets"
+            self.assertEqual(
+                {path.name for path in fixture.iterdir()},
+                {
+                    "accessories__star-pin001.png",
+                    "bottoms__leaf-skirt001.png",
+                    "hair__cloud-curls001.png",
+                    "tops__sun-shirt001.png",
+                },
+            )
             self.assertFalse((destination / "assets" / "sprites" / "hair001.png").exists())
             self.assertFalse((destination / "public" / "images" / "optimized" / "hair001.webp").exists())
             self.assertEqual(
@@ -35,11 +69,23 @@ class CreateStarterTests(unittest.TestCase):
                 (destination / "src" / "data" / "project-config.json").read_text(encoding="utf-8")
             )
             self.assertEqual(config["identity"]["id"], "sunny-paper-doll")
+            self.assertEqual(config["defaults"]["preferredPresetId"], "001")
             self.assertEqual(config["numberedImport"]["filenameAliases"], [])
             self.assertEqual(
                 config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
             )
             self.assertEqual(config["numberedImport"]["defaults"], {})
+            readme = (destination / "README.md").read_text(encoding="utf-8")
+            self.assertIn("starter-assets", readme)
+            self.assertIn('--outfit "001:hair=cloud-curls001', readme)
+            self.assertIn("numbered `001`", readme)
+            self.assertNotIn("sunny-day", readme)
+            self.assertIn("RECOVERY.txt", readme)
+            constraints = (
+                destination / ".github" / "technical-constraints.md"
+            ).read_text(encoding="utf-8")
+            self.assertIn("trigger categories", constraints)
+            self.assertIn("Never copy Ranma artwork", constraints)
 
     def test_refuses_existing_destination_without_changing_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:
