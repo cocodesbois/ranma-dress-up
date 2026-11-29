@@ -112,6 +112,12 @@ Use this file as the source of truth for data and behavior constraints when chan
 - Run `npm run validate:catalog` to check catalog IDs, project wardrobe rules, source and optimized sprite files, thumbnails and their crops (whole pixels, inside the document, overlapping the sprite), and files that nothing refers to (unused source images, thumbnails or optimized images fail; an unused `background*` image only warns). The rules live in `scripts/catalog-validation.ts` and are tested in `tests/catalog-validation.test.ts`. The Pages workflow runs this check on every pull request and deployment.
 - Preserve generated documentation by editing the template in `scripts/sprite_optimize.py`, not just the manifest output. Do not put braces before the manifest object: Python readers locate the first JSON brace.
 
+## Starter sample
+
+- `scripts/create-starter.py` creates a new, non-existing destination from shared app code and the independent fixture in `examples/starter-sample/`. It must exclude Ranma-specific source artwork, generated images, icons and project data, and must never overwrite or delete destination files.
+- The starter's MIT license covers original application code and documentation only; the Ranma artwork and other third-party materials are explicitly excluded. Sample artwork provenance is documented alongside its reproducible source script.
+- Validate the scaffold from a fresh temporary destination by following `docs/starter-setup.md`. The generated app uses the existing importer, optimizer, thumbnail, catalog validation and Vite commands.
+
 ## Change checklist
 
 - When editing outfits or wardrobe rules, validate every preset against the project's required categories and groups.
