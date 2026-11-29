@@ -140,11 +140,11 @@ documented between steps; do not mark a pending PR merged. Record the PR and
 verification in this table. If a policy needs revision, document it in that
 step's PR rather than silently changing the contract.
 
-| Step | Scope                                       | Status      | PR / evidence |
-| ---- | ------------------------------------------- | ----------- | ------------- |
-| 1    | Safe catalog planning and numeric IDs       | Not started | —             |
-| 2    | Configurable numbered import                | Not started | —             |
-| 3    | Starter handoff and end-to-end verification | Not started | —             |
+| Step | Scope                                       | Status      | PR / evidence                                                                                                                                                                                                                |
+| ---- | ------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Safe catalog planning and numeric IDs       | PR open     | [#109](https://github.com/cocodesbois/ranma-dress-up/pull/109); required lint, format, typecheck, tests, catalog/asset checks and build passed; fresh starter named-preset dry run passed; maintainer browser checks pending |
+| 2    | Configurable numbered import                | Not started | —                                                                                                                                                                                                                            |
+| 3    | Starter handoff and end-to-end verification | Not started | —                                                                                                                                                                                                                            |
 
 For code steps run `npm run lint`, `npm run format:check`,
 `npm run typecheck`, `npm test`, `npm run validate:catalog`,

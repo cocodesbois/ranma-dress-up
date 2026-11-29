@@ -111,13 +111,16 @@ When you receive new Photoshop exports, follow this sequence from the repository
 python scripts/prepare-sprites.py <folder> --dry-run --outfit "028:hair=hair028,tops=top028"
 ```
 
-    - `--outfit` is explicit and repeatable: use `ID:CATEGORY=ITEM,...` to
-      describe each preset. It implies `--update-catalog`; no preset or default
-      hair item is inferred from filenames.
+    - `--outfit` is explicit and repeatable: use a lowercase named ID or an
+      ASCII numeric ID in `ID:CATEGORY=ITEM,...` to describe each preset. It
+      implies `--update-catalog`; no preset or default hair item is inferred
+      from filenames. Numeric IDs such as `28` and `028` are equivalent for
+      duplicate checks; existing catalog IDs are not rewritten.
     - The dry run lists planned names, catalog entries, thumbnails and presets
       without writing files. It rejects unknown categories, invalid or
-      transparent PNGs, inconsistent canvas sizes, duplicate IDs, collisions
-      and presets that violate project rules before modifying files.
+      transparent PNGs, inconsistent canvas sizes, duplicate IDs, collisions,
+      catalogs it cannot safely parse and presets that violate project rules
+      before modifying files.
 
 3. If the dry run looks correct, run the same command without `--dry-run`:
 
@@ -130,8 +133,8 @@ python scripts/prepare-sprites.py <folder> --outfit "028:hair=hair028,tops=top02
     - generates `public/images/thumbnails/<item-id>.png`
     - generates/updates `public/images/optimized/<name>.webp`
     - updates `src/data/sprite-manifest.ts`
-    - inserts new `items` and only explicitly requested presets in
-      `src/data/sprite-catalog.ts`, ordered by project category and item ID
+    - appends new `items` and only explicitly requested presets in
+      `src/data/sprite-catalog.ts`, preserving existing records and source text
     - prints catalog snippets with `thumbnailSource` and document-pixel crop data
 
 4. Review the generated labels and preset mappings. `--update-catalog` without
