@@ -3,6 +3,8 @@ import sys
 import tempfile
 import types
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,6 +13,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 thumbnail_utils = types.ModuleType("thumbnail_utils")
 thumbnail_utils.THUMBNAILS_DIR = Path("thumbnails")
+thumbnail_utils.inspect_png_artwork = lambda source: ((10, 10), (0, 0, 4, 4))
 
 
 def write_thumbnail(source_path, item_id, crop_box, output_dir):
@@ -65,6 +68,43 @@ class GenerateThumbnailsTest(unittest.TestCase):
 
             self.assertTrue((thumbnails_dir / "custom-name.png").is_file())
             self.assertFalse((thumbnails_dir / "top001.png").exists())
+
+    def test_dry_run_lists_thumbnails_without_writing(self):
+        catalog_text = """
+        items: [
+          {
+            id: "cape-blue",
+            source: "assets/sprites/cape-blue.png",
+            thumbnail: { x: 0, y: 0, width: 4, height: 4 },
+            placement: sharedSpritePlacement
+          },
+        ],
+        outfits:
+        """
+
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source_path = root / "assets" / "sprites" / "cape-blue.png"
+            source_path.parent.mkdir(parents=True)
+            source_path.touch()
+            catalog_path = root / "sprite-catalog.ts"
+            catalog_path.write_text(catalog_text, encoding="utf-8")
+            thumbnails_dir = root / "public" / "images" / "thumbnails"
+            output = StringIO()
+
+            with (
+                patch.object(generate_thumbnails, "ROOT_DIR", root),
+                patch.object(generate_thumbnails, "CATALOG_PATH", catalog_path),
+                patch.object(generate_thumbnails, "THUMBNAILS_DIR", thumbnails_dir),
+                patch.object(sys, "argv", ["generate-thumbnails.py", "--dry-run"]),
+                redirect_stdout(output),
+            ):
+                generate_thumbnails.main()
+
+            self.assertIn("cape-blue", output.getvalue())
+            self.assertIn("thumbnails\\cape-blue.png", output.getvalue())
+            self.assertIn("no files changed", output.getvalue())
+            self.assertFalse(thumbnails_dir.exists())
 
 
 if __name__ == "__main__":

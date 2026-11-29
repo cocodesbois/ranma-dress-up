@@ -1,0 +1,102 @@
+import importlib
+import struct
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
+sprite_optimize = importlib.import_module("sprite_optimize")
+
+
+def write_png_header(path, width, height):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 8 + struct.pack(">II", width, height))
+
+
+class SpriteOptimizeTest(unittest.TestCase):
+    def test_generates_and_rechecks_project_sprites_repeatably(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "assets" / "sprites" / "cape-blue.png"
+            write_png_header(source, 400, 700)
+            public = root / "public"
+            optimized = public / "images" / "optimized"
+            manifest = root / "src" / "data" / "sprite-manifest.ts"
+            generated = []
+
+            def optimize_one(args):
+                image_path = Path(args[0])
+                output = optimized / f"{image_path.stem}.webp"
+                output.parent.mkdir(parents=True, exist_ok=True)
+                output.write_bytes(b"fixture webp")
+                entry = {
+                    "file": output.relative_to(public).as_posix(),
+                    "x": 12,
+                    "y": 24,
+                    "width": 80,
+                    "height": 120,
+                    "sourceHash": sprite_optimize.file_hash(image_path),
+                }
+                generated.append(output)
+                return sprite_optimize.relative_source(image_path), entry, "fixture generated"
+
+            pil = types.ModuleType("PIL")
+            with (
+                patch.dict(sys.modules, {"PIL": pil}),
+                patch.object(sprite_optimize, "ROOT", root),
+                patch.object(sprite_optimize, "PUBLIC_DIR", public),
+                patch.object(sprite_optimize, "SPRITES_DIR", source.parent),
+                patch.object(sprite_optimize, "OPTIMIZED_DIR", optimized),
+                patch.object(sprite_optimize, "MANIFEST_PATH", manifest),
+                patch.object(sprite_optimize, "validate_pending_images", return_value=[]),
+                patch.object(sprite_optimize, "_optimize_one", side_effect=optimize_one),
+            ):
+                self.assertTrue(sprite_optimize.optimize_all(jobs=1, log=lambda _: None))
+                self.assertEqual(sprite_optimize.check(), [])
+                self.assertTrue(sprite_optimize.optimize_all(jobs=1, log=lambda _: None))
+                self.assertEqual(sprite_optimize.check(), [])
+
+            self.assertTrue(generated[0].is_file())
+            self.assertIn("assets/sprites/cape-blue.png", manifest.read_text(encoding="utf-8"))
+            self.assertEqual(len(generated), 1)
+
+    def test_preflight_reports_transparent_artwork_before_optimization(self):
+        class Alpha:
+            @staticmethod
+            def getbbox():
+                return None
+
+        class Image:
+            format = "PNG"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            @staticmethod
+            def verify():
+                return None
+
+            @staticmethod
+            def convert(_mode):
+                return Image()
+
+            @staticmethod
+            def getchannel(_channel):
+                return Alpha()
+
+        pil = types.ModuleType("PIL")
+        pil.Image = types.SimpleNamespace(open=Mock(return_value=Image()))
+        with patch.dict(sys.modules, {"PIL": pil}):
+            problems = sprite_optimize.validate_pending_images([Path("cape.png")])
+        self.assertEqual(problems, ["cape.png: invalid artwork (artwork is fully transparent)."])
+
+
+if __name__ == "__main__":
+    unittest.main()

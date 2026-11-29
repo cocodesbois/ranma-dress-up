@@ -3,6 +3,7 @@
 Usage:
   python scripts/generate-thumbnails.py
   python scripts/generate-thumbnails.py --only top001 dress007
+  python scripts/generate-thumbnails.py --dry-run
 """
 
 import argparse
@@ -10,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-from thumbnail_utils import THUMBNAILS_DIR, write_thumbnail
+from thumbnail_utils import THUMBNAILS_DIR, inspect_png_artwork, write_thumbnail
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CATALOG_PATH = ROOT_DIR / "src" / "data" / "sprite-catalog.ts"
@@ -66,6 +67,7 @@ def parse_catalog_items(catalog_text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", nargs="*", default=[], help="Generate only specific item IDs")
+    parser.add_argument("--dry-run", action="store_true", help="List planned thumbnails without writing files")
     args = parser.parse_args()
 
     catalog_text = CATALOG_PATH.read_text(encoding="utf-8")
@@ -75,33 +77,51 @@ def main():
         sys.exit(1)
 
     selected_ids = set(args.only)
-    generated = 0
-    for item in items:
-        if selected_ids and item["id"] not in selected_ids:
-            continue
+    selected_items = [item for item in items if not selected_ids or item["id"] in selected_ids]
+    generated_ids = {item["id"] for item in selected_items}
+    missing_ids = sorted(selected_ids - generated_ids)
+    if missing_ids:
+        print(f"Unknown item IDs in --only: {', '.join(missing_ids)}", file=sys.stderr)
+        sys.exit(1)
+
+    plan = []
+    for item in selected_items:
         source_path = ROOT_DIR / item["source"]
         if not source_path.exists():
             print(f"Missing source image: {item['source']}", file=sys.stderr)
+            sys.exit(1)
+        try:
+            (canvas_width, canvas_height), opaque = inspect_png_artwork(source_path)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            sys.exit(1)
+        x, y, width, height = item["thumbnail"]
+        if x < 0 or y < 0 or width <= 0 or height <= 0 \
+                or x + width > canvas_width or y + height > canvas_height:
+            print(f'Invalid thumbnail crop for "{item["id"]}": {item["thumbnail"]}', file=sys.stderr)
+            sys.exit(1)
+        opaque_x, opaque_y, opaque_width, opaque_height = opaque
+        if min(x + width, opaque_x + opaque_width) <= max(x, opaque_x) \
+                or min(y + height, opaque_y + opaque_height) <= max(y, opaque_y):
+            print(f'Thumbnail crop for "{item["id"]}" does not overlap its artwork.', file=sys.stderr)
             sys.exit(1)
         thumbnail_name = (
             Path(item["thumbnail_source"]).stem
             if item["thumbnail_source"]
             else item["id"]
         )
-        thumbnail_path = write_thumbnail(
-            source_path, thumbnail_name, item["thumbnail"], THUMBNAILS_DIR
-        )
-        generated += 1
+        plan.append((item, source_path, thumbnail_name))
+
+    for item, source_path, thumbnail_name in plan:
+        thumbnail_path = THUMBNAILS_DIR / f"{thumbnail_name}.png"
         print(f"{item['id']}: {thumbnail_path.relative_to(ROOT_DIR)}")
+        if not args.dry_run:
+            write_thumbnail(source_path, thumbnail_name, item["thumbnail"], THUMBNAILS_DIR)
 
-    if selected_ids and generated != len(selected_ids):
-        generated_ids = {item["id"] for item in items}
-        missing = sorted(selected_ids - generated_ids)
-        if missing:
-            print(f"Unknown item IDs in --only: {', '.join(missing)}", file=sys.stderr)
-            sys.exit(1)
-
-    print(f"Generated {generated} thumbnail(s).")
+    if args.dry_run:
+        print(f"Dry run: {len(plan)} thumbnail(s) planned; no files changed.")
+    else:
+        print(f"Generated {len(plan)} thumbnail(s).")
 
 
 if __name__ == "__main__":

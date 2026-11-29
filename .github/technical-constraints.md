@@ -2,20 +2,24 @@
 
 Use this file as the source of truth for data and behavior constraints when changing the dress-up app.
 
-## Catalog data constraints (`src/data/sprite-catalog.ts`)
+## Project and catalog data constraints
 
-1. `categories[*].id` values define valid outfit keys.  
+1. `src/data/project-config.json` is the shared source for category IDs and
+   labels, required categories/groups, incompatible pairs, and startup defaults.
+   The TypeScript catalog and Python sprite tooling must consume this file;
+   do not parse TypeScript formatting to discover project rules.
+2. `categories[*].id` values from the shared configuration define valid outfit keys.
    Every key in `outfits[*].items` must match an existing category ID.
-2. `items[*].id` values are globally unique and are the only valid references in outfits.
-3. For every outfit mapping (`{ category: itemId }`), the referenced item must exist and its `item.category` must equal the mapping key category.
-4. `requiredCategories` lists categories every outfit must select;
+3. `items[*].id` values are globally unique and are the only valid references in outfits.
+4. For every outfit mapping (`{ category: itemId }`), the referenced item must exist and its `item.category` must equal the mapping key category.
+5. `requiredCategories` lists categories every outfit must select;
    `requiredCategoryGroups` lists groups where each outfit must select at least
    one category. Both may be empty. Every reference must name a declared
    category, groups must be nonempty and contain unique IDs, and the combined
    requirements must be satisfiable with the incompatibility pairs.
-5. Outfit IDs and image filenames are independent. Do not infer item filenames from outfit IDs.
-6. Keep shared item IDs reused across outfits instead of duplicating catalog items.
-7. `incompatibleCategories` is a list of `[categoryA, categoryB]` pairs of category IDs that cannot be worn together. Both IDs must exist, a pair works in both directions, and no outfit may contain items from both categories of a pair (`createOutfitPresets` throws otherwise).
+6. Outfit IDs and image filenames are independent. Do not infer item filenames from outfit IDs.
+7. Keep shared item IDs reused across outfits instead of duplicating catalog items.
+8. `incompatibleCategories` is a list of `[categoryA, categoryB]` pairs of category IDs that cannot be worn together. Both IDs must exist, a pair works in both directions, and no outfit may contain items from both categories of a pair (`createOutfitPresets` throws otherwise).
 
 ## Sprite asset constraints
 
@@ -25,6 +29,12 @@ Use this file as the source of truth for data and behavior constraints when chan
 4. Files whose name starts with `background` are never cropped; the preview shows the full image.
 5. `items[*].source` keeps pointing at the PNG path. `items[*].thumbnail` and `placement` are expressed in document pixels, not in optimized-image pixels. Static thumbnails are generated from the PNG exports.
 6. The Pages workflow builds with Vite and publishes only `dist/`, not source directories or `assets/sprites/`. Vite bundles `index.html` and `src/`, and copies `public/` into `dist/`. Keep runtime assets under `public/images/`; URLs start with `images/`, never `public/`. There is no "Assemble site" step.
+7. Prepare imports as `<category-id>__<item-id>.png`, with lowercase IDs declared in
+   `src/data/project-config.json`. The importer preserves source pixels and
+   document-pixel crop offsets, generates thumbnails/WebP/manifest, and never
+   infers presets. Use explicit `--outfit ID:CATEGORY=ITEM,...` inputs. Dry-run
+   and preflight reject invalid names, collisions, malformed or fully transparent
+   PNGs, inconsistent canvas sizes and rule-breaking presets before file changes.
 
 ## Preview geometry (`src/render/canvas-renderer.ts`)
 

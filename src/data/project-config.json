@@ -1,0 +1,41 @@
+{
+  "defaults": {
+    "preferredPresetId": "001",
+    "initialCategory": "tops"
+  },
+  "categories": [
+    { "id": "bodysuits", "label": "Bodysuits" },
+    { "id": "jumpsuits", "label": "Jumpsuits" },
+    { "id": "bras", "label": "Bras" },
+    { "id": "slips", "label": "Slips" },
+    { "id": "tights", "label": "Tights & socks" },
+    { "id": "tops", "label": "Tops" },
+    { "id": "gloves", "label": "Gloves" },
+    { "id": "dresses", "label": "Dresses" },
+    { "id": "aprons", "label": "Aprons & pinafores" },
+    { "id": "pants", "label": "Pants" },
+    { "id": "hair", "label": "Hair" },
+    { "id": "hats", "label": "Hats" },
+    { "id": "glasses", "label": "Glasses" },
+    { "id": "shoes", "label": "Shoes" },
+    { "id": "necklace", "label": "Necklace" },
+    { "id": "bracelets", "label": "Bracelets" },
+    { "id": "accessories", "label": "Accessories" }
+  ],
+  "requiredCategories": ["hair"],
+  "requiredCategoryGroups": [
+    ["bodysuits", "jumpsuits", "bras", "slips", "tights", "tops", "dresses", "pants"]
+  ],
+  "incompatibleCategories": [
+    ["bodysuits", "tops"],
+    ["bodysuits", "pants"],
+    ["bodysuits", "dresses"],
+    ["bodysuits", "slips"],
+    ["pants", "dresses"],
+    ["tops", "dresses"],
+    ["jumpsuits", "pants"],
+    ["jumpsuits", "dresses"],
+    ["jumpsuits", "bodysuits"],
+    ["gloves", "bracelets"]
+  ]
+}

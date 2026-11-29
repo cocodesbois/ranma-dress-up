@@ -10,8 +10,9 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project.ts`                      | Configuration de build typée : catalogue Ranma, défauts, composition ordonnée et ombre facultative de la scène.                                                                                                                                        |
-| `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories, exigences, exclusions, `Item` et `Outfit`.                                                                                                                                              |
+| `src/data/project-config.json`             | Contrat partagé catégories, règles de garde-robe et valeurs par défaut ; lu par TypeScript et les outils Python d'import.                                                                                                                              |
+| `src/data/project.ts`                      | Configuration de build typée : catalogue, défauts issus du contrat partagé, composition ordonnée et ombre facultative de la scène.                                                                                                                     |
+| `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories et règles issus du contrat partagé, `Item` et `Outfit` maintenus ici.                                                                                                                    |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
 | `src/core/catalog-model.ts`                | Valide et résout les presets, y compris les paires de catégories incompatibles ; fournit les recherches par ID, look, preset par défaut et exclusions. Sans DOM.                                                                                       |
 | `src/core/state-store.ts`                  | État Vue réactif isolé : `Look`, chargements, statut, contrôles de presets, panneau responsive, disponibilité du preview et jetons de sélection. Expose une vue en lecture seule aux interfaces Vue et conserve ses actions typées. Sans DOM ni rendu. |
@@ -32,7 +33,9 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 ## Flux des données
 
 ```text
-project.ts ──→ catalog-model ──→ presets validés + défauts résolus
+project-config.json ──→ sprite-catalog.ts ──→ catalog-model ──→ presets validés
+         └─────────────→ outils Python d'import                     │
+project.ts ─────────────────────────────────────────────────────────┴──→ défauts résolus
     │                                          │
     └──→ services Vue                           ▼
                                            state-store
@@ -176,6 +179,10 @@ le personnage.
 - `Look` est la sélection courante : les catégories vides sont représentées par
   `null`. Les IDs de catégories restent des chaînes afin que le catalogue soit la
   source de vérité ; le modèle et les tests vérifient les références à l'exécution.
+- `project-config.json` est la source commune des catégories, des règles de
+  garde-robe et des valeurs par défaut. `sprite-catalog.ts` l'utilise directement ;
+  les outils Python lisent le même JSON plutôt que d'analyser le format TypeScript
+  pour découvrir les catégories ou les règles.
 - `ProjectData` regroupe le catalogue, les valeurs de build `preferredPresetId`
   et `initialCategory`, ainsi que la composition de la scène. Le preset préféré
   et la catégorie initiale doivent exister dans ce catalogue. La catégorie
@@ -219,6 +226,15 @@ ne pas modifier ce fichier généré manuellement. Les miniatures sont produites
 `public/images/thumbnails/` par les scripts de préparation ou de génération.
 Vite copie `public/` dans `dist/` et utilise la base relative `./` ; les URLs du
 manifest commencent donc par `images/`, sans préfixe `public/`.
+
+`scripts/prepare-sprites.py` importe les exports nommés
+`<category-id>__<item-id>.png`, selon `project-config.json`, et n'infère ni
+alias ni preset. Les presets sont transmis explicitement avec
+`--outfit ID:CATEGORY=ITEM,...` et validés contre les mêmes catégories et règles
+que le catalogue TypeScript. `--dry-run` affiche le plan sans écrire ; les noms,
+collisions, formats/alpha et dimensions sont vérifiés avant tout déplacement.
+`scripts/generate-thumbnails.py --dry-run` vérifie également ses sources et
+recadrages avant de générer les images.
 
 Le canvas représente tout le document Photoshop. Les placements, recadrages des
 miniatures et offsets du manifest sont en pixels du document ; l'échelle du WebP

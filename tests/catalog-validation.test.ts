@@ -7,6 +7,7 @@ import {
   type CatalogFiles,
 } from "../scripts/catalog-validation";
 import catalog from "../src/data/sprite-catalog";
+import projectConfig from "../src/data/project-config.json";
 import spriteManifest from "../src/data/sprite-manifest";
 import type { Catalog, Item, SpriteManifest } from "../src/types";
 import { item, layer } from "./fixtures";
@@ -80,6 +81,13 @@ function validate(fixture = createFixture()) {
 }
 
 describe("catalog validation", () => {
+  it("uses the shared project configuration for category and wardrobe rules", () => {
+    expect(catalog.categories).toEqual(projectConfig.categories);
+    expect(catalog.requiredCategories).toEqual(projectConfig.requiredCategories);
+    expect(catalog.requiredCategoryGroups).toEqual(projectConfig.requiredCategoryGroups);
+    expect(catalog.incompatibleCategories).toEqual(projectConfig.incompatibleCategories);
+  });
+
   it("accepts a consistent catalog without warnings", () => {
     expect(validate()).toEqual({ errors: [], warnings: [] });
   });
@@ -91,6 +99,42 @@ describe("catalog validation", () => {
         categories: [...fixture.catalog.categories, { id: "capes", label: "Capes" }],
       });
       expect(validate(fixture).errors).toEqual([]);
+    });
+
+    it("validates a different project with new categories and document dimensions", () => {
+      const fixture = createFixture();
+      const cape = sourceItem("cape-blue", "capes");
+      const mask = sourceItem("mask-red", "masks");
+      fixture.catalog.categories = [
+        { id: "capes", label: "Capes" },
+        { id: "masks", label: "Masks" },
+      ];
+      fixture.catalog.requiredCategories = [];
+      fixture.catalog.requiredCategoryGroups = [["capes"]];
+      fixture.catalog.incompatibleCategories = [];
+      fixture.catalog.items = [cape, mask];
+      fixture.catalog.outfits = [{ id: "sample", label: "Sample", items: { capes: cape.id } }];
+      fixture.manifest.document = { width: 400, height: 700 };
+      fixture.manifest.sprites = {
+        "assets/sprites/background.png": sprite("background", {
+          x: 0,
+          y: 0,
+          width: 400,
+          height: 700,
+        }),
+        "assets/sprites/body.png": sprite("body"),
+        "assets/sprites/cape-blue.png": sprite("cape-blue"),
+        "assets/sprites/mask-red.png": sprite("mask-red"),
+      };
+      fixture.paths.clear();
+      for (const name of ["background", "body", "cape-blue", "mask-red"]) {
+        fixture.paths.add(`assets/sprites/${name}.png`);
+        fixture.paths.add(`public/images/optimized/${name}.webp`);
+      }
+      fixture.paths.add("public/images/thumbnails/cape-blue.png");
+      fixture.paths.add("public/images/thumbnails/mask-red.png");
+
+      expect(validate(fixture)).toEqual({ errors: [], warnings: [] });
     });
   });
 
