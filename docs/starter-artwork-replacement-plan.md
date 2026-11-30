@@ -129,13 +129,13 @@ not rewrite its existing artwork or generated assets as a side effect. Reuse
 safe processing and transaction helpers where practical, without broad
 unrelated importer refactoring.
 
-| Step | Scope                                                    | Status      | PR / evidence                  |
-| ---- | -------------------------------------------------------- | ----------- | ------------------------------ |
-| 0    | Document the agreed contract and implementation sequence | In progress | Documentation-only planning PR |
-| 1    | User-owned composition and empty-wardrobe support        | Pending     |                                |
-| 2    | Filename discovery and read-only replacement planning    | Pending     |                                |
-| 3    | Transactional full-set replacement                       | Pending     |                                |
-| 4    | Starter onboarding and fresh-scaffold verification       | Pending     |                                |
+| Step | Scope                                                    | Status    | PR / evidence                                                                         |
+| ---- | -------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| 0    | Document the agreed contract and implementation sequence | In review | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); documentation only |
+| 1    | User-owned composition and empty-wardrobe support        | Pending   |                                                                                       |
+| 2    | Filename discovery and read-only replacement planning    | Pending   |                                                                                       |
+| 3    | Transactional full-set replacement                       | Pending   |                                                                                       |
+| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                       |
 
 ### Step 1: Simplify project configuration
 
