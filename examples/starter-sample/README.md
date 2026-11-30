@@ -29,6 +29,17 @@ No separate template repository is created by this workflow. The sample and
 starter remain in the existing repository; publishing a separate template or
 asset bundle requires a separate project decision.
 
+## Start working in the new project
+
+Open the new project folder in VS Code, then select **Terminal > New Terminal**
+to start a terminal at the project root. Create and activate a Python virtual
+environment there (activate it again whenever you open a new terminal):
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
 ## Project identity and configuration
 
 Edit `src/data/project-config.json` to set the app/cache ID, app name and
