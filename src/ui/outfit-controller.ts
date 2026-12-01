@@ -28,7 +28,7 @@ export function createOutfitController({
   catalogModel: typeof CatalogModel;
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
-  initialCategory: CategoryId;
+  initialCategory: CategoryId | null;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
   imageLoader: ReturnType<typeof createImageLoader>;
@@ -38,6 +38,9 @@ export function createOutfitController({
   /** Select a loaded item while preserving required categories and clearing exclusions. */
   function selectItem(item: Item) {
     const category = appState.getActiveCategory();
+    if (category === null || item.category !== category) {
+      throw new Error("Cannot select an item without its active category.");
+    }
     const nextOutfit = { ...appState.getOutfit() };
     for (const excluded of catalogModel.getExcludedCategories(catalog, category)) {
       nextOutfit[excluded] = null;
@@ -61,6 +64,9 @@ export function createOutfitController({
   /** Clear the active category only when configured requirements remain satisfied. */
   function removeActiveCategoryItem() {
     const category = appState.getActiveCategory();
+    if (category === null) {
+      throw new Error("Cannot remove an item without an active category.");
+    }
     const nextOutfit = { ...appState.getOutfit(), [category]: null };
     const requirementErrors = catalogModel.getLookRequirementErrors(catalog, nextOutfit);
     if (requirementErrors.length) {
@@ -88,7 +94,7 @@ export function createOutfitController({
   }
 
   /** Snapshot decoded item IDs without placing sprites or images in reactive state. */
-  function getAvailableItemIds(category: Category["id"]) {
+  function getAvailableItemIds(category: Category["id"] | null) {
     return catalog.items
       .filter((item) => item.category === category && imageLoader.getSprite(item.source))
       .map((item) => item.id);
@@ -238,7 +244,8 @@ export function createOutfitController({
   async function startApp() {
     statusController.setStatusMessage("Loading the wardrobe...", { loading: true });
     const initialCategory = appState.getActiveCategory();
-    const categoryRequest = appState.startCategoryLoad(initialCategory);
+    const categoryRequest =
+      initialCategory === null ? null : appState.startCategoryLoad(initialCategory);
     const requiredSources = new Set([
       catalog.background.source,
       catalog.base.source,
@@ -258,15 +265,19 @@ export function createOutfitController({
     const failedOptionalCount = optionalResults.filter(
       (result) => result.status === "rejected",
     ).length;
-    appState.finishCategoryLoad(
-      categoryRequest,
-      failedOptionalCount,
-      getAvailableItemIds(initialCategory),
-    );
+    if (categoryRequest !== null) {
+      appState.finishCategoryLoad(
+        categoryRequest,
+        failedOptionalCount,
+        getAvailableItemIds(initialCategory),
+      );
+    }
     logRejections(optionalResults);
     appState.setPreviewReady(true);
     canvasRenderer.drawOutfit();
-    statusController.setStatusMessage("Choose an item to style the character.");
+    statusController.setStatusMessage(
+      initialCategory === null ? "The preview is ready." : "Choose an item to style the character.",
+    );
     const selectedPreset = catalogModel.getMatchingOutfit(
       catalog,
       outfitPresets,

@@ -366,18 +366,34 @@ export function requireDefaultOutfitLook(
 
 /**
  * Resolve the build-time defaults and reject references missing from the project catalog.
+ * A project without categories or presets may set both defaults to null for an empty look.
  * @throws If the configured initial category or preferred preset does not exist.
  */
 export function resolveProjectDefaults(project: ProjectData, outfitPresets: OutfitPreset[]) {
   const { catalog, defaults } = project;
   validateProjectComposition(catalog, project.composition);
-  if (!catalog.categories.some(({ id }) => id === defaults.initialCategory)) {
+  if (
+    catalog.categories.length === 0
+      ? defaults.initialCategory !== null
+      : !catalog.categories.some(({ id }) => id === defaults.initialCategory)
+  ) {
     throw new Error(
       `Project initial category "${defaults.initialCategory}" is not present in the catalog.`,
     );
   }
 
-  const preset = findPresetById(outfitPresets, defaults.preferredPresetId);
+  if (
+    catalog.categories.length === 0 &&
+    defaults.preferredPresetId === null &&
+    outfitPresets.length === 0
+  ) {
+    return { defaultOutfit: {}, initialCategory: null };
+  }
+
+  const preset =
+    defaults.preferredPresetId === null
+      ? undefined
+      : findPresetById(outfitPresets, defaults.preferredPresetId);
   if (!preset) {
     throw new Error(
       `Project preferred preset "${defaults.preferredPresetId}" is not present in the catalog.`,

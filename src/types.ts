@@ -68,8 +68,8 @@ export interface Catalog {
 export interface ProjectData {
   catalog: Catalog;
   defaults: {
-    preferredPresetId: string;
-    initialCategory: CategoryId;
+    preferredPresetId: string | null;
+    initialCategory: CategoryId | null;
   };
   composition: {
     layers: CompositionLayer[];

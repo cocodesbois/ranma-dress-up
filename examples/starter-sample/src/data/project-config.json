@@ -18,6 +18,15 @@
     "preferredPresetId": "001",
     "initialCategory": "tops"
   },
+  "composition": {
+    "layers": [
+      { "type": "base" },
+      { "type": "category", "category": "bottoms" },
+      { "type": "category", "category": "tops" },
+      { "type": "category", "category": "accessories" },
+      { "type": "category", "category": "hair" }
+    ]
+  },
   "categories": [
     { "id": "accessories", "label": "Accessories" },
     { "id": "bottoms", "label": "Bottoms" },

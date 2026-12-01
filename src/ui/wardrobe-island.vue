@@ -38,7 +38,8 @@ const isLoading = computed(
     categoryLoad.value.categoryId === activeCategory.value &&
     categoryLoad.value.status === "loading",
 );
-const isSelected = (item: Item) => props.store.state.outfit[activeCategory.value] === item.id;
+const isSelected = (item: Item) =>
+  activeCategory.value !== null && props.store.state.outfit[activeCategory.value] === item.id;
 const isEquipped = (category: Category["id"]) => props.store.state.outfit[category] != null;
 const missingCount = computed(() =>
   categoryLoad.value.categoryId === activeCategory.value ? categoryLoad.value.failedCount : 0,
@@ -70,6 +71,7 @@ function retryCategoryLoad() {
 <template>
   <template v-if="props.store.state.previewReady">
     <nav
+      v-if="activeCategory !== null"
       id="category-tabs"
       class="category-tabs"
       aria-label="Wardrobe categories"
@@ -120,7 +122,7 @@ function retryCategoryLoad() {
       aria-label="Items in the selected category"
       :aria-busy="isLoading"
     >
-      <template v-if="!isLoading">
+      <template v-if="activeCategory !== null && !isLoading">
         <div
           v-if="missingCount > 0"
           class="item-notice"
@@ -199,6 +201,7 @@ function retryCategoryLoad() {
           <span class="item-label">{{ item.label }}</span>
         </button>
       </template>
+      <p v-else-if="activeCategory === null">No wardrobe categories are available.</p>
     </div>
   </template>
 </template>

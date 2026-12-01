@@ -146,7 +146,7 @@ onUnmounted(() => {
         class="button button-secondary outfit-nav-button"
         type="button"
         aria-label="Select previous outfit"
-        :disabled="store.state.outfitControlsDisabled"
+        :disabled="store.state.outfitControlsDisabled || presets.length === 0"
         @click="emit('adjacentSelect', -1)"
       >
         Prev
@@ -156,7 +156,7 @@ onUnmounted(() => {
         class="outfit-select"
         aria-label="Choose a complete outfit"
         v-model="selectedPreset"
-        :disabled="store.state.outfitControlsDisabled"
+        :disabled="store.state.outfitControlsDisabled || presets.length === 0"
       >
         <option value="">Custom look</option>
         <option
@@ -172,7 +172,7 @@ onUnmounted(() => {
         class="button button-secondary outfit-nav-button"
         type="button"
         aria-label="Select next outfit"
-        :disabled="store.state.outfitControlsDisabled"
+        :disabled="store.state.outfitControlsDisabled || presets.length === 0"
         @click="emit('adjacentSelect', 1)"
       >
         Next

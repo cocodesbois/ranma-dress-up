@@ -1,7 +1,9 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import catalog from "../src/data/sprite-catalog";
+import project from "../src/data/project";
 import spriteManifest from "../src/data/sprite-manifest";
+import { createOutfitPresets, resolveProjectDefaults } from "../src/core/catalog-model";
 import { createFileSystemFiles, validateCatalog } from "./catalog-validation";
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -10,6 +12,11 @@ const { errors, warnings } = validateCatalog({
   manifest: spriteManifest,
   files: createFileSystemFiles(rootDirectory),
 });
+try {
+  resolveProjectDefaults(project, createOutfitPresets(catalog));
+} catch (error) {
+  errors.push(error instanceof Error ? error.message : String(error));
+}
 
 for (const warning of warnings) {
   console.warn(`Warning: ${warning}`);

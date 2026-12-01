@@ -40,7 +40,7 @@ export function createPreview({
   composition: ProjectData["composition"];
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
-  initialCategory: CategoryId;
+  initialCategory: CategoryId | null;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
   imageLoader: ReturnType<typeof createImageLoader>;

@@ -5,7 +5,8 @@ Use this file as the source of truth for data and behavior constraints when chan
 ## Project and catalog data constraints
 
 1. `src/data/project-config.json` is the shared source for category IDs and
-   labels, required categories/groups, incompatible pairs, and startup defaults.
+   labels, required categories/groups, incompatible pairs, startup defaults and
+   ordered scene composition.
    The TypeScript catalog and Python sprite tooling must consume this file;
    do not parse TypeScript formatting to discover project rules.
 2. `categories[*].id` values from the shared configuration define valid outfit keys.
@@ -77,7 +78,7 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 1. The canvas shows the whole Photoshop document. Its drawing units are `catalog.base.placement.scale` times document pixels, with the document's top-left corner at (0, 0); the aspect ratio comes from `manifest.document`.
 2. An item is drawn at `placement.x - placement.regX * scale + sprite.x * scale - origin`, where `sprite.x` is the crop offset from the manifest and `origin` derives from the base placement. Items are expected to use the shared placement; a different placement shifts only that item.
-3. Project composition in `src/data/project.ts` may define a floor shadow in
+3. Project composition in `src/data/project-config.json` may define a floor shadow in
    document pixels or omit it. The scene configuration validates finite
    coordinates, positive radii and a nonempty fill style.
 4. `imageSmoothingQuality` is set to `"high"` in `paintOutfit` because the context state is reset whenever the canvas is resized.
@@ -100,7 +101,7 @@ Use this file as the source of truth for data and behavior constraints when chan
    - `aprons` has no exclusions and can be selected or removed independently
 3. A category whose images only partly load still shows the loaded items, plus an alert with a "Try again" button for the others. Items whose sprite is not loaded are never offered, because they could not be drawn. Only the scene, the base character and the current look are required at startup.
 4. `catalog.categories` defines wardrobe display order. The ordered composition
-   in `src/data/project.ts` defines the Ranma draw order:
+   in `src/data/project-config.json` defines the Ranma draw order:
    `bras → slips → tights → bodysuits → pants → tops → gloves → jumpsuits → shoes → dresses → aprons → hair → hats → glasses → necklace → bracelets → accessories`.
    The body entry can appear before or after categories. Dresses and jumpsuits
    render over shoes so their hems can hide them where appropriate. Aprons and
@@ -125,7 +126,7 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 - `src/main.ts` wires dependencies and mounts Vue; `src/ui/app-view.vue` presents the shell and `src/ui/use-app-preview.ts` owns the canvas lifecycle, startup and download action. Core modules stay independent of the DOM. `src/core/state-store.ts` owns the Vue-reactive state; Vue regions receive its readonly state view while actions remain the mutation API. See [architecture](../docs/architecture.md) for the full flow.
 - Document each runtime module's role, dependencies and exports in its JSDoc header, and keep public function contracts current. Do not repeat TypeScript types in JSDoc tags (`@param {string} id`): the signature is the contract, and `tests/source-conventions.test.ts` rejects typed tags. Keep descriptions, as in `@param id - What it identifies`.
-- Shared types live in `src/types.ts`: `Catalog`, `ProjectData`, `Item`, `Outfit`, `Look` and supporting geometry/preset/manifest types. Category IDs are project data and are checked at runtime against the catalog. `src/data/project.ts` binds the catalog to the preferred preset and initial category for one build; both references must exist in the catalog at startup. The initial category is also restored by Reset. Use type-only imports where appropriate.
+- Shared types live in `src/types.ts`: `Catalog`, `ProjectData`, `Item`, `Outfit`, `Look` and supporting geometry/preset/manifest types. Category IDs are project data and are checked at runtime against the catalog. `src/data/project.ts` binds the catalog to the shared configuration. For projects with categories, the preferred preset and initial category must exist at startup; Reset restores both. A project with no categories or presets sets both defaults to `null` and uses an empty look. Use type-only imports where appropriate.
 - `vue-tsc` checks application TypeScript and `.vue` templates in strict, no-emit mode; `tsconfig.node.json` checks the Node catalog validator and `tsconfig.test.json` checks the tests.
 - Run `npm run typecheck` when changing data or contracts. Structural types do not replace runtime validation of IDs, required categories/groups, incompatibilities or catalog tests.
 - Run `npm run validate:catalog` to check catalog IDs, project wardrobe rules, source and optimized sprite files, thumbnails and their crops (whole pixels, inside the document, overlapping the sprite), and files that nothing refers to (unused source images, thumbnails or optimized images fail; an unused `background*` image only warns). The rules live in `scripts/catalog-validation.ts` and are tested in `tests/catalog-validation.test.ts`. The Pages workflow runs this check on every pull request and deployment.
@@ -144,6 +145,6 @@ Use this file as the source of truth for data and behavior constraints when chan
 - When adding or changing a sprite PNG, run `python scripts/optimize-sprites.py` and commit `public/images/optimized/` and `src/data/sprite-manifest.ts`; regenerate thumbnails if the item changed.
 - When changing exclusivity (`incompatibleCategories`) or draw order, update this document and the tests, and verify behavior in the browser.
 - When changing catalog data or assets, run `npm run validate:catalog`.
-- When changing project defaults, keep the preferred preset and initial/reset category in `src/data/project.ts`; startup must reject missing references with actionable errors.
+- When changing project defaults, keep the preferred preset and initial/reset category in `src/data/project-config.json`; startup must reject missing references with actionable errors.
 - Run `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` before submitting changes. CI also checks optimized sprites and builds with Vite; visual/browser validation remains the maintainer's responsibility during this migration.
 - Vue owns the persistent application UI; controllers orchestrate actions and update the shared Vue-reactive store instead of writing to presentation nodes. Keep canvas contexts, decoded images and image caches outside Vue reactivity; canvas redraws remain explicit.
