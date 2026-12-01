@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 import { createApp, nextTick } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import catalog from "../src/data/sprite-catalog";
 import projectData from "../src/data/project";
-import * as catalogModel from "../src/core/catalog-model";
 import { createStore } from "../src/core/state-store";
 import { createStatusController } from "../src/ui/status-controller";
 import appMetadata from "../src/data/app-metadata";
 import AppView from "../src/ui/app-view.vue";
-import { required } from "./fixtures";
+import type { OutfitPreset } from "../src/types";
+import { item, required } from "./fixtures";
 
-const presets = catalogModel.createOutfitPresets(catalog);
-const defaultOutfit = required(catalogModel.getDefaultOutfitLook(presets, "001"));
+const testItem = item("test-top001", "tops");
+const defaultOutfit = { tops: testItem.id };
+const presets: OutfitPreset[] = [
+  { id: "001", label: "Default", items: [testItem], look: defaultOutfit },
+];
 
 function setup({
   exportPreview = vi.fn<() => Promise<Blob | null>>().mockResolvedValue(null),

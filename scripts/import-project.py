@@ -185,8 +185,32 @@ def _read_previous_state(project_root):
         raise RuntimeError(f"{config_path}: categories must be an array.")
 
     parser = _load_prepare_parser()
+    catalog_declaration = re.search(r"\bconst\s+catalog\s*:\s*Catalog\s*=", catalog_text)
+    if catalog_declaration is None:
+        raise RuntimeError("Could not find the catalog object in sprite-catalog.ts.")
+    catalog_opening = parser._skip_catalog_trivia(catalog_text, catalog_declaration.end())
+    catalog_fields, _ = parser._parse_catalog_object(catalog_text, catalog_opening)
     item_array, outfit_array = parser._catalog_arrays(catalog_text)
     placement = _read_shared_placement(catalog_text)
+    old_scene_sources = set()
+    for field in ("base", "background"):
+        value = catalog_fields.get(field)
+        if value is None:
+            continue
+        value_start, value_end, _ = value
+        if catalog_text[value_start] != "{":
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: "{field}" must be an object.'
+            )
+        nested_fields, nested_end = parser._parse_catalog_object(catalog_text, value_start)
+        if catalog_text[nested_end:value_end].strip():
+            raise RuntimeError(
+                f'Could not safely parse sprite-catalog.ts: "{field}" must be an object.'
+            )
+        record = (value_start, nested_end, nested_fields)
+        source = parser._record_string_field(catalog_text, record, "source")
+        old_scene_sources.add(_safe_project_path(source, "assets"))
+
     old_items = []
     for record in item_array.records:
         item_id = parser._record_string_field(catalog_text, record, "id")
@@ -217,6 +241,7 @@ def _read_previous_state(project_root):
         _safe_project_path(source, "assets")
         for source in manifest["sprites"]
     }
+    old_sources.update(old_scene_sources)
     old_sources.update(item["source"] for item in old_items)
     old_optimized = {
         f"public/{_safe_project_path(entry['file'], 'images')}"
@@ -713,9 +738,12 @@ def _catalog_text(plan):
         "catalog.categories = projectConfig.categories;\n"
         "catalog.requiredCategories = projectConfig.requiredCategories;\n"
         "catalog.requiredCategoryGroups = projectConfig.requiredCategoryGroups;\n"
-        "catalog.incompatibleCategories = projectConfig.incompatibleCategories.map(\n"
-        "  ([first, second]): [string, string] => [first, second],\n"
-        ");\nexport default catalog;\n"
+        "function copyIncompatiblePair(pair: readonly string[]): [string, string] {\n"
+        "  return [pair[0], pair[1]];\n"
+        "}\n"
+        "catalog.incompatibleCategories = "
+        "projectConfig.incompatibleCategories.map(copyIncompatiblePair);\n"
+        "export default catalog;\n"
     )
 
 

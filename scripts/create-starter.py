@@ -24,7 +24,7 @@ OMIT_ROOTS = {
     "docs",
     "examples",
     "public",
-    "starter-assets",
+    "replacement-artwork",
 }
 OMIT_DATA_FILES = {
     "src/data/project-config.json",
@@ -47,7 +47,9 @@ def _include(relative_path: Path) -> bool:
     parts = relative_path.parts
     if any(part in OMIT_DIRECTORY_NAMES for part in parts):
         return False
-    if parts[0] == ".tmp" or parts[0].startswith(".import-project"):
+    if parts[0] == ".tmp" or parts[0].startswith(
+        (".import-project", ".prepare-sprites-")
+    ):
         return False
     if (
         parts[0] in OMIT_ROOTS
@@ -75,8 +77,13 @@ def _copy_shared_files(destination: Path) -> None:
             for name in directories
             if name not in OMIT_DIRECTORY_NAMES
             and not (not relative_directory.parts and name in OMIT_ROOTS)
-            and not (not relative_directory.parts
-                     and (name == ".tmp" or name.startswith(".import-project")))
+            and not (
+                not relative_directory.parts
+                and (
+                    name == ".tmp"
+                    or name.startswith((".import-project", ".prepare-sprites-"))
+                )
+            )
         ]
         for filename in filenames:
             path = current_path / filename
@@ -103,8 +110,8 @@ def _copy_sample(destination: Path) -> None:
         destination / "assets" / "sprites",
     )
     shutil.copytree(
-        SAMPLE / "starter-assets",
-        destination / "starter-assets",
+        SAMPLE / "replacement-artwork",
+        destination / "replacement-artwork",
     )
     for filename in ("project-config.json", "project.ts", "sprite-catalog.ts", "sprite-manifest.ts"):
         source = SAMPLE / "src" / "data" / filename
@@ -121,6 +128,8 @@ def _copy_sample(destination: Path) -> None:
         SAMPLE / "technical-constraints.md",
         destination / ".github" / "technical-constraints.md",
     )
+
+
 def _rename_package(destination: Path) -> None:
     """Give the generated app a package name unrelated to Ranma."""
     package_path = destination / "package.json"
@@ -166,7 +175,7 @@ def main() -> int:
     except (FileExistsError, OSError, ValueError, KeyError, json.JSONDecodeError) as error:
         parser.error(str(error))
     print(f"Created starter project at {created}")
-    print("Follow README.md to add the sample preset and generate runtime assets.")
+    print("Follow README.md to replace the sample artwork and run the app.")
     return 0
 
 

@@ -21,6 +21,7 @@ class CreateStarterTests(unittest.TestCase):
             ".tmp/body.png",
             ".import-project-example/backups/assets/sprites/body.png",
             ".import-project.lock",
+            ".prepare-sprites-example/backups/assets/sprites/body.png",
             "src/data/project-import-state.json",
         ):
             with self.subTest(path=relative):
@@ -40,14 +41,16 @@ class CreateStarterTests(unittest.TestCase):
                 check=True,
                 text=True,
             )
-            imports = project / "starter-assets"
+            imports = project / "replacement-artwork"
             self.assertEqual(
                 {path.name for path in imports.iterdir()},
                 {
-                    "accessories__star-pin001.png",
-                    "bottoms__leaf-skirt001.png",
-                    "hair__cloud-curls001.png",
-                    "tops__sun-shirt001.png",
+                    "background.png",
+                    "body.png",
+                    "character_accessories001.png",
+                    "character_bottoms001.png",
+                    "character_hair001.png",
+                    "character_tops001.png",
                 },
             )
 
@@ -63,14 +66,16 @@ class CreateStarterTests(unittest.TestCase):
 
             self.assertTrue((destination / "assets" / "sprites" / "body.png").is_file())
             self.assertTrue((destination / "assets" / "sprites" / "background.png").is_file())
-            fixture = destination / "starter-assets"
+            fixture = destination / "replacement-artwork"
             self.assertEqual(
                 {path.name for path in fixture.iterdir()},
                 {
-                    "accessories__star-pin001.png",
-                    "bottoms__leaf-skirt001.png",
-                    "hair__cloud-curls001.png",
-                    "tops__sun-shirt001.png",
+                    "background.png",
+                    "body.png",
+                    "character_accessories001.png",
+                    "character_bottoms001.png",
+                    "character_hair001.png",
+                    "character_tops001.png",
                 },
             )
             self.assertFalse((destination / "assets" / "sprites" / "hair001.png").exists())
@@ -93,9 +98,11 @@ class CreateStarterTests(unittest.TestCase):
             )
             self.assertEqual(config["numberedImport"]["defaults"], {})
             readme = (destination / "README.md").read_text(encoding="utf-8")
-            self.assertIn("starter-assets", readme)
-            self.assertIn('--outfit "001:hair=cloud-curls001', readme)
-            self.assertIn("numbered `001`", readme)
+            self.assertIn("replacement-artwork", readme)
+            self.assertIn("npm run import:project", readme)
+            self.assertIn("Artwork replacement does not rename the app", readme)
+            self.assertIn("advanced incremental alternative", readme)
+            self.assertIn("composition.layers", readme)
             self.assertNotIn("sunny-day", readme)
             self.assertIn("RECOVERY.txt", readme)
             constraints = (
