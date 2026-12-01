@@ -1,10 +1,10 @@
-"""Discover a complete artwork set and print a read-only project replacement plan.
+"""Plan or transactionally apply a complete project artwork replacement.
 
 Usage: python scripts/import-project.py --dry-run
 
 The project-root .tmp directory must contain body.png, background.png, and
-zero or more wearable PNGs named <prefix>_<category><number>.png. Applying a
-replacement is intentionally not implemented by this command.
+zero or more wearable PNGs named <prefix>_<category><number>.png. Both modes
+use the same preflight. Successful apply retains a recoverable file backup.
 """
 
 import argparse
@@ -14,10 +14,15 @@ import importlib.util
 import json
 import math
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path, PurePosixPath
 
-from thumbnail_utils import inspect_png_artwork
+from thumbnail_utils import inspect_png_artwork, write_thumbnail
+from sprite_optimize import _optimize_one, write_manifest
+from project_import_transaction import checked_path, digest, snapshot, verify_snapshot, publish
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -25,6 +30,9 @@ CATEGORY_PATTERN = re.compile(r"^[a-z](?:[a-z-]*[a-z])?$")
 PREFIX_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$")
 ITEM_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*[0-9]+$")
 MANIFEST_VERSION = 1
+STATE_PATH = "src/data/project-import-state.json"
+DATA_PATHS = ["src/data/project-config.json", "src/data/sprite-catalog.ts",
+              "src/data/sprite-manifest.ts"]
 
 _PREPARE_MODULE = None
 
@@ -128,6 +136,7 @@ def _parse_manifest(path):
     if (
         not isinstance(scale, (int, float))
         or isinstance(scale, bool)
+        or not math.isfinite(scale)
         or scale <= 0
         or not isinstance(quality, int)
         or isinstance(quality, bool)
@@ -147,7 +156,7 @@ def _parse_manifest(path):
 
 def _safe_project_path(value, required_prefix=None):
     """Reject absolute, traversal, backslash, and unexpected asset paths."""
-    if not isinstance(value, str) or "\\" in value:
+    if not isinstance(value, str) or "\\" in value or ":" in value:
         raise RuntimeError(f'Unsafe project path "{value}".')
     if any(part in ("", ".", "..") for part in value.split("/")):
         raise RuntimeError(f'Unsafe project path "{value}".')
@@ -255,6 +264,24 @@ def _parse_wearable_name(filename):
 def build_plan(project_root=ROOT):
     """Validate .tmp artwork and return the complete replacement plan without writing."""
     project_root = Path(project_root)
+    _check_pending_recovery(project_root)
+    for relative in DATA_PATHS + [STATE_PATH]:
+        checked_path(project_root, relative)
+    original_data = snapshot(project_root, DATA_PATHS + [STATE_PATH])
+    state_path = project_root / STATE_PATH
+    state = None
+    if state_path.exists():
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as error:
+            raise RuntimeError(f"{STATE_PATH}: invalid import ownership state: {error}") from error
+        if (
+            not isinstance(state, dict) or state.get("version") != 1
+            or not isinstance(state.get("assets"), dict)
+            or any(not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value)
+                   for value in state["assets"].values())
+        ):
+            raise RuntimeError(f"{STATE_PATH}: invalid import ownership state; restore its backup.")
     input_dir = project_root / ".tmp"
     if input_dir.is_symlink():
         raise RuntimeError(f"{input_dir}: input directory must not be a symbolic link.")
@@ -268,6 +295,7 @@ def build_plan(project_root=ROOT):
         )
     except OSError as error:
         raise RuntimeError(f"Could not read input directory {input_dir}: {error}") from error
+    original_inputs = snapshot(project_root, [f".tmp/{path.name}" for path in input_entries])
 
     errors = []
     names_by_casefold = {}
@@ -308,6 +336,9 @@ def build_plan(project_root=ROOT):
         old_asset_files,
         placement,
     ) = _read_previous_state(project_root)
+    for relative in old_asset_files:
+        _check_asset_scope(relative)
+    original_assets = snapshot(project_root, old_asset_files)
     incoming = {}
     dimensions = set()
     for path in input_entries:
@@ -450,7 +481,7 @@ def build_plan(project_root=ROOT):
         optimized_id = "body" if kind == "base" else (
             "background" if kind == "background" else Path(destination).stem
         )
-        if kind == "background":
+        if optimized_id.startswith("background"):
             crop = (0, 0, width, height)
         else:
             crop = entry["crop"]
@@ -495,6 +526,23 @@ def build_plan(project_root=ROOT):
         "layers": [{"type": "base"}]
         + [{"type": "category", "category": category_id} for category_id in category_ids]
     }
+    if state is not None:
+        old_layers = config.get("composition", {}).get("layers")
+        previous_ids = {category["id"] for category in config["categories"]}
+        expected_layers = [{"type": "base"}] + [
+            {"type": "category", "category": category} for category in sorted(previous_ids)
+        ]
+        if (
+            not isinstance(old_layers, list)
+            or sorted(json.dumps(layer, sort_keys=True) for layer in old_layers)
+            != sorted(json.dumps(layer, sort_keys=True) for layer in expected_layers)
+        ):
+            raise RuntimeError("Current composition must contain the body and every category exactly once.")
+        kept_layers = [copy.deepcopy(layer) for layer in old_layers
+                       if layer["type"] == "base" or layer["category"] in category_ids]
+        kept_layers.extend({"type": "category", "category": category}
+                           for category in category_ids if category not in previous_ids)
+        project_config["composition"]["layers"] = kept_layers
     project_config["categories"] = categories
     project_config["requiredCategories"] = []
     project_config["requiredCategoryGroups"] = []
@@ -543,6 +591,33 @@ def build_plan(project_root=ROOT):
             {"kind": "sprite-manifest", "to": "src/data/sprite-manifest.ts"},
         ]
     )
+    asset_paths = {entry["to"] for entry in output_files
+                   if entry["kind"] in ("source-png", "optimized-webp", "thumbnail-png")}
+    owned = set(old_asset_files)
+    if state is not None:
+        owned = set(state["assets"])
+        if set(old_asset_files) != owned:
+            raise RuntimeError(
+                "Active assets differ from recorded workflow ownership. Reconcile incremental "
+                "or manual asset changes with project-import-state.json before replacing; "
+                "ownership is ambiguous."
+            )
+    for relative in owned | asset_paths:
+        _check_asset_scope(relative)
+        target = checked_path(project_root, relative)
+        if state is not None and relative in owned and digest(target) != state["assets"][relative]:
+            raise RuntimeError(f"{relative}: workflow-owned artwork changed externally; restore or reconcile before import.")
+        if relative in asset_paths and target.exists() and relative not in owned:
+            raise RuntimeError(f"{relative}: destination is not workflow-owned; move it before importing.")
+    if state is not None:
+        removed_asset_files = sorted(owned - asset_paths)
+    paths = owned | asset_paths | set(DATA_PATHS) | {STATE_PATH}
+    paths.update(f".tmp/{filename}" for filename in incoming)
+    baseline = snapshot(project_root, paths)
+    verify_snapshot(project_root, original_data | original_inputs | original_assets)
+    if any(baseline[path] != value for path, value in
+           (original_data | original_inputs | original_assets).items()):
+        raise RuntimeError("Project changed while planning; re-plan before importing.")
 
     composition = config.get("composition", {})
     old_layers = composition.get("layers", []) if isinstance(composition, dict) else []
@@ -550,6 +625,7 @@ def build_plan(project_root=ROOT):
         "mode": "read-only dry run",
         "projectRoot": ".",
         "inputDirectory": ".tmp",
+        "inputFiles": sorted(path.name for path in input_entries),
         "document": {"width": width, "height": height},
         "placement": copy.deepcopy(placement),
         "identity": {
@@ -563,16 +639,21 @@ def build_plan(project_root=ROOT):
         "composition": {
             "previousLayers": copy.deepcopy(old_layers),
             "plannedLayers": project_config["composition"]["layers"],
-            "userReviewRequired": True,
+            "userReviewRequired": state is None,
             "notice": (
                 "The initial order is deterministic (body, then categories by ID) and "
                 "does not infer garment overlap. Review it in project-config.json."
+            ) if state is None else (
+                "Preserved user-owned relative layer order; removed obsolete categories "
+                "and appended new categories by ID. Review new layers for garment overlap."
             ),
         },
         "projectConfig": project_config,
         "catalog": catalog,
         "manifest": generated_manifest,
         "generatedFiles": output_files,
+        "ownershipStateFile": STATE_PATH,
+        "baseline": baseline,
         "replacedAssetFiles": replaced_asset_files,
         "removed": {
             "categories": [category["id"] for category in config["categories"]],
@@ -584,8 +665,170 @@ def build_plan(project_root=ROOT):
     }
 
 
+def _check_asset_scope(relative):
+    """Only flat, conventional sprite outputs can be adopted or removed."""
+    allowed = (("assets/sprites/", ".png"), ("public/images/optimized/", ".webp"),
+               ("public/images/thumbnails/", ".png"))
+    for prefix, extension in allowed:
+        if relative.startswith(prefix):
+            name = relative[len(prefix):]
+            if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*" + re.escape(extension), name):
+                return
+    raise RuntimeError(f"{relative}: ambiguous workflow ownership; only flat sprite output paths are supported.")
+
+
+def _check_pending_recovery(root):
+    """Do not compound an interrupted or incomplete earlier publication."""
+    for directory in root.glob(".import-project-*"):
+        if not directory.is_dir() or directory.is_symlink():
+            raise RuntimeError(f"Unexpected recovery path: {directory}; inspect it before importing.")
+        journal_path = checked_path(root, f"{directory.name}/journal.json")
+        if not journal_path.exists():
+            raise RuntimeError(f"Incomplete import staging at {directory}; inspect and move it outside the project before retrying.")
+        try:
+            status = json.loads(journal_path.read_text(encoding="utf-8"))["status"]
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise RuntimeError(f"Unreadable recovery journal {journal_path}; inspect before retrying.") from error
+        if status not in ("committed", "rolled-back"):
+            raise RuntimeError(f"Pending recovery at {directory}; follow {directory / 'RECOVERY.txt'} before retrying.")
+
+
+def _catalog_text(plan):
+    """Generate the complete typed catalog while keeping shared project rules in JSON."""
+    catalog = copy.deepcopy(plan["catalog"])
+    for item in catalog["items"]:
+        item.pop("input")
+    text = json.dumps(catalog, indent=2)
+    placement = ", ".join(f"{key}: {value}" for key, value in plan["placement"].items())
+    # Keep the incremental importer's established shared transform boundary.
+    return (
+        "/**\n * Project artwork catalog generated by scripts/import-project.py.\n"
+        " * Depends on project configuration and shared types; exports catalog.\n"
+        " * @module data/sprite-catalog\n */\n"
+        'import type { Catalog } from "../types";\n'
+        'import projectConfig from "./project-config.json";\n'
+        f"const sharedSpritePlacement = {{ {placement} }};\n"
+        f"const catalog: Catalog = {text};\n"
+        "catalog.base.placement = sharedSpritePlacement;\n"
+        "catalog.categories = projectConfig.categories;\n"
+        "catalog.requiredCategories = projectConfig.requiredCategories;\n"
+        "catalog.requiredCategoryGroups = projectConfig.requiredCategoryGroups;\n"
+        "catalog.incompatibleCategories = projectConfig.incompatibleCategories.map(\n"
+        "  ([first, second]): [string, string] => [first, second],\n"
+        ");\nexport default catalog;\n"
+    )
+
+
+def _validate_staged(staged):
+    """Format generated data and run the existing validator against the staged project."""
+    formatting = subprocess.run(
+        ["node", str(SCRIPTS_DIR.parent / "node_modules" / "prettier" / "bin" / "prettier.cjs"),
+         "--write", "--config", str(SCRIPTS_DIR.parent / ".prettierrc.json"),
+         *(str(staged / relative) for relative in DATA_PATHS + [STATE_PATH])],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if formatting.returncode:
+        raise RuntimeError(f"Staged data formatting failed:\n{formatting.stdout}{formatting.stderr}")
+    for relative in ("scripts/validate-catalog.ts", "scripts/catalog-validation.ts",
+                     "src/data/project.ts", "src/core/catalog-model.ts", "src/types.ts"):
+        destination = staged / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SCRIPTS_DIR.parent / relative, destination)
+    (staged / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
+    loader = SCRIPTS_DIR.parent / "node_modules" / "tsx" / "dist" / "cli.mjs"
+    result = subprocess.run(
+        ["node", str(loader), str(staged / "scripts" / "validate-catalog.ts")],
+        capture_output=True, text=True, encoding="utf-8",
+    )
+    if result.returncode:
+        raise RuntimeError(f"Staged project validation failed:\n{result.stdout}{result.stderr}")
+
+
+def apply_plan(plan, project_root=ROOT):
+    """Stage, validate and publish exactly this plan; leave inputs and backups intact."""
+    root = Path(project_root)
+    # An exclusive lock serializes cooperating importers without touching user files.
+    lock = checked_path(root, ".import-project.lock")
+    try:
+        handle = lock.open("xb")
+    except FileExistsError as error:
+        raise RuntimeError(f"{lock} exists. Stop other imports; inspect pending recovery before removing this lock.") from error
+    directory = None
+    try:
+        with handle:
+            verify_snapshot(root, plan["baseline"])
+            _verify_input_set(root, plan)
+            directory = Path(tempfile.mkdtemp(prefix=".import-project-", dir=root))
+            staged = directory / "project"
+            items = {item["source"]: item for item in plan["items"]}
+            manifest = copy.deepcopy(plan["manifest"])
+            settings = manifest["settings"]
+            for entry in plan["generatedFiles"]:
+                if entry["kind"] != "source-png":
+                    continue
+                relative = entry["to"]
+                destination = staged / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(checked_path(root, entry["from"]), destination)
+                if digest(destination) != plan["baseline"][entry["from"]]:
+                    raise RuntimeError(f"{entry['from']} changed during staging; re-plan.")
+                key, generated, _ = _optimize_one((
+                    str(destination), settings["scale"], settings["quality"], settings["lossless"],
+                    str(staged / "public" / "images" / "optimized"), str(staged),
+                    str(staged / "public"), relative, destination.stem,
+                    manifest["sprites"][relative]["file"],
+                ))
+                if generated != manifest["sprites"][key]:
+                    raise RuntimeError(f"{relative}: generated geometry or hash differs from preflight.")
+                if relative in items:
+                    item = items[relative]
+                    write_thumbnail(destination, item["id"],
+                                    tuple(item["thumbnail"][key] for key in ("x", "y", "width", "height")),
+                                    staged / "public" / "images" / "thumbnails")
+            data = staged / "src" / "data"
+            data.mkdir(parents=True, exist_ok=True)
+            (data / "project-config.json").write_text(
+                json.dumps(plan["projectConfig"], indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            (data / "sprite-catalog.ts").write_text(_catalog_text(plan), encoding="utf-8")
+            write_manifest(manifest, data / "sprite-manifest.ts",
+                           staged / "public" / "images" / "optimized")
+            asset_paths = [entry["to"] for entry in plan["generatedFiles"]
+                           if entry["kind"] in ("source-png", "optimized-webp", "thumbnail-png")]
+            state = {"version": 1, "assets": snapshot(staged, asset_paths)}
+            (staged / STATE_PATH).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+            _validate_staged(staged)
+            _verify_input_set(root, plan)
+            changes = sorted(set(asset_paths) | set(plan["removed"]["assetFiles"])
+                             | set(DATA_PATHS) | {STATE_PATH})
+            publish(root, staged, changes, plan["baseline"], directory)
+    except BaseException as error:
+        if (
+            directory is not None and (directory / "journal.json").exists()
+            and str(directory) not in str(error)
+        ):
+            raise RuntimeError(
+                f"Import stopped: {error}. Retain {directory}; follow "
+                f"{directory / 'RECOVERY.txt'} using {directory / 'journal.json'}."
+            ) from error
+        raise
+    finally:
+        lock.unlink()
+        # Never discard evidence once the write-ahead publication journal exists.
+        if directory is not None and not (directory / "journal.json").exists():
+            shutil.rmtree(directory)
+    return directory
+
+
+def _verify_input_set(root, plan):
+    """Detect additions/removals as well as byte edits to planned PNG inputs."""
+    names = sorted(path.name for path in (root / ".tmp").iterdir()
+                   if path.suffix.casefold() == ".png")
+    if names != plan["inputFiles"]:
+        raise RuntimeError(".tmp PNG set changed since planning; re-plan before importing.")
+
+
 def main():
-    """Run the read-only planner; refuse apply until a later implementation step."""
+    """Use one preflight for read-only planning and transactional full replacement."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--dry-run",
@@ -593,16 +836,13 @@ def main():
         help="validate .tmp and print the complete replacement plan without writing files",
     )
     args = parser.parse_args()
-    if not args.dry_run:
-        print(
-            "Apply is not implemented yet. Nothing was changed. "
-            "Run `npm run import:project -- --dry-run` to inspect the replacement plan.",
-            file=sys.stderr,
-        )
-        return 2
-
     try:
         plan = build_plan(ROOT)
+        if not args.dry_run:
+            backup = apply_plan(plan, ROOT)
+            print(f"Project artwork replaced. Recoverable backup: {backup}")
+            print(plan["composition"]["notice"])
+            return 0
     except (OSError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 1

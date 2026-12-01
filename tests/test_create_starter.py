@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import subprocess
 import sys
@@ -12,6 +13,20 @@ ARTWORK_SCRIPT = ROOT / "examples" / "starter-sample" / "create_artwork.py"
 
 
 class CreateStarterTests(unittest.TestCase):
+    def test_import_inputs_backups_lock_and_ownership_are_not_scaffolded(self):
+        spec = importlib.util.spec_from_file_location("create_starter", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for relative in (
+            ".tmp/body.png",
+            ".import-project-example/backups/assets/sprites/body.png",
+            ".import-project.lock",
+            "src/data/project-import-state.json",
+        ):
+            with self.subTest(path=relative):
+                self.assertFalse(module._include(Path(relative)))
+        self.assertTrue(module._include(Path("scripts/project_import_transaction.py")))
+
     def test_artwork_generator_numbers_the_single_sample_outfit(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)

@@ -77,9 +77,20 @@ Use this file as the source of truth for data and behavior constraints when chan
 8. `npm run import:project -- --dry-run` is the separate full-replacement planner:
    it reads `.tmp/body.png`, `.tmp/background.png` and optional
    `<prefix>_<category><number>.png` wearable files, discovers categories and
-   groups from filenames, and prints a read-only replacement plan. It does not
-   change the incremental `prepare-sprites.py` command. Applying replacement
-   is not implemented until the later transactional-import step.
+   groups from filenames, and prints a read-only replacement plan.
+   `npm run import:project` applies that same plan after staging and running
+   the existing catalog/composition/defaults validator against the staged set.
+   It does not change the incremental `prepare-sprites.py` command.
+   Replacement tracks owned asset paths/hashes in
+   `src/data/project-import-state.json`; retain and commit this state to preserve
+   user-owned relative layer order on later imports. Unowned collisions,
+   changed owned artwork, links, case aliases and ambiguous paths fail closed.
+   Only explicitly owned files are removed. Successful and failed publications
+   retain `.import-project-*` backups and journals; incomplete recovery blocks
+   further imports. Follow their `RECOVERY.txt` instructions, preserving external
+   edits. Stop dev/build processes during apply: publication is atomic per file,
+   not a reader-atomic project-wide switch. See the recovery contract in
+   [starter setup](../docs/starter-setup.md#replacement-ownership-and-recovery).
 
 ## Preview geometry (`src/render/canvas-renderer.ts`)
 

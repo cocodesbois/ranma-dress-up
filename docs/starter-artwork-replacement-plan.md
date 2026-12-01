@@ -13,8 +13,8 @@ Its setup still requires coordinating project configuration and records in
 outputs and checks incoming artwork against the current document dimensions.
 It is an incremental importer, not a sample-replacement workflow.
 
-The replacement commands below are proposed interfaces, not commands available
-in the current starter.
+The replacement command now supports planning and transactional apply. Making
+it the scaffold's primary onboarding workflow remains Step 4.
 
 ## Agreed workflow
 
@@ -129,13 +129,13 @@ not rewrite its existing artwork or generated assets as a side effect. Reuse
 safe processing and transaction helpers where practical, without broad
 unrelated importer refactoring.
 
-| Step | Scope                                                    | Status    | PR / evidence                                                                                                                                                                                                                                    |
-| ---- | -------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | Document the agreed contract and implementation sequence | Merged    | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                                                                                                             |
-| 1    | User-owned composition and empty-wardrobe support        | Merged    | [PR #113](https://github.com/cocodesbois/ranma-dress-up/pull/113); merged 2026-12-01. Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned. |
-| 2    | Filename discovery and read-only replacement planning    | In review | [PR #114](https://github.com/cocodesbois/ranma-dress-up/pull/114); deterministic read-only plan, filename/artwork validation, generated outputs and removals, body/background-only support, focused tests and docs. Apply remains unavailable.   |
-| 3    | Transactional full-set replacement                       | Pending   |                                                                                                                                                                                                                                                  |
-| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                                                                                                                                                                                  |
+| Step | Scope                                                    | Status                  | PR / evidence                                                                                                                                                                                                                                                                                                                                                                             |
+| ---- | -------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Document the agreed contract and implementation sequence | Merged                  | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                                                                                                                                                                                                                                                      |
+| 1    | User-owned composition and empty-wardrobe support        | Merged                  | [PR #113](https://github.com/cocodesbois/ranma-dress-up/pull/113); merged 2026-12-01. Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned.                                                                                                                                          |
+| 2    | Filename discovery and read-only replacement planning    | Merged                  | [PR #114](https://github.com/cocodesbois/ranma-dress-up/pull/114); merged 2026-12-01 at 09:25:46Z. Deterministic read-only preflight and full replacement plan.                                                                                                                                                                                                                           |
+| 3    | Transactional full-set replacement                       | Implemented; PR pending | Shared preflight; staged generation and existing project validator; explicit hashed ownership; retained backups/write-ahead journal; guarded rollback and recovery blocking. Focused tests cover repeat imports, dimensions/removals/empty wardrobe, layer order, input/identity/unrelated-file preservation, collisions, links, generation/publication failures and incomplete rollback. |
+| 4    | Starter onboarding and fresh-scaffold verification       | Pending                 |                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ### Step 1: Simplify project configuration
 
@@ -185,6 +185,25 @@ handles added/removed categories and changed dimensions without stale outputs.
 Unchanged reimports are valid. Input originals, unrelated files and identity
 settings survive. Injected generation/publication failures demonstrate
 unchanged active data or complete rollback; recovery failures retain evidence.
+
+**Implementation evidence (2026-12-01):** Apply consumes `build_plan`, formats
+generated data and runs the existing catalog/composition/defaults validator on
+the staged project. Hashed asset ownership and import state distinguish first
+replacement from later imports. Successful and failed publications retain
+backups and a write-ahead journal; incomplete recovery blocks retry. Publication
+is atomic per file, not reader-atomic across the full set: stop dev/build
+processes during apply. The [recovery contract](starter-setup.md#replacement-ownership-and-recovery)
+describes bootstrap ownership, concurrent-edit guards and deliberate ownership
+reconciliation after manual/incremental artwork edits.
+
+Automated checks passed: 18 focused importer tests, scaffold exclusion checks,
+the complete suite (241 JavaScript/TypeScript tests passed, one skipped;
+46 Python tests passed), lint (existing warnings only), formatting, type
+checking, catalog validation, optimized-sprite check and Vite build.
+The incremental importer was also exercised against an applied replacement
+catalog. Ranma source artwork and generated assets remain unchanged. Browser
+rendering, layer overlap, Reset, PNG export and offline checks remain
+maintainer-owned; Step 4 onboarding/fresh-scaffold end-to-end work is not included.
 
 ### Step 4: Make replacement the starter's primary workflow
 

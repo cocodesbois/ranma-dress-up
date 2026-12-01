@@ -2,9 +2,9 @@
 
 For the simpler `.tmp`-based artwork replacement workflow, see
 [Simpler starter artwork replacement](starter-artwork-replacement-plan.md).
-Step 2 provides a read-only filename and replacement planner; applying a
-replacement is not implemented yet. The instructions below describe the
-current setup workflow.
+Step 3 enables transactional replacement as well as read-only planning.
+The scaffold's primary onboarding instructions below remain the incremental
+workflow until the separate onboarding step.
 
 To inspect a replacement plan in the repository root, copy `body.png`,
 `background.png` and any wearable PNGs into `.tmp`, then run:
@@ -17,9 +17,65 @@ Wearables use `<prefix>_<category><number>.png`, for example
 `character_top001.png`; categories are discovered from those names. The
 planner requires matching, nontransparent PNG canvas dimensions and reports
 the proposed data, generated files, removals and initial layer order. Running
-`npm run import:project` without `--dry-run` reports that apply is unavailable
-and leaves project files and `.tmp` unchanged. The plan preserves app identity,
-branding and deployment settings.
+`npm run import:project` without `--dry-run` performs the same preflight, stages
+the complete replacement and validates its catalog, composition and startup
+defaults before publishing. Inputs in `.tmp`, app identity, branding, deployment
+settings and unrelated files stay unchanged. PNG bytes are copied, not rewritten.
+
+The first replacement discards the sample composition. Review the initial
+body/category order in `src/data/project-config.json`; it does not infer garment
+overlap. Subsequent replacements preserve your relative order, remove obsolete
+categories and append new categories. The supplied set is authoritative:
+removing a wearable removes its old source, WebP, thumbnail and catalog entry,
+and new canvas dimensions replace the old document dimensions.
+
+### Replacement ownership and recovery
+
+The initial ownership boundary is the current generated manifest's source/WebP
+paths and catalog item source/thumbnail paths. Only conventional, flat files in
+`assets/sprites`, `public/images/optimized` and `public/images/thumbnails` may
+be adopted; ambiguous paths, links (including directory junctions), case aliases
+and unowned destination collisions fail before publication. Unreferenced files
+are not swept or deleted.
+
+A successful import writes versioned `src/data/project-import-state.json` with
+SHA-256 hashes of its owned assets. Commit this state with imported data/assets.
+Do not delete it to bypass a conflict: it also distinguishes the first import
+from later imports with user-owned layer ordering. Later imports refuse changed
+or missing owned assets and differences between recorded ownership and active
+manifest/catalog paths. The incremental importer is unchanged; after using it
+or manually changing artwork, deliberately reconcile ownership before another
+full replacement (review the exact active asset paths and hashes in the state,
+or restore the previous import's backup). Never claim ownership of unrelated
+files merely to suppress a collision.
+
+Each apply retains `.import-project-<id>` with `backups`, `journal.json`,
+`RECOVERY.txt` and staged evidence. Backups preserve replaced and removed bytes;
+they are retained even on success. Inputs, backups and the publication lock
+are Git-ignored, excluded from scaffold copies and outside Vite's public build
+inputs. Keep a separate original-artwork backup too.
+
+Publication uses atomic **per-file** replacement, not an atomic switch of the
+entire project. Stop dev/build processes during apply so readers cannot observe
+an intermediate set. A cooperative exclusive `.import-project.lock` prevents
+simultaneous imports. The importer checks planned inputs and target hashes
+again before publishing and before each target write. Do not edit project
+files during apply; these guards are not filesystem-wide locking against
+arbitrary concurrent writers.
+
+On publication failure, rollback restores only targets still matching this
+attempt's published hashes, preserving detected external edits. If rollback
+cannot finish, retain the reported directory and follow its exact per-file
+`RECOVERY.txt` instructions using the before/after hashes and backup locations
+in `journal.json`. An interrupted process also leaves a write-ahead journal;
+new imports refuse pending recovery. Stop other import/dev/build processes,
+restore each target whose hash matches the recorded after state, leave targets
+already matching the before state alone, and manually reconcile any other hash.
+Only after recovery, mark the journal status `rolled-back` and remove a stale
+`.import-project.lock` if no importer is running. A directory without a journal
+contains pre-publication staging only; inspect and move it outside the project
+before retrying. Completed backups may be archived outside the project once
+they are no longer needed.
 
 The starter sample lives in `examples/starter-sample/`. It uses original
 480 x 720 artwork, categories (`accessories`, `bottoms`, `hair`, `tops`) and a
