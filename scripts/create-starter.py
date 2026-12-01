@@ -31,6 +31,7 @@ OMIT_DATA_FILES = {
     "src/data/project.ts",
     "src/data/sprite-catalog.ts",
     "src/data/sprite-manifest.ts",
+    "src/data/project-import-state.json",
 }
 OMIT_RANMA_TEST_FILES = {
     "tests/catalog-model.test.ts",
@@ -45,6 +46,8 @@ def _include(relative_path: Path) -> bool:
     """Return whether a repository path is shared starter code."""
     parts = relative_path.parts
     if any(part in OMIT_DIRECTORY_NAMES for part in parts):
+        return False
+    if parts[0] == ".tmp" or parts[0].startswith(".import-project"):
         return False
     if (
         parts[0] in OMIT_ROOTS
@@ -72,6 +75,8 @@ def _copy_shared_files(destination: Path) -> None:
             for name in directories
             if name not in OMIT_DIRECTORY_NAMES
             and not (not relative_directory.parts and name in OMIT_ROOTS)
+            and not (not relative_directory.parts
+                     and (name == ".tmp" or name.startswith(".import-project")))
         ]
         for filename in filenames:
             path = current_path / filename
