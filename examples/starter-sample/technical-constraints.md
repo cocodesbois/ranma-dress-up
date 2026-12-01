@@ -35,6 +35,8 @@
   configuration tests remain. Add focused tests for each new project's rules.
 - Never copy Ranma artwork, aliases, defaults or project configuration into a
   scaffold. Use only the independent sample assets and project config.
-- The MIT license covers original application code, documentation and the
-  original sample artwork. Third-party artwork, characters and trademarks have
-  separate rights.
+- The six approved sample PNGs were supplied with the project and derived by
+  extracting/reconstructing layers from a generated flattened illustration.
+  The installer copies those files byte-for-byte and does not create,
+  reconstruct or resize the artwork. Third-party artwork, characters and
+  trademarks have separate rights.

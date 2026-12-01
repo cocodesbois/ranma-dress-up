@@ -9,7 +9,7 @@ import type * as Types from "../../../src/types";
 // prettier-ignore
 const spriteManifest: Types.SpriteManifest = {
   "version": 1,
-  "document": { "width": 480, "height": 720 },
+  "document": { "width": 1024, "height": 1536 },
   "settings": { "scale": 0.5, "quality": 85, "lossless": false },
   "sprites": {}
 };

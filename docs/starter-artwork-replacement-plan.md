@@ -246,15 +246,17 @@ type checking, formatting, optimized-sprite check, catalog validation and Vite
 build. Lint passed with 13 existing warnings. Browser checks for alignment,
 overlap, Reset, PNG export and offline behavior remain maintainer-owned.
 
-The sample artwork was subsequently refreshed with an original full-body adult
-woman with long copper-red hair, blue eyes, a separate white blouse and
-trousers, red shoes, a handbag and a sunny landscape. The Pillow generator now
-emits the matching body/background plus five transparent, aligned 480 x 720
-wearable layers in one numbered outfit. Sample project categories, composition
-and tests match those assets. A fresh scaffold imported the set twice; the
-second import preserved a manually changed layer order and the original project
-identity. Scaffold tests, type checking, catalog validation, formatting and
-build passed, and the rendered app preview showed the replacement outfit.
+The approved sample artwork was subsequently replaced with six supplied
+1024 x 1536 PNGs: background, body (including shoes), hair, top, pants and a
+shirt pin. The layers were derived by extracting/reconstructing them from a
+generated flattened illustration. Fixtures retain the supplied filenames and
+PNG bytes; `install_sample_artwork.py` copies them unchanged into the active
+sample and incremental inputs rather than drawing or resizing them. Sample
+categories, composition and tests match those assets. A fresh scaffold imported
+the exact set twice; the second import preserved a manually changed layer order
+and the original project identity. Scaffold tests, type checking, catalog
+validation, formatting and build passed, and the rendered app preview showed
+the replacement outfit.
 
 ## Validation and handoff
 

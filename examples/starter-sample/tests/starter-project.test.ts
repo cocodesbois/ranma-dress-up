@@ -16,8 +16,7 @@ describe("independent starter sample", () => {
         "accessories",
         "hair",
         "pants",
-        "shoes",
-        "tops",
+        "top",
       ]);
       const compositionLayers = projectData.composition.layers;
       expect(compositionLayers[0]).toEqual({ type: "base" });
@@ -26,17 +25,16 @@ describe("independent starter sample", () => {
           .filter((layer) => layer.type === "category")
           .map((layer) => layer.category)
           .sort(),
-      ).toEqual(["accessories", "hair", "pants", "shoes", "tops"]);
+      ).toEqual(["accessories", "hair", "pants", "top"]);
       expect(catalog.base.id).toBe("body");
-      expect(spriteManifest.document).toEqual({ width: 480, height: 720 });
+      expect(spriteManifest.document).toEqual({ width: 1024, height: 1536 });
       const itemIds = catalog.items.map(({ id }) => id);
       expect(itemIds).toEqual(
         expect.arrayContaining([
-          "character-accessories001",
-          "character-hair001",
-          "character-pants001",
-          "character-shoes001",
-          "character-tops001",
+          "sample-accessories001",
+          "sample-hair001",
+          "sample-pants001",
+          "sample-top001",
         ]),
       );
       expect(itemIds.every((id) => /\d+$/.test(id))).toBe(true);
@@ -44,11 +42,10 @@ describe("independent starter sample", () => {
       expect(Object.keys(outfits)).toEqual(["001"]);
       expect(Object.keys(outfits).every((id) => /^[0-9]+$/.test(id))).toBe(true);
       expect(outfits["001"]).toEqual({
-        pants: "character-pants001",
-        tops: "character-tops001",
-        hair: "character-hair001",
-        shoes: "character-shoes001",
-        accessories: "character-accessories001",
+        pants: "sample-pants001",
+        top: "sample-top001",
+        hair: "sample-hair001",
+        accessories: "sample-accessories001",
       });
     },
   );
