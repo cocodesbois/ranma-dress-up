@@ -82,13 +82,12 @@ contains pre-publication staging only; inspect and move it outside the project
 before retrying. Completed backups may be archived outside the project once
 they are no longer needed.
 
-The starter sample lives in `examples/starter-sample/`. It uses the approved
-1024 x 1536 layered artwork and categories (`accessories`, `hair`, `pants`,
-`top`) with a draw order that differs from Ranma's. Its body layer includes
-shoes. The supplied PNGs were derived by extracting/reconstructing layers from
-a generated flattened illustration; `examples/starter-sample/install_sample_artwork.py`
-copies them unchanged into the sample and incremental fixtures. No Ranma
-artwork is included in a scaffold.
+The starter sample lives in `examples/starter-sample/`. It uses five supplied
+1024 x 1536 PNGs: body, background, hair, dress and shoes. The sample config
+and incremental fixtures use the three wearable categories, ordered as shoes,
+dress and hair. `examples/starter-sample/install_sample_artwork.py` copies the
+images unchanged into the sample and incremental fixtures. No Ranma artwork
+is included in a scaffold.
 
 The project owner selected MIT for original application code and documentation.
 The root `LICENSE` explicitly excludes Ranma artwork, characters, names,

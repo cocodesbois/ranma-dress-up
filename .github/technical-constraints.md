@@ -156,7 +156,7 @@ Use this file as the source of truth for data and behavior constraints when chan
 - `scripts/create-starter.py` creates a new, non-existing destination from shared app code and the independent fixture in `examples/starter-sample/`. It must exclude Ranma-specific source artwork, generated images, icons and project data, and must never overwrite or delete destination files.
 - The starter's primary artwork workflow copies a complete set into project-root `.tmp` and runs `npm run import:project`; categories are discovered from wearable filenames. Review `composition.layers` after the first import. `python scripts/prepare-sprites.py` remains the advanced incremental alternative.
 - `.tmp/`, `.import-project-*`, `.import-project.lock` and `.prepare-sprites-*` are local inputs or recovery artifacts: ignore them in Git, exclude them from scaffold copies, and keep them outside build inputs. Vite builds from `src/` and `public/`; it does not copy project-root temporary data.
-- The starter's MIT license covers original application code and documentation only; the Ranma artwork and other third-party materials are explicitly excluded. Sample artwork provenance is documented alongside its reproducible source script.
+- The starter's MIT license covers original application code and documentation only; the Ranma artwork and other third-party materials are explicitly excluded. Supplied sample artwork and its byte-preserving installer are documented alongside the sample.
 - Validate the scaffold from a fresh temporary destination by following `docs/starter-setup.md`. The generated app uses the existing importer, optimizer, thumbnail, catalog validation and Vite commands.
 
 ## Change checklist

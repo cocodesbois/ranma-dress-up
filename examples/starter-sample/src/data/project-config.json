@@ -16,29 +16,27 @@
   },
   "defaults": {
     "preferredPresetId": "001",
-    "initialCategory": "top"
+    "initialCategory": "dress"
   },
   "composition": {
     "layers": [
       { "type": "base" },
-      { "type": "category", "category": "pants" },
-      { "type": "category", "category": "top" },
-      { "type": "category", "category": "accessories" },
+      { "type": "category", "category": "shoes" },
+      { "type": "category", "category": "dress" },
       { "type": "category", "category": "hair" }
     ]
   },
   "categories": [
-    { "id": "accessories", "label": "Accessories" },
+    { "id": "dress", "label": "Dress" },
     { "id": "hair", "label": "Hair" },
-    { "id": "pants", "label": "Pants" },
-    { "id": "top", "label": "Top" }
+    { "id": "shoes", "label": "Shoes" }
   ],
-  "requiredCategories": ["hair"],
-  "requiredCategoryGroups": [["pants", "top"]],
+  "requiredCategories": ["hair", "dress"],
+  "requiredCategoryGroups": [],
   "incompatibleCategories": [],
   "numberedImport": {
     "filenameAliases": [],
-    "triggerCategories": ["pants", "top"],
+    "triggerCategories": ["dress", "shoes"],
     "defaults": {}
   }
 }

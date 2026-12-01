@@ -30,7 +30,7 @@ class CreateStarterTests(unittest.TestCase):
                 self.assertFalse(module._include(Path(relative)))
         self.assertTrue(module._include(Path("scripts/project_import_transaction.py")))
 
-    def test_artwork_installer_copies_approved_outfit_without_changing_pngs(self):
+    def test_artwork_installer_copies_approved_layers_without_changing_pngs(self):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
             subprocess.run(
@@ -49,19 +49,18 @@ class CreateStarterTests(unittest.TestCase):
                 {
                     "background.png",
                     "body.png",
-                    "sample_accessories001.png",
+                    "sample_dress001.png",
                     "sample_hair001.png",
-                    "sample_pants001.png",
-                    "sample_top001.png",
+                    "sample_shoes001.png",
                 },
             )
             sources = ROOT / "examples" / "starter-sample" / "replacement-artwork"
             for path in imports.glob("*.png"):
                 with Image.open(path) as image:
                     self.assertEqual(image.size, (1024, 1536))
-                    self.assertEqual(image.mode, "RGBA")
+                    self.assertEqual(image.mode, "RGB" if path.name == "background.png" else "RGBA")
                 self.assertEqual(path.read_bytes(), (sources / path.name).read_bytes())
-            for category in ("accessories", "hair", "pants", "top"):
+            for category in ("dress", "hair", "shoes"):
                 name = f"sample_{category}001.png"
                 with Image.open(imports / name) as image:
                     self.assertEqual(image.getchannel("A").getextrema()[0], 0)
@@ -69,10 +68,9 @@ class CreateStarterTests(unittest.TestCase):
             self.assertEqual(
                 {path.name for path in (project / "starter-assets").glob("*.png")},
                 {
-                    "accessories__sample-accessories001.png",
+                    "dress__sample-dress001.png",
                     "hair__sample-hair001.png",
-                    "pants__sample-pants001.png",
-                    "top__sample-top001.png",
+                    "shoes__sample-shoes001.png",
                 },
             )
             for filename in ("body.png", "background.png"):
@@ -80,7 +78,7 @@ class CreateStarterTests(unittest.TestCase):
                     (project / "assets" / "sprites" / filename).read_bytes(),
                     (sources / filename).read_bytes(),
                 )
-            for category in ("accessories", "hair", "pants", "top"):
+            for category in ("dress", "hair", "shoes"):
                 source_name = f"sample_{category}001.png"
                 incremental_name = f"{category}__sample-{category}001.png"
                 self.assertEqual(
@@ -106,16 +104,15 @@ class CreateStarterTests(unittest.TestCase):
                 {
                     "background.png",
                     "body.png",
-                    "sample_accessories001.png",
+                    "sample_dress001.png",
                     "sample_hair001.png",
-                    "sample_pants001.png",
-                    "sample_top001.png",
+                    "sample_shoes001.png",
                 },
             )
             for path in fixture.glob("*.png"):
                 with Image.open(path) as image:
                     self.assertEqual(image.size, (1024, 1536))
-                    self.assertEqual(image.mode, "RGBA")
+                    self.assertEqual(image.mode, "RGB" if path.name == "background.png" else "RGBA")
             for filename in ("body.png", "background.png"):
                 self.assertEqual(
                     (destination / "assets" / "sprites" / filename).read_bytes(),
@@ -129,10 +126,9 @@ class CreateStarterTests(unittest.TestCase):
                     ).glob("*.png")
                 },
                 {
-                    "accessories__sample-accessories001.png",
+                    "dress__sample-dress001.png",
                     "hair__sample-hair001.png",
-                    "pants__sample-pants001.png",
-                    "top__sample-top001.png",
+                    "shoes__sample-shoes001.png",
                 },
             )
             self.assertFalse((destination / "assets" / "sprites" / "hair001.png").exists())
@@ -150,7 +146,11 @@ class CreateStarterTests(unittest.TestCase):
             package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
             self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
             self.assertTrue((destination / "scripts" / "import-project.py").is_file())
-            self.assertEqual(config["numberedImport"]["triggerCategories"], ["pants", "top"])
+            self.assertEqual(config["numberedImport"]["triggerCategories"], ["dress", "shoes"])
+            self.assertEqual(
+                [category["id"] for category in config["categories"]],
+                ["dress", "hair", "shoes"],
+            )
             self.assertEqual(config["numberedImport"]["defaults"], {})
             readme = (destination / "README.md").read_text(encoding="utf-8")
             self.assertIn("replacement-artwork", readme)

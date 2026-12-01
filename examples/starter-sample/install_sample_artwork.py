@@ -10,10 +10,9 @@ from pathlib import Path
 ARTWORK_FILES = {
     "background.png": "background.png",
     "body.png": "body.png",
-    "sample_accessories001.png": "accessories__sample-accessories001.png",
+    "sample_dress001.png": "dress__sample-dress001.png",
     "sample_hair001.png": "hair__sample-hair001.png",
-    "sample_pants001.png": "pants__sample-pants001.png",
-    "sample_top001.png": "top__sample-top001.png",
+    "sample_shoes001.png": "shoes__sample-shoes001.png",
 }
 
 

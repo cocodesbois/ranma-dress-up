@@ -12,12 +12,7 @@ describe("independent starter sample", () => {
   it.skipIf(!isIndependentSample || hasImportedReplacement)(
     "builds the portrait sample from project data",
     () => {
-      expect(projectConfig.categories.map(({ id }) => id)).toEqual([
-        "accessories",
-        "hair",
-        "pants",
-        "top",
-      ]);
+      expect(projectConfig.categories.map(({ id }) => id)).toEqual(["dress", "hair", "shoes"]);
       const compositionLayers = projectData.composition.layers;
       expect(compositionLayers[0]).toEqual({ type: "base" });
       expect(
@@ -25,27 +20,21 @@ describe("independent starter sample", () => {
           .filter((layer) => layer.type === "category")
           .map((layer) => layer.category)
           .sort(),
-      ).toEqual(["accessories", "hair", "pants", "top"]);
+      ).toEqual(["dress", "hair", "shoes"]);
       expect(catalog.base.id).toBe("body");
       expect(spriteManifest.document).toEqual({ width: 1024, height: 1536 });
       const itemIds = catalog.items.map(({ id }) => id);
       expect(itemIds).toEqual(
-        expect.arrayContaining([
-          "sample-accessories001",
-          "sample-hair001",
-          "sample-pants001",
-          "sample-top001",
-        ]),
+        expect.arrayContaining(["sample-dress001", "sample-hair001", "sample-shoes001"]),
       );
       expect(itemIds.every((id) => /\d+$/.test(id))).toBe(true);
       const outfits = Object.fromEntries(catalog.outfits.map(({ id, items }) => [id, items]));
       expect(Object.keys(outfits)).toEqual(["001"]);
       expect(Object.keys(outfits).every((id) => /^[0-9]+$/.test(id))).toBe(true);
       expect(outfits["001"]).toEqual({
-        pants: "sample-pants001",
-        top: "sample-top001",
+        dress: "sample-dress001",
         hair: "sample-hair001",
-        accessories: "sample-accessories001",
+        shoes: "sample-shoes001",
       });
     },
   );

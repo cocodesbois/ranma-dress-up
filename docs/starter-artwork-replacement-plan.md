@@ -246,17 +246,15 @@ type checking, formatting, optimized-sprite check, catalog validation and Vite
 build. Lint passed with 13 existing warnings. Browser checks for alignment,
 overlap, Reset, PNG export and offline behavior remain maintainer-owned.
 
-The approved sample artwork was subsequently replaced with six supplied
-1024 x 1536 PNGs: background, body (including shoes), hair, top, pants and a
-shirt pin. The layers were derived by extracting/reconstructing them from a
-generated flattened illustration. Fixtures retain the supplied filenames and
-PNG bytes; `install_sample_artwork.py` copies them unchanged into the active
-sample and incremental inputs rather than drawing or resizing them. Sample
-categories, composition and tests match those assets. A fresh scaffold imported
-the exact set twice; the second import preserved a manually changed layer order
-and the original project identity. Scaffold tests, type checking, catalog
-validation, formatting and build passed, and the rendered app preview showed
-the replacement outfit.
+The sample art was updated to five supplied 1024 x 1536 PNGs: background, body,
+hair, dress and shoes. Fixtures retain the supplied pixels;
+`install_sample_artwork.py` copies them unchanged into the active sample and
+incremental inputs rather than drawing or resizing them. Sample categories,
+composition and tests match those assets. A fresh scaffold imported the exact
+set twice; the second import preserved a manually changed layer order and the
+original project identity. Scaffold tests, type checking, catalog validation,
+formatting and build passed, and the rendered app preview showed the replacement
+outfit.
 
 ## Validation and handoff
 

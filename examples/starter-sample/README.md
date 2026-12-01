@@ -2,15 +2,14 @@
 
 This clean starter is made from the shared Vue, TypeScript and Vite application
 without copying Ranma artwork or Ranma-specific configuration. Its sample is a
-full-body paper doll with shoulder-length brown hair, a white shirt with a
-small pin, blue trousers and white shoes included in the body layer.
+full-body paper doll with separate body, background, hair, dress and shoes
+layers.
 
 The starter code and its documentation use the MIT License in the root
 `LICENSE`. That license does not apply to third-party art, characters or
-trademarks. The six approved sample PNGs were supplied with the project and
-derived by extracting/reconstructing layers from a generated flattened
-illustration. The artwork installer copies those provided images byte-for-byte;
-it does not draw, reconstruct or resize them.
+trademarks. The five sample PNGs were supplied for this project. The artwork
+installer copies those provided images byte-for-byte; it does not draw,
+reconstruct or resize them.
 
 ## Create a clean local project
 
