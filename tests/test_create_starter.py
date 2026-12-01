@@ -70,6 +70,9 @@ class CreateStarterTests(unittest.TestCase):
             self.assertEqual(config["identity"]["id"], "sunny-paper-doll")
             self.assertEqual(config["defaults"]["preferredPresetId"], "001")
             self.assertEqual(config["numberedImport"]["filenameAliases"], [])
+            package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
+            self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
+            self.assertTrue((destination / "scripts" / "import-project.py").is_file())
             self.assertEqual(
                 config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
             )

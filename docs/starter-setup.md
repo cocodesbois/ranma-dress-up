@@ -1,9 +1,25 @@
 # Starting an independent dress-up app
 
-For the planned simpler `.tmp`-based artwork replacement workflow, see
+For the simpler `.tmp`-based artwork replacement workflow, see
 [Simpler starter artwork replacement](starter-artwork-replacement-plan.md).
-That workflow is not implemented yet; the instructions below describe the
-current setup.
+Step 2 provides a read-only filename and replacement planner; applying a
+replacement is not implemented yet. The instructions below describe the
+current setup workflow.
+
+To inspect a replacement plan in the repository root, copy `body.png`,
+`background.png` and any wearable PNGs into `.tmp`, then run:
+
+```powershell
+npm run import:project -- --dry-run
+```
+
+Wearables use `<prefix>_<category><number>.png`, for example
+`character_top001.png`; categories are discovered from those names. The
+planner requires matching, nontransparent PNG canvas dimensions and reports
+the proposed data, generated files, removals and initial layer order. Running
+`npm run import:project` without `--dry-run` reports that apply is unavailable
+and leaves project files and `.tmp` unchanged. The plan preserves app identity,
+branding and deployment settings.
 
 The starter sample lives in `examples/starter-sample/`. It uses original
 480 x 720 artwork, categories (`accessories`, `bottoms`, `hair`, `tops`) and a
