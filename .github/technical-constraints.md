@@ -74,6 +74,13 @@ Use this file as the source of truth for data and behavior constraints when chan
    its exact file-level instructions. Catalog records and unrelated source text
    remain intact; parsing fails closed when records cannot be understood.
 
+8. `npm run import:project -- --dry-run` is the separate full-replacement planner:
+   it reads `.tmp/body.png`, `.tmp/background.png` and optional
+   `<prefix>_<category><number>.png` wearable files, discovers categories and
+   groups from filenames, and prints a read-only replacement plan. It does not
+   change the incremental `prepare-sprites.py` command. Applying replacement
+   is not implemented until the later transactional-import step.
+
 ## Preview geometry (`src/render/canvas-renderer.ts`)
 
 1. The canvas shows the whole Photoshop document. Its drawing units are `catalog.base.placement.scale` times document pixels, with the document's top-left corner at (0, 0); the aspect ratio comes from `manifest.document`.

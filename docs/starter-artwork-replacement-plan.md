@@ -129,13 +129,13 @@ not rewrite its existing artwork or generated assets as a side effect. Reuse
 safe processing and transaction helpers where practical, without broad
 unrelated importer refactoring.
 
-| Step | Scope                                                    | Status    | PR / evidence                                                                                                                                              |
-| ---- | -------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Document the agreed contract and implementation sequence | Merged    | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                       |
-| 1    | User-owned composition and empty-wardrobe support        | In review | Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned. |
-| 2    | Filename discovery and read-only replacement planning    | Pending   |                                                                                                                                                            |
-| 3    | Transactional full-set replacement                       | Pending   |                                                                                                                                                            |
-| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                                                                                            |
+| Step | Scope                                                    | Status    | PR / evidence                                                                                                                                                                                                                                    |
+| ---- | -------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | Document the agreed contract and implementation sequence | Merged    | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                                                                                                             |
+| 1    | User-owned composition and empty-wardrobe support        | Merged    | [PR #113](https://github.com/cocodesbois/ranma-dress-up/pull/113); merged 2026-12-01. Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned. |
+| 2    | Filename discovery and read-only replacement planning    | In review | [PR #114](https://github.com/cocodesbois/ranma-dress-up/pull/114); deterministic read-only plan, filename/artwork validation, generated outputs and removals, body/background-only support, focused tests and docs. Apply remains unavailable.   |
+| 3    | Transactional full-set replacement                       | Pending   |                                                                                                                                                                                                                                                  |
+| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                                                                                                                                                                                  |
 
 ### Step 1: Simplify project configuration
 
