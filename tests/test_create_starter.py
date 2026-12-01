@@ -23,7 +23,6 @@ class CreateStarterTests(unittest.TestCase):
                     str(project),
                 ],
                 check=True,
-                capture_output=True,
                 text=True,
             )
             imports = project / "starter-assets"
