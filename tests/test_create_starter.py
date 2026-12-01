@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "create-starter.py"
@@ -48,11 +50,35 @@ class CreateStarterTests(unittest.TestCase):
                     "background.png",
                     "body.png",
                     "character_accessories001.png",
-                    "character_bottoms001.png",
                     "character_hair001.png",
+                    "character_pants001.png",
+                    "character_shoes001.png",
                     "character_tops001.png",
                 },
             )
+            for path in imports.glob("*.png"):
+                with Image.open(path) as image:
+                    self.assertEqual(image.size, (480, 720))
+                    self.assertEqual(image.mode, "RGBA")
+            for category in ("accessories", "hair", "pants", "shoes", "tops"):
+                self.assertTrue(
+                    (imports / f"character_{category}001.png").is_file()
+                )
+                with Image.open(imports / f"character_{category}001.png") as image:
+                    self.assertEqual(image.getchannel("A").getextrema()[0], 0)
+                    self.assertIsNotNone(image.getchannel("A").getbbox())
+            self.assertEqual(
+                {path.name for path in (project / "starter-assets").glob("*.png")},
+                {
+                    "accessories__sample-accessories001.png",
+                    "hair__sample-hair001.png",
+                    "pants__sample-pants001.png",
+                    "shoes__sample-shoes001.png",
+                    "tops__sample-tops001.png",
+                },
+            )
+            with Image.open(project / "assets" / "branding" / "starter-icon.png") as icon:
+                self.assertEqual(icon.size, (256, 256))
 
     def test_creates_clean_sample_without_ranma_assets(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -73,8 +99,9 @@ class CreateStarterTests(unittest.TestCase):
                     "background.png",
                     "body.png",
                     "character_accessories001.png",
-                    "character_bottoms001.png",
                     "character_hair001.png",
+                    "character_pants001.png",
+                    "character_shoes001.png",
                     "character_tops001.png",
                 },
             )
@@ -93,9 +120,7 @@ class CreateStarterTests(unittest.TestCase):
             package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
             self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
             self.assertTrue((destination / "scripts" / "import-project.py").is_file())
-            self.assertEqual(
-                config["numberedImport"]["triggerCategories"], ["bottoms", "tops"]
-            )
+            self.assertEqual(config["numberedImport"]["triggerCategories"], ["pants", "tops"])
             self.assertEqual(config["numberedImport"]["defaults"], {})
             readme = (destination / "README.md").read_text(encoding="utf-8")
             self.assertIn("replacement-artwork", readme)

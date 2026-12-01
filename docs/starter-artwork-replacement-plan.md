@@ -246,6 +246,16 @@ type checking, formatting, optimized-sprite check, catalog validation and Vite
 build. Lint passed with 13 existing warnings. Browser checks for alignment,
 overlap, Reset, PNG export and offline behavior remain maintainer-owned.
 
+The sample artwork was subsequently refreshed with an original full-body adult
+woman with long copper-red hair, blue eyes, a separate white blouse and
+trousers, red shoes, a handbag and a sunny landscape. The Pillow generator now
+emits the matching body/background plus five transparent, aligned 480 x 720
+wearable layers in one numbered outfit. Sample project categories, composition
+and tests match those assets. A fresh scaffold imported the set twice; the
+second import preserved a manually changed layer order and the original project
+identity. Scaffold tests, type checking, catalog validation, formatting and
+build passed, and the rendered app preview showed the replacement outfit.
+
 ## Validation and handoff
 
 Run the smallest focused tests during each implementation step, then the

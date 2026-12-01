@@ -21,7 +21,8 @@
   "composition": {
     "layers": [
       { "type": "base" },
-      { "type": "category", "category": "bottoms" },
+      { "type": "category", "category": "shoes" },
+      { "type": "category", "category": "pants" },
       { "type": "category", "category": "tops" },
       { "type": "category", "category": "accessories" },
       { "type": "category", "category": "hair" }
@@ -29,16 +30,17 @@
   },
   "categories": [
     { "id": "accessories", "label": "Accessories" },
-    { "id": "bottoms", "label": "Bottoms" },
     { "id": "hair", "label": "Hair" },
+    { "id": "pants", "label": "Pants" },
+    { "id": "shoes", "label": "Shoes" },
     { "id": "tops", "label": "Tops" }
   ],
   "requiredCategories": ["hair"],
-  "requiredCategoryGroups": [["bottoms", "tops"]],
+  "requiredCategoryGroups": [["pants", "tops"]],
   "incompatibleCategories": [],
   "numberedImport": {
     "filenameAliases": [],
-    "triggerCategories": ["bottoms", "tops"],
+    "triggerCategories": ["pants", "tops"],
     "defaults": {}
   }
 }

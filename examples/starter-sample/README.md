@@ -2,13 +2,16 @@
 
 This clean starter is made from the shared Vue, TypeScript and Vite application
 without copying Ranma artwork or Ranma-specific configuration. Its sample is a
-small portrait paper doll with original, reproducible artwork.
+small full-body paper doll with original, reproducible artwork: a woman with
+long copper-red hair and blue eyes, a separate white blouse and trousers, red
+shoes, a handbag and a sunny landscape.
 
 The starter code and its documentation use the MIT License in the root
 `LICENSE`. That license does not apply to third-party art, characters or
 trademarks. The sample illustrations are generated from
 `examples/starter-sample/create_artwork.py` using Pillow; they were created for
-this sample and do not use reference artwork.
+this sample as a clean, polished flat illustration and do not use reference
+artwork.
 
 ## Create a clean local project
 

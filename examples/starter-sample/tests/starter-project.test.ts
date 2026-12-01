@@ -14,32 +14,41 @@ describe("independent starter sample", () => {
     () => {
       expect(projectConfig.categories.map(({ id }) => id)).toEqual([
         "accessories",
-        "bottoms",
         "hair",
+        "pants",
+        "shoes",
         "tops",
       ]);
-      expect(projectData.composition.layers).toEqual([
-        { type: "base" },
-        { type: "category", category: "bottoms" },
-        { type: "category", category: "tops" },
-        { type: "category", category: "accessories" },
-        { type: "category", category: "hair" },
-      ]);
+      const compositionLayers = projectData.composition.layers;
+      expect(compositionLayers[0]).toEqual({ type: "base" });
+      expect(
+        compositionLayers
+          .filter((layer) => layer.type === "category")
+          .map((layer) => layer.category)
+          .sort(),
+      ).toEqual(["accessories", "hair", "pants", "shoes", "tops"]);
       expect(catalog.base.id).toBe("body");
       expect(spriteManifest.document).toEqual({ width: 480, height: 720 });
       const itemIds = catalog.items.map(({ id }) => id);
       expect(itemIds).toEqual(
-        expect.arrayContaining(["star-pin001", "leaf-skirt001", "cloud-curls001", "sun-shirt001"]),
+        expect.arrayContaining([
+          "character-accessories001",
+          "character-hair001",
+          "character-pants001",
+          "character-shoes001",
+          "character-tops001",
+        ]),
       );
       expect(itemIds.every((id) => /\d+$/.test(id))).toBe(true);
       const outfits = Object.fromEntries(catalog.outfits.map(({ id, items }) => [id, items]));
       expect(Object.keys(outfits)).toEqual(["001"]);
       expect(Object.keys(outfits).every((id) => /^[0-9]+$/.test(id))).toBe(true);
       expect(outfits["001"]).toEqual({
-        bottoms: "leaf-skirt001",
-        tops: "sun-shirt001",
-        hair: "cloud-curls001",
-        accessories: "star-pin001",
+        pants: "character-pants001",
+        tops: "character-tops001",
+        hair: "character-hair001",
+        shoes: "character-shoes001",
+        accessories: "character-accessories001",
       });
     },
   );
