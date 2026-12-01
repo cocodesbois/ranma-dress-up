@@ -66,6 +66,8 @@ The planned reusable starter migration is tracked in
 [Dress-up starter migration](docs/starter-migration-plan.md).
 The independent, rights-cleared sample and its local setup workflow are
 documented in [Starter setup](docs/starter-setup.md).
+The proposed one-command replacement workflow is planned in
+[Simpler starter artwork replacement](docs/starter-artwork-replacement-plan.md).
 
 ### App icons
 
