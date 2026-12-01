@@ -71,10 +71,10 @@ exclusions; shared rendering, loading, UI, catalog-validation and configuration
 tests remain. Add focused tests for the new project's own wardrobe rules.
 
 To customize a project, set identity, defaults, category IDs, labels and
-wardrobe rules in `src/data/project-config.json`; set the body and category
-draw order in `src/data/project.ts`; and add catalog records through the
+wardrobe rules and the body and category draw order in `src/data/project-config.json`;
+review the layer order yourself and add catalog records through the
 importer. Use a new, empty staging directory for source PNG copies. The
-importer moves files from that staging directory and refuses collisions. Keep
+importer leaves that staging directory untouched and refuses collisions. Keep
 the original artwork outside the staging folder as a backup.
 
 If replacing starter artwork, first make a backup outside the project. The

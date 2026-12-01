@@ -16,7 +16,7 @@ export function createStore({
   initialActiveCategory,
 }: {
   defaultOutfit: Look;
-  initialActiveCategory: CategoryId;
+  initialActiveCategory: CategoryId | null;
 }) {
   const state = reactive({
     outfit: { ...defaultOutfit },
@@ -95,7 +95,11 @@ export function createStore({
       return true;
     },
     /** Show the current category immediately and invalidate any pending category load. */
-    setCategoryLoadResult(category: CategoryId, failedCount: number, availableItemIds: string[]) {
+    setCategoryLoadResult(
+      category: CategoryId | null,
+      failedCount: number,
+      availableItemIds: string[],
+    ) {
       state.activeCategory = category;
       state.categoryLoad = {
         categoryId: category,

@@ -45,11 +45,13 @@ py -m venv .venv
 Edit `src/data/project-config.json` to set the app/cache ID, app name and
 accessible labels, download filename, base path, theme colors, icon source,
 defaults, categories and wardrobe rules. IDs are lowercase and stable. The
-preferred preset and initial category must exist in the catalog.
+preferred preset and initial category must exist in the catalog. For a project
+with no categories or presets, set both defaults to `null` for an empty look.
 
-Edit `src/data/project.ts` to list the body and every selectable category
+Edit `composition.layers` in `src/data/project-config.json` to list the body and every selectable category
 exactly once in draw order. Move categories before the body when the body
-should cover them. The optional `shadow` property can be omitted. No shared
+should cover them. Review overlap yourself; the optional `composition.shadow`
+property can be omitted. No shared
 Vue component, renderer or asset tool needs project-specific edits.
 
 `src/data/sprite-catalog.ts` defines the scene, base character and catalog

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { createCanvasRenderer } from "../src/render/canvas-renderer";
+import project from "../src/data/project";
+import projectConfig from "../src/data/project-config.json";
 import type { CategoryId, Look, ProjectData } from "../src/types";
 import { item, layer, manifest } from "./fixtures";
 
@@ -83,6 +85,17 @@ function setup() {
 }
 
 describe("canvas layer order", () => {
+  it.skipIf(projectConfig.identity.id !== "ranma-dress-up")(
+    "uses the project JSON's original Ranma layer order",
+    () => {
+      expect(project.composition).toEqual(projectConfig.composition);
+      expect(project.composition.layers).toEqual([
+        { type: "base" },
+        ...expectedOrder.map((category) => ({ type: "category", category })),
+      ]);
+    },
+  );
+
   it("draws background, body and all layers in the fixed composition order", () => {
     const { renderer, context, drawnImages } = setup();
     renderer.drawOutfit();

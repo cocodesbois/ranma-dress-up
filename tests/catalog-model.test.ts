@@ -402,6 +402,12 @@ describe("preset lookup", () => {
         .map(({ id }) => ({ type: "category" as const, category: id })),
     ];
     expect(() => validateProjectComposition(input, { layers: validLayers })).not.toThrow();
+    expect(() => validateProjectComposition(input, { layers: [] })).toThrow(
+      "Project composition must include the base exactly once.",
+    );
+    expect(() =>
+      validateProjectComposition(input, { layers: [...validLayers, { type: "base" }] }),
+    ).toThrow("Project composition must include the base exactly once.");
     expect(() =>
       validateProjectComposition(input, {
         layers: [...validLayers, { type: "category", category: "tops" }],

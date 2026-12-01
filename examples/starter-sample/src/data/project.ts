@@ -11,15 +11,7 @@ import type { ProjectData } from "../../../src/types";
 const projectData: ProjectData = {
   catalog,
   defaults: projectConfig.defaults,
-  composition: {
-    layers: [
-      { type: "base" },
-      { type: "category", category: "bottoms" },
-      { type: "category", category: "tops" },
-      { type: "category", category: "accessories" },
-      { type: "category", category: "hair" },
-    ],
-  },
+  composition: projectConfig.composition as ProjectData["composition"],
 };
 
 export default projectData;

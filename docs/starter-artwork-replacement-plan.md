@@ -6,15 +6,15 @@ Let a starter owner replace the sample's active artwork and wardrobe in one
 operation, without first declaring categories, editing a TypeScript catalog,
 configuring filename aliases or writing preset mappings.
 
-Today, `scripts/create-starter.py` produces a sample with an empty wardrobe.
-Its setup requires coordinating `project-config.json`, the composition in
-`project.ts` and records in `sprite-catalog.ts`. The existing
+`scripts/create-starter.py` produces a sample with an empty wardrobe.
+Its setup still requires coordinating project configuration and records in
+`sprite-catalog.ts`. The existing
 `scripts/prepare-sprites.py` adds items to declared categories, refuses existing
 outputs and checks incoming artwork against the current document dimensions.
 It is an incremental importer, not a sample-replacement workflow.
 
-This document is Step 0: a plan only. The commands below are proposed interfaces,
-not commands available in the current starter.
+The replacement commands below are proposed interfaces, not commands available
+in the current starter.
 
 ## Agreed workflow
 
@@ -129,13 +129,13 @@ not rewrite its existing artwork or generated assets as a side effect. Reuse
 safe processing and transaction helpers where practical, without broad
 unrelated importer refactoring.
 
-| Step | Scope                                                    | Status    | PR / evidence                                                                         |
-| ---- | -------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------- |
-| 0    | Document the agreed contract and implementation sequence | In review | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); documentation only |
-| 1    | User-owned composition and empty-wardrobe support        | Pending   |                                                                                       |
-| 2    | Filename discovery and read-only replacement planning    | Pending   |                                                                                       |
-| 3    | Transactional full-set replacement                       | Pending   |                                                                                       |
-| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                       |
+| Step | Scope                                                    | Status    | PR / evidence                                                                                                                                              |
+| ---- | -------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Document the agreed contract and implementation sequence | Merged    | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                       |
+| 1    | User-owned composition and empty-wardrobe support        | In review | Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned. |
+| 2    | Filename discovery and read-only replacement planning    | Pending   |                                                                                                                                                            |
+| 3    | Transactional full-set replacement                       | Pending   |                                                                                                                                                            |
+| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                                                                                            |
 
 ### Step 1: Simplify project configuration
 

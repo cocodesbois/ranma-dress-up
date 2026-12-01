@@ -10,9 +10,9 @@ presets sont des données versionnées ; le look courant vit uniquement en mémo
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project-config.json`             | Contrat partagé identité, déploiement, catégories, règles, valeurs par défaut et options d'import numéroté propres au projet ; lu par TypeScript, Vite et les outils Python.                                                                           |
+| `src/data/project-config.json`             | Contrat partagé identité, déploiement, catégories, règles, valeurs par défaut, composition et options d'import numéroté propres au projet ; lu par TypeScript, Vite et les outils Python.                                                              |
 | `src/data/app-metadata.ts`                 | Contrat typé de l'identité, du nom de fichier exporté et des métadonnées de déploiement d'une application.                                                                                                                                             |
-| `src/data/project.ts`                      | Configuration de build typée : catalogue, défauts issus du contrat partagé, composition ordonnée et ombre facultative de la scène.                                                                                                                     |
+| `src/data/project.ts`                      | Adaptateur de build typé reliant le catalogue aux défauts et à la composition du contrat partagé.                                                                                                                                                      |
 | `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories et règles issus du contrat partagé, `Item` et `Outfit` maintenus ici.                                                                                                                    |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
 | `src/core/catalog-model.ts`                | Valide et résout les presets, y compris les paires de catégories incompatibles ; fournit les recherches par ID, look, preset par défaut et exclusions. Sans DOM.                                                                                       |
@@ -138,6 +138,7 @@ queries.
    et références, puis les exigences et exclusions déclarées par le projet.
 2. `main.ts` vérifie que le preset préféré et la catégorie initiale du projet
    existent dans le catalogue, puis copie le look du preset dans un nouveau store.
+   Sans catégorie ni preset, deux valeurs `null` produisent un look vide.
    Une référence manquante produit une erreur explicite au démarrage ; le projet
    n'hérite pas silencieusement du premier preset.
 3. Après montage du canvas, le composable initialise le renderer et le contrôleur,
@@ -183,7 +184,7 @@ avec les contrats auxiliaires `Placement`, `Crop`, `Layer`, `Category`,
 `CompositionLayer`, `SceneShadow`, `OutfitPreset`, `SpriteManifest` et `Sprite`.
 Les catégories sont des données de projet ; le modèle vérifie à l'exécution leurs identifiants et références. Le
 tableau `catalog.categories` détermine l'ordre d'affichage, indépendamment de
-la composition définie par le projet. Celle-ci place le personnage de base et
+la composition définie dans `project-config.json`. Celle-ci place le personnage de base et
 chaque catégorie exactement une fois ; elle peut placer des catégories derrière
 le personnage.
 
@@ -197,9 +198,11 @@ le personnage.
   pour découvrir les catégories ou les règles.
 - `ProjectData` regroupe le catalogue, les valeurs de build `preferredPresetId`
   et `initialCategory`, ainsi que la composition de la scène. Le preset préféré
-  et la catégorie initiale doivent exister dans ce catalogue. La catégorie
+  et la catégorie initiale doivent exister dans ce catalogue, sauf pour un projet
+  sans catégories ni presets où ces deux valeurs sont `null`. La catégorie
   initiale est aussi celle que Reset restaure. La composition place le personnage
-  de base et chaque catégorie une seule fois ; l'ombre du sol est facultative.
+  de base et chaque catégorie une seule fois ; son ordre est sous la responsabilité
+  du propriétaire du projet et l'ombre du sol est facultative.
 - Le store copie le look initial et les looks de remplacement. `getOutfit()` expose
   une vue réactive en lecture seule du look courant ; seules les actions du store
   peuvent le modifier. Après un remplacement, il faut rappeler `getOutfit()` pour
