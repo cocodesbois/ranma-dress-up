@@ -1,41 +1,45 @@
 # Starting an independent dress-up app
 
-For the simpler `.tmp`-based artwork replacement workflow, see
-[Simpler starter artwork replacement](starter-artwork-replacement-plan.md).
-Step 3 enables transactional replacement as well as read-only planning.
-The scaffold's primary onboarding instructions below remain the incremental
-workflow until the separate onboarding step.
+The starter's primary artwork workflow replaces the sample completely. Copy
+exactly one `body.png`, one `background.png` and any wearable PNGs into the
+project-root `.tmp` folder. Name wearables
+`<prefix>_<category><number>.png`, for example `character_top001.png`;
+categories are discovered from those names, so unfamiliar categories and
+canvas dimensions work without editing the catalog first. Every image must be
+a valid, nontransparent PNG with the same canvas size and pose.
 
-To inspect a replacement plan in the repository root, copy `body.png`,
-`background.png` and any wearable PNGs into `.tmp`, then run:
+Review the read-only plan, then apply it:
 
 ```powershell
 npm run import:project -- --dry-run
+npm run import:project
 ```
 
-Wearables use `<prefix>_<category><number>.png`, for example
-`character_top001.png`; categories are discovered from those names. The
-planner requires matching, nontransparent PNG canvas dimensions and reports
-the proposed data, generated files, removals and initial layer order. Running
-`npm run import:project` without `--dry-run` performs the same preflight, stages
-the complete replacement and validates its catalog, composition and startup
-defaults before publishing. Inputs in `.tmp`, app identity, branding, deployment
-settings and unrelated files stay unchanged. PNG bytes are copied, not rewritten.
+The current `.tmp` set is authoritative, including removals and changed canvas
+dimensions. Inputs remain unchanged. The importer replaces active scene/body
+references, categories, items, presets and generated artwork assets. The first
+replacement creates only a deterministic initial layer order; review and edit
+`composition.layers` in `src/data/project-config.json` before running the app.
+It does not infer garment overlap. Subsequent imports preserve retained
+categories' relative order, remove obsolete ones and append new categories.
+Body/background-only input produces an empty look with no active wardrobe
+category.
 
-The first replacement discards the sample composition. Review the initial
-body/category order in `src/data/project-config.json`; it does not infer garment
-overlap. Subsequent replacements preserve your relative order, remove obsolete
-categories and append new categories. The supplied set is authoritative:
-removing a wearable removes its old source, WebP, thumbnail and catalog entry,
-and new canvas dimensions replace the old document dimensions.
+Artwork replacement does not change application identity, branding, deployment
+settings or icons. Configure those separately in
+`src/data/project-config.json`; after changing `iconSource`, regenerate icons
+with `python scripts/generate-icons.py`. For additions that should not replace
+the current complete artwork set, use the advanced incremental
+`python scripts/prepare-sprites.py` workflow documented in the scaffold README.
 
 ### Replacement ownership and recovery
 
 The initial ownership boundary is the current generated manifest's source/WebP
-paths and catalog item source/thumbnail paths. Only conventional, flat files in
-`assets/sprites`, `public/images/optimized` and `public/images/thumbnails` may
-be adopted; ambiguous paths, links (including directory junctions), case aliases
-and unowned destination collisions fail before publication. Unreferenced files
+paths, catalog item source/thumbnail paths, and the base/background sources
+referenced by the catalog. Only conventional, flat files in `assets/sprites`,
+`public/images/optimized` and `public/images/thumbnails` may be adopted;
+ambiguous paths, links (including directory junctions), case aliases and
+unowned destination collisions fail before publication. Unreferenced files
 are not swept or deleted.
 
 A successful import writes versioned `src/data/project-import-state.json` with
@@ -51,9 +55,10 @@ files merely to suppress a collision.
 
 Each apply retains `.import-project-<id>` with `backups`, `journal.json`,
 `RECOVERY.txt` and staged evidence. Backups preserve replaced and removed bytes;
-they are retained even on success. Inputs, backups and the publication lock
-are Git-ignored, excluded from scaffold copies and outside Vite's public build
-inputs. Keep a separate original-artwork backup too.
+they are retained even on success. Inputs, backups and the publication lock are Git-ignored, excluded from
+scaffold copies and outside Vite's public build inputs. The incremental
+importer's `.prepare-sprites-*` recovery directories are ignored and excluded
+as well. Keep a separate original-artwork backup too.
 
 Publication uses atomic **per-file** replacement, not an atomic switch of the
 entire project. Stop dev/build processes during apply so readers cannot observe
@@ -77,20 +82,22 @@ contains pre-publication staging only; inspect and move it outside the project
 before retrying. Completed backups may be archived outside the project once
 they are no longer needed.
 
-The starter sample lives in `examples/starter-sample/`. It uses original
-480 x 720 artwork, categories (`accessories`, `bottoms`, `hair`, `tops`) and a
-draw order that differs from Ranma's. Its artwork is generated by
-`examples/starter-sample/create_artwork.py`; no Ranma artwork is included in a
-scaffold.
+The starter sample lives in `examples/starter-sample/`. It uses five supplied
+1024 x 1536 PNGs: body, background, hair, dress and shoes. The sample config
+and incremental fixtures use the three wearable categories, ordered as shoes,
+dress and hair. `examples/starter-sample/install_sample_artwork.py` copies the
+images unchanged into the sample and incremental fixtures. No Ranma artwork
+is included in a scaffold.
 
 The project owner selected MIT for original application code and documentation.
 The root `LICENSE` explicitly excludes Ranma artwork, characters, names,
-trademarks and other third-party materials. The sample artwork is original,
-reproducible Pillow artwork and is included under the same license. No
+trademarks and other third-party materials. The approved sample PNGs were
+derived by extracting/reconstructing layers from a generated flattened
+illustration; their provenance is distinct from the application code. No
 standalone template repository or separate asset bundle is being created;
 starter code and sample artwork remain in this repository.
 
-## Create the clean sample app
+## Create and use a clean sample app
 
 Run from the repository root and choose a destination that does not exist:
 
@@ -98,67 +105,58 @@ Run from the repository root and choose a destination that does not exist:
 python scripts/create-starter.py ..\sunny-paper-doll
 Set-Location ..\sunny-paper-doll
 npm ci
+python -m pip install Pillow
 ```
 
 The command refuses an existing destination and builds in a temporary sibling
-before placing the finished app. It copies shared source and tooling, substitutes
-the sample configuration, and excludes Ranma source PNGs, generated images,
-icons and project data. It does not modify or delete any user files.
+before placing the finished app. It copies shared source and tooling,
+substitutes the sample configuration and excludes Ranma assets, `.tmp` inputs,
+recovery backups and build output. It does not modify or delete user files.
 
-The scaffold contains sample source art and an empty catalog. Install Pillow
-with `python -m pip install Pillow`, then follow its generated `README.md` to
-dry-run and apply the numbered `001` group using the four sample items. All
-starter staging items are numbered `001` because they make up one outfit. The
-app requires preset IDs to be numeric; nonnumeric IDs are rejected. Every
-item selected by an outfit must also have a trailing numeric suffix. An
-explicit `--outfit "001:..."` mapping may supplement the inferred preset
-without creating a second one.
+Copy the complete artwork set into the new project's root `.tmp` directory:
+exactly one `body.png`, one `background.png` and optional wearables named
+`<prefix>_<category><number>.png`. Categories are discovered from filenames,
+so no catalog or category edits are needed first. All images must be valid,
+nontransparent PNGs with the same canvas size and pose. The optional
+`replacement-artwork` fixture in the scaffold is a complete example set.
 
-The starter config owns its numbered-import filename aliases, trigger
-categories and defaults. The sample config has no aliases or defaults, and
-uses `bottoms` and `tops` as triggers. Only newly imported numbered groups
-containing a trigger become presets. Defaults fill missing categories only
-when the referenced item already exists in that category; new imports take
-precedence. `--outfit` selections can supplement a numbered group with shared
-items or create a standalone preset with a numeric ID. The staging folder must
-contain at least one PNG.
+Review the read-only plan, then apply the replacement:
 
-Use the dry-run plan to catch invalid names, category/rule violations, existing
-items or presets, and case-insensitive output-path collisions before writing.
-Resolve a collision by renaming the incoming item or choosing an unused preset
-ID; numeric IDs that normalize to the same value also collide. Apply stages
-catalog and generated outputs before publication and rolls back a failed
-publication. If rollback cannot safely finish, preserve the reported recovery
-directory and follow its `RECOVERY.txt` instructions. Keep original artwork
-backed up outside staging. The importer leaves staging PNGs unchanged and
-generates optimized WebP, thumbnails and the sprite manifest through the
-existing pipeline.
+```powershell
+npm run import:project -- --dry-run
+npm run import:project
+```
 
-Then run icon generation, generate runtime WebP for all source sprites, and run
-the optimized-sprite check, lint, formatting, type-checking, tests, catalog
-validation and Vite build before trying `npm run dev`.
+The current `.tmp` set is authoritative, so removing a wearable removes its
+active item and generated assets, and changed dimensions are supported. Input
+PNGs remain unchanged. The initial layer order is deterministic, not overlap
+aware: review and edit `composition.layers` in
+`src/data/project-config.json` before running `npm run dev`. Later imports
+preserve the relative order of retained categories, remove obsolete categories
+and append new ones. A body/background-only set starts with an empty look and
+no wardrobe category.
+
+Artwork replacement and application identity are separate. The importer
+preserves app name, accessible labels, download filename, deployment settings,
+branding and icons. Change those separately in `src/data/project-config.json`;
+after changing `iconSource`, run `python scripts/generate-icons.py`.
+
+For additions to an existing catalog that should not replace the complete
+artwork set, use the advanced incremental alternative:
+
+```powershell
+python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
+python scripts/prepare-sprites.py <folder> --update-catalog
+```
+
+Incremental imports require configured categories and use filename aliases,
+triggers and defaults. They leave existing items in place. The scaffold's
+generated `README.md` documents both workflows and the recovery instructions.
 
 The scaffold omits tests that assert Ranma-specific catalog IDs, presets and
 exclusions; shared rendering, loading, UI, catalog-validation and configuration
 tests remain. Add focused tests for the new project's own wardrobe rules.
 
-To customize a project, set identity, defaults, category IDs, labels and
-wardrobe rules and the body and category draw order in `src/data/project-config.json`;
-review the layer order yourself and add catalog records through the
-importer. Use a new, empty staging directory for source PNG copies. The
-importer leaves that staging directory untouched and refuses collisions. Keep
-the original artwork outside the staging folder as a backup.
-
-If replacing starter artwork, first make a backup outside the project. The
-catalog validator reports unused source, thumbnail and optimized files rather
-than deleting them. Remove only files it names after confirming they are no
-longer referenced, then rerun the validator. The artwork script refuses to
-overwrite existing output unless `--force` is explicitly supplied.
-
 The scaffold has no new repository or deployment target. A maintainer must
 review the sample in a browser for alignment, responsive layout, reset, PNG
 export and offline behavior before release.
-
-For the proposed numbered outfit import migration, see
-[the separate-session migration plan](numbered-outfit-migration-plan.md).
-Until that plan is implemented, use the explicit import commands above.

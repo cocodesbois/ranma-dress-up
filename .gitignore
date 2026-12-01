@@ -11,10 +11,11 @@ coverage/
 __pycache__/
 *.py[cod]
 
-# Full-set artwork inputs, recoverable import backups and publication lock
+# Artwork inputs, incremental/full-set recovery backups and publication lock
 .tmp/
 .import-project-*/
 .import-project.lock
+.prepare-sprites-*/
 
 # Logs
 npm-debug.log*

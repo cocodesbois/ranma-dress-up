@@ -129,13 +129,13 @@ not rewrite its existing artwork or generated assets as a side effect. Reuse
 safe processing and transaction helpers where practical, without broad
 unrelated importer refactoring.
 
-| Step | Scope                                                    | Status    | PR / evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ---- | -------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | Document the agreed contract and implementation sequence | Merged    | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                                                                                                                                                                                                                                                                                                                         |
-| 1    | User-owned composition and empty-wardrobe support        | Merged    | [PR #113](https://github.com/cocodesbois/ranma-dress-up/pull/113); merged 2026-12-01. Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned.                                                                                                                                                                                                             |
-| 2    | Filename discovery and read-only replacement planning    | Merged    | [PR #114](https://github.com/cocodesbois/ranma-dress-up/pull/114); merged 2026-12-01 at 09:25:46Z. Deterministic read-only preflight and full replacement plan.                                                                                                                                                                                                                                                                                              |
-| 3    | Transactional full-set replacement                       | In review | [PR #115](https://github.com/cocodesbois/ranma-dress-up/pull/115); shared preflight; staged generation and existing project validator; explicit hashed ownership; retained backups/write-ahead journal; guarded rollback and recovery blocking. Focused tests cover repeat imports, dimensions/removals/empty wardrobe, layer order, input/identity/unrelated-file preservation, collisions, links, generation/publication failures and incomplete rollback. |
-| 4    | Starter onboarding and fresh-scaffold verification       | Pending   |                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Step | Scope                                                    | Status    | PR / evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---- | -------------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Document the agreed contract and implementation sequence | Merged    | [PR #112](https://github.com/cocodesbois/ranma-dress-up/pull/112); merged 2026-12-01                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 1    | User-owned composition and empty-wardrobe support        | Merged    | [PR #113](https://github.com/cocodesbois/ranma-dress-up/pull/113); merged 2026-12-01. Composition moved to shared JSON; automated startup/Reset checks and a fresh scaffold's incremental import passed. Browser checks remain maintainer-owned.                                                                                                                                                                                                                                             |
+| 2    | Filename discovery and read-only replacement planning    | Merged    | [PR #114](https://github.com/cocodesbois/ranma-dress-up/pull/114); merged 2026-12-01 at 09:25:46Z. Deterministic read-only preflight and full replacement plan.                                                                                                                                                                                                                                                                                                                              |
+| 3    | Transactional full-set replacement                       | Merged    | [PR #115](https://github.com/cocodesbois/ranma-dress-up/pull/115); merged 2026-12-01 at 10:28:16Z. Shared preflight; staged generation and existing project validator; explicit hashed ownership; retained backups/write-ahead journal; guarded rollback and recovery blocking. Focused tests cover repeat imports, dimensions/removals/empty wardrobe, layer order, input/identity/unrelated-file preservation, collisions, links, generation/publication failures and incomplete rollback. |
+| 4    | Starter onboarding and fresh-scaffold verification       | In review | [PR #116](https://github.com/cocodesbois/ranma-dress-up/pull/116); scaffold workflow verified through fixture import, unfamiliar categories, changed dimensions, removals, preserved layer order and body/background-only input; repository checks passed. Browser checks remain maintainer-owned.                                                                                                                                                                                           |
 
 ### Step 1: Simplify project configuration
 
@@ -223,6 +223,38 @@ path, rather than relying only on tests against the source repository.
 canvas size without manual catalog/category/preset edits. Verify a second
 replacement and body/background-only input. The README clearly distinguishes
 artwork replacement from identity/icon customization and incremental imports.
+
+**Implementation evidence (2026-12-01):** Scaffold README/setup and the
+add-outfit skill now lead with complete `.tmp` replacement and explain layer
+order, identity customization and the advanced incremental alternative. The
+sample fixture includes body, background and wearable layers in the replacement
+filename format. `.tmp`, full-set and incremental recovery directories are
+Git-ignored, excluded from scaffold copies and absent from the Vite build.
+The first scaffold import also exposed an empty-manifest bootstrap collision:
+the replacement importer now recognizes catalog-referenced base/background
+sources as owned without changing `prepare-sprites.py`. Shared tests now use
+project-independent fixtures; the sample-only test skips after replacement.
+
+Fresh scaffold verification applied the example fixture, then replaced it with
+unfamiliar `cape` and `glow` categories at 320 x 480, removing old categories
+while preserving a user-edited retained layer order; a final body/background-
+only replacement at 160 x 240 cleared the wardrobe and startup defaults.
+Catalog validation, tests, type checking and build passed in the scaffold, and
+the app served HTTP 200. Its build contained no inputs or recovery artifacts.
+Repository checks passed: 241 TypeScript tests (one skipped), 46 Python tests,
+type checking, formatting, optimized-sprite check, catalog validation and Vite
+build. Lint passed with 13 existing warnings. Browser checks for alignment,
+overlap, Reset, PNG export and offline behavior remain maintainer-owned.
+
+The sample art was updated to five supplied 1024 x 1536 PNGs: background, body,
+hair, dress and shoes. Fixtures retain the supplied pixels;
+`install_sample_artwork.py` copies them unchanged into the active sample and
+incremental inputs rather than drawing or resizing them. Sample categories,
+composition and tests match those assets. A fresh scaffold imported the exact
+set twice; the second import preserved a manually changed layer order and the
+original project identity. Scaffold tests, type checking, catalog validation,
+formatting and build passed, and the rendered app preview showed the replacement
+outfit.
 
 ## Validation and handoff
 

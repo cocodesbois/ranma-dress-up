@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { createApp, h, nextTick, shallowRef } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import catalog from "../src/data/sprite-catalog";
 import ItemThumbnail from "../src/ui/item-thumbnail.vue";
 import type { Item, Sprite } from "../src/types";
-import { required } from "./fixtures";
+import { item, required } from "./fixtures";
 
-const firstItem = catalog.items[0];
-const secondItem = catalog.items[1];
+const firstItem = item("first001", "tops");
+const secondItem = item("second001", "tops");
 
 function setup(initialSprite: Sprite | undefined) {
   const container = document.createElement("div");

@@ -83,6 +83,13 @@ def create_project(root):
     (data / "sprite-catalog.ts").write_text(
         """const sharedSpritePlacement = { x: 0, y: 0, scale: 1, regX: 0, regY: 0 };
 const catalog: Catalog = {
+  background: { source: "assets/sprites/background.png" },
+  base: {
+    id: "body",
+    label: "Sample",
+    source: "assets/sprites/body.png",
+    placement: sharedSpritePlacement
+  },
   items: [
     {
       id: "sample001",
@@ -104,8 +111,6 @@ const catalog: Catalog = {
   "document": {"width": 100, "height": 100},
   "settings": {"scale": 0.5, "quality": 85, "lossless": false},
   "sprites": {
-    "assets/sprites/body.png": {"file": "images/optimized/body.webp", "sourceHash": "old"},
-    "assets/sprites/background.png": {"file": "images/optimized/background.webp", "sourceHash": "old"},
     "assets/sprites/sample001.png": {"file": "images/optimized/sample001.webp", "sourceHash": "old"}
   }
 };
@@ -137,9 +142,10 @@ class ImportProjectTests(unittest.TestCase):
             incoming = create_project(root)
             for name in ("body", "background", "sample001"):
                 write_png(root / "assets" / "sprites" / f"{name}.png", (100, 100))
-                output = root / "public" / "images" / "optimized" / f"{name}.webp"
-                output.parent.mkdir(parents=True, exist_ok=True)
-                output.write_bytes(b"old optimized")
+                if name == "sample001":
+                    output = root / "public" / "images" / "optimized" / f"{name}.webp"
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_bytes(b"old optimized")
             write_png(root / "public" / "images" / "thumbnails" / "sample001.png")
             write_png(incoming / "character_top001.png")
             write_png(incoming / "character_cape002.png")
@@ -386,7 +392,12 @@ class ImportProjectTests(unittest.TestCase):
             root = Path(temporary)
             create_project(root)
             manifest = root / "src" / "data" / "sprite-manifest.ts"
-            manifest.write_text(manifest.read_text().replace("assets/sprites/body.png", "assets/user/body.png"))
+            catalog = root / "src" / "data" / "sprite-catalog.ts"
+            catalog.write_text(
+                catalog.read_text().replace(
+                    "assets/sprites/body.png", "assets/user/body.png"
+                )
+            )
             with self.assertRaisesRegex(RuntimeError, "ambiguous workflow ownership"):
                 IMPORT_PROJECT.build_plan(root)
 

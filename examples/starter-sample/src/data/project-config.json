@@ -11,34 +11,32 @@
     "downloadFilename": "sunny-paper-doll.png",
     "basePath": "./",
     "themeColor": "#b14c2b",
-    "backgroundColor": "#fff3d1",
+    "backgroundColor": "#fbf4e3",
     "iconSource": "assets/branding/starter-icon.png"
   },
   "defaults": {
     "preferredPresetId": "001",
-    "initialCategory": "tops"
+    "initialCategory": "dress"
   },
   "composition": {
     "layers": [
       { "type": "base" },
-      { "type": "category", "category": "bottoms" },
-      { "type": "category", "category": "tops" },
-      { "type": "category", "category": "accessories" },
+      { "type": "category", "category": "shoes" },
+      { "type": "category", "category": "dress" },
       { "type": "category", "category": "hair" }
     ]
   },
   "categories": [
-    { "id": "accessories", "label": "Accessories" },
-    { "id": "bottoms", "label": "Bottoms" },
+    { "id": "dress", "label": "Dress" },
     { "id": "hair", "label": "Hair" },
-    { "id": "tops", "label": "Tops" }
+    { "id": "shoes", "label": "Shoes" }
   ],
-  "requiredCategories": ["hair"],
-  "requiredCategoryGroups": [["bottoms", "tops"]],
+  "requiredCategories": ["hair", "dress"],
+  "requiredCategoryGroups": [],
   "incompatibleCategories": [],
   "numberedImport": {
     "filenameAliases": [],
-    "triggerCategories": ["bottoms", "tops"],
+    "triggerCategories": ["dress", "shoes"],
     "defaults": {}
   }
 }
