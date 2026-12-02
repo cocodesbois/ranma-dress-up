@@ -11,6 +11,9 @@ Prefixes may start with a lowercase letter or digit and contain lowercase
 letters, digits, and internal hyphens or underscores. Prefixes are discarded:
 `anything_shoes001.png` becomes `shoes001.png`. Files with the same category
 and normalized number collide even if their prefixes differ.
+Alternatively, `<category-id>__<item-id>.png` preserves an explicit item ID;
+items without a numeric suffix do not generate presets. With no presets, the
+app starts with an empty look and keeps the wardrobe usable.
 
 Review the read-only plan, then apply it:
 
@@ -25,12 +28,15 @@ and replacements rolled back successfully leave them in place. Keep a separate
 original-artwork backup and refill `.tmp` with the complete set for each later
 replacement. The importer replaces active scene/body
 references, categories, items, presets and generated artwork assets. The first
-replacement creates only a deterministic initial layer order; review and edit
+replacement of an untouched starter creates a deterministic initial layer order; review and edit
 `composition.layers` in `src/data/project-config.json` before running the app.
-It does not infer garment overlap. Subsequent imports preserve retained
-categories' relative order, remove obsolete ones and append new categories.
-Body/background-only input produces an empty look with no active wardrobe
-category.
+It does not infer garment overlap. Imports preserve configured
+categories, item labels and placements, presets, defaults, rules and import
+settings. They reject missing references and conflicting preset selections;
+edit those deliberately or restore the artwork before retrying. They preserve
+retained layer order and append new categories. Body/background-only input
+produces an empty look on the first replacement; later remove dependent
+settings and presets first.
 
 Artwork replacement does not change application identity, branding, deployment
 settings or icons. Configure those separately in
@@ -53,12 +59,15 @@ A successful import writes versioned `src/data/project-import-state.json` with
 SHA-256 hashes of its owned assets. Commit this state with imported data/assets.
 Do not delete it to bypass a conflict: it also distinguishes the first import
 from later imports with user-owned layer ordering. Later imports refuse changed
-or missing owned assets and differences between recorded ownership and active
-manifest/catalog paths. The incremental importer is unchanged; after using it
-or manually changing artwork, deliberately reconcile ownership before another
-full replacement (review the exact active asset paths and hashes in the state,
-or restore the previous import's backup). Never claim ownership of unrelated
-files merely to suppress a collision.
+or missing owned assets and untracked active manifest/catalog paths. Incremental
+imports update this state in their publication transaction. To reconcile a
+project imported with an older tool, keep backups and refill `.tmp` with the
+complete desired set. Run `npm run import:project -- --dry-run
+--reconcile-ownership` and review `adoptedAssetFiles`, `replacedAssetFiles`
+and `removed.assetFiles`. If every adopted file is yours and the plan is
+correct, apply using `npm run import:project -- --reconcile-ownership`.
+Adopted assets may be replaced or removed. Changed or missing tracked assets
+still require restoration from backup. Never claim ownership of unrelated files.
 
 Each apply retains `.import-project-<id>` with `backups`, `journal.json`,
 `RECOVERY.txt` and staged evidence. Backups preserve replaced and removed bytes;
@@ -145,9 +154,9 @@ imports remove their PNG inputs; keep a separate complete backup for future
 replacements. The initial layer order is deterministic, not overlap
 aware: review and edit `composition.layers` in
 `src/data/project-config.json` before running `npm run dev`. Later imports
-preserve the relative order of retained categories, remove obsolete categories
-and append new ones. A body/background-only set starts with an empty look and
-no wardrobe category.
+preserve compatible settings and presets, retain the order of existing
+categories, and append new ones. Missing references and conflicting preset
+selections stop the import until resolved.
 
 Commit `src/data/project-import-state.json` together with the imported catalog
 and artwork assets. Later full replacements use it to verify owned assets and
@@ -168,7 +177,9 @@ python scripts/prepare-sprites.py .\.tmp --update-catalog
 
 Incremental imports require configured categories and use filename aliases,
 triggers and defaults. They leave existing items in place and remove successfully
-imported PNGs only when the source is project-root `.tmp`. The scaffold's
+imported PNGs only when the source is project-root `.tmp`. An explicit
+`--outfit` can add selections to an existing preset without replacing existing
+selections; automatic grouping alone cannot change it. The scaffold's
 generated `README.md` documents both workflows and the recovery instructions.
 
 The scaffold omits tests that assert Ranma-specific catalog IDs, presets and

@@ -14,6 +14,7 @@ source folders remain untouched. Dry-run prints the plan without writing files.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -25,7 +26,7 @@ from pathlib import Path
 
 from sprite_optimize import load_manifest, png_size, stage_new_sprites, write_manifest
 from sprite_names import parse_wearable_name
-from project_import_transaction import checked_path, clear_imported_inputs
+from project_import_transaction import checked_path, clear_imported_inputs, digest, snapshot, verify_snapshot
 from thumbnail_utils import THUMBNAILS_DIR, inspect_png_artwork, write_thumbnail
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -272,7 +273,7 @@ def _record_string_field(
             f'Could not safely parse sprite-catalog.ts: catalog "{field}" must be a string.'
         )
     result, end = _read_catalog_string(source, start)
-    if source[end:value[1]].strip():
+    if _skip_catalog_trivia(source, end) != value[1]:
         raise RuntimeError(
             f'Could not safely parse sprite-catalog.ts: catalog "{field}" must be a string literal.'
         )
@@ -319,6 +320,21 @@ def _parse_existing_outfit_ids(source: str, outfits: CatalogArray) -> list[str]:
             )
         normalized[key] = outfit_id
     return ids
+
+
+def _read_outfit_items(source: str, record) -> dict[str, str]:
+    """Read a preset's literal selections without rewriting its record."""
+    outfit_id = _record_string_field(source, record, "id")
+    if "items" not in record[2]:
+        raise RuntimeError(f'Existing outfit "{outfit_id}" has no items object.')
+    start, end, _ = record[2]["items"]
+    fields, closing = _parse_catalog_object(source, start)
+    if source[closing:end].strip():
+        raise RuntimeError(f'Cannot safely parse outfit "{outfit_id}" items.')
+    return {
+        category: _record_string_field(source, (start, closing, fields), category)
+        for category in fields
+    }
 
 
 def _append_array_records(source: str, array: CatalogArray, additions: list[str]) -> str:
@@ -664,6 +680,7 @@ def _numbered_outfit_specs(
     explicit_specs: list[tuple[str, dict[str, str]]],
     config: dict,
     known_items: dict[str, str],
+    existing_presets: dict[str, dict[str, str]] | None = None,
 ) -> tuple[list[tuple[str, dict[str, str]]], list[str], list[str]]:
     """Merge triggered numbered groups with explicit selections and project defaults."""
     groups: dict[str, list[PlannedImport]] = {}
@@ -714,6 +731,15 @@ def _numbered_outfit_specs(
                     )
                 outfit_items[category] = item_id
 
+        if explicit and existing_presets and number in existing_presets:
+            for category, item_id in existing_presets[number].items():
+                if category in outfit_items and outfit_items[category] != item_id:
+                    raise RuntimeError(
+                        f'Outfit "{explicit[0]}" already selects "{item_id}" in "{category}"; '
+                        f'cannot replace it with "{outfit_items[category]}".'
+                    )
+                outfit_items[category] = item_id
+
         for category, item_id in defaults.items():
             if category in outfit_items:
                 continue
@@ -743,23 +769,41 @@ def _new_catalog_outfits(
     categories: list[dict],
     config: dict,
     known_items: dict[str, str],
-) -> list[tuple[str, str]]:
+    explicit_ids: set[str],
+) -> tuple[list[tuple[str, str]], dict[str, dict[str, str]]]:
     existing_ids = _parse_existing_outfit_ids(catalog_text, outfits)
     existing_by_normalized_id = {
         _normalize_outfit_id(outfit_id): outfit_id for outfit_id in existing_ids
     }
     new_outfits = []
+    updates = {}
+    existing_records = {
+        _normalize_outfit_id(_record_string_field(catalog_text, record, "id")): record
+        for record in outfits.records
+    }
     category_ids = {category["id"] for category in categories}
     new_by_normalized_id = {}
     for outfit_id, outfit_items in outfit_specs:
         normalized_id = _normalize_outfit_id(outfit_id)
         if normalized_id in existing_by_normalized_id:
             existing_id = existing_by_normalized_id[normalized_id]
-            raise RuntimeError(
-                f'Outfit "{outfit_id}" conflicts with existing outfit "{existing_id}" '
-                "after numeric ID normalization; choose a different ID because existing presets "
-                "are never modified."
-            )
+            if normalized_id not in explicit_ids:
+                raise RuntimeError(
+                    f'Outfit "{outfit_id}" conflicts with existing outfit "{existing_id}"; '
+                    "use --outfit to explicitly add selections."
+                )
+            existing_items = _read_outfit_items(catalog_text, existing_records[normalized_id])
+            additions = {}
+            for category, item_id in outfit_items.items():
+                if category in existing_items and existing_items[category] != item_id:
+                    raise RuntimeError(
+                        f'Outfit "{existing_id}" already selects "{existing_items[category]}" '
+                        f'in "{category}"; cannot replace it with "{item_id}".'
+                    )
+                if category not in existing_items:
+                    additions[category] = item_id
+            outfit_items = {**existing_items, **additions}
+            updates[existing_id] = additions
         if normalized_id in new_by_normalized_id:
             previous_id = new_by_normalized_id[normalized_id]
             raise RuntimeError(
@@ -777,9 +821,39 @@ def _new_catalog_outfits(
         _validate_outfit_rules(outfit_id, outfit_items, config)
         ordered_items = {category["id"]: outfit_items[category["id"]]
                          for category in categories if category["id"] in outfit_items}
-        new_outfits.append((outfit_id, _format_catalog_outfit(outfit_id, ordered_items)))
+        if normalized_id not in existing_by_normalized_id:
+            new_outfits.append((outfit_id, _format_catalog_outfit(outfit_id, ordered_items)))
         new_by_normalized_id[normalized_id] = outfit_id
-    return new_outfits
+    return new_outfits, updates
+
+
+def _insert_outfit_selections(source: str, updates: dict[str, dict[str, str]]) -> str:
+    """Append selections while preserving existing preset text and comments."""
+    _, outfits = _catalog_arrays(source)
+    insertions = []
+    for record in outfits.records:
+        outfit_id = _record_string_field(source, record, "id")
+        additions = updates.get(outfit_id, {})
+        if not additions:
+            continue
+        start, _, _ = record[2]["items"]
+        fields, closing = _parse_catalog_object(source, start)
+        separator = ""
+        if fields:
+            last_end = list(fields.values())[-1][1]
+            if source[last_end] != ",":
+                if last_end == closing - 1:
+                    separator = ","
+                else:
+                    insertions.append((last_end, ","))
+        prefix = separator + "\n" + "\n".join(
+            f"        {json.dumps(category)}: {json.dumps(item_id)},"
+            for category, item_id in additions.items()
+        ) + "\n      "
+        insertions.append((closing - 1, prefix))
+    for offset, text in sorted(insertions, reverse=True):
+        source = source[:offset] + text + source[offset:]
+    return source
 
 
 def update_catalog_items(
@@ -789,6 +863,7 @@ def update_catalog_items(
     config: dict,
     outfit_specs: list[tuple[str, dict[str, str]]],
     write: bool = True,
+    explicit_outfit_ids: set[str] | None = None,
 ) -> str:
     """Validate and optionally apply catalog additions while preserving existing source."""
     catalog_text = _read_catalog(catalog_path)
@@ -819,12 +894,14 @@ def update_catalog_items(
             raise RuntimeError(f'Unknown catalog category "{item.category}" for item "{item.id}".')
         known_items[item.id] = item.category
 
-    new_outfits = _new_catalog_outfits(
-        catalog_text, outfits_array, outfit_specs, categories, config, known_items
+    new_outfits, updates = _new_catalog_outfits(
+        catalog_text, outfits_array, outfit_specs, categories, config, known_items,
+        explicit_outfit_ids or set(),
     )
     updated_text = _insert_catalog_items(
         catalog_text, items_array, new_items, category_index
     )
+    updated_text = _insert_outfit_selections(updated_text, updates)
     if new_outfits:
         _, updated_outfits_array = _catalog_arrays(updated_text)
         updated_text = _append_array_records(
@@ -967,7 +1044,53 @@ def _item_label(item_id: str) -> str:
     return words.replace("-", " ").replace("_", " ").title()
 
 
-def main():
+def _read_ownership_state():
+    """Verify replacement ownership before extending it with incremental assets."""
+    state_path = checked_path(ROOT, "src/data/project-import-state.json")
+    if not state_path.exists():
+        return None, None
+    state_digest = _file_digest(state_path)
+    spec = importlib.util.spec_from_file_location(
+        "_incremental_project_import", Path(__file__).with_name("import-project.py")
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Could not load the project ownership verifier.")
+    project_import = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(project_import)
+    project_import._check_pending_recovery(ROOT)
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    if (not isinstance(state, dict) or state.get("version") != 1
+            or not isinstance(state.get("assets"), dict)):
+        raise RuntimeError(f"{state_path}: invalid ownership state; restore its backup.")
+    owned = state["assets"]
+    for relative, expected in owned.items():
+        if not isinstance(relative, str):
+            raise RuntimeError(f"{state_path}: invalid ownership path.")
+        project_import._check_asset_scope(relative)
+        if not isinstance(expected, str) or not re.fullmatch(r"[a-f0-9]{64}", expected):
+            raise RuntimeError(f"{state_path}: invalid ownership hash for {relative}.")
+        if digest(checked_path(ROOT, relative)) != expected:
+            raise RuntimeError(f"{relative}: workflow-owned artwork changed externally; restore it before importing.")
+    _, _, _, _, active_assets, _, _ = project_import._read_previous_state(ROOT)
+    if not set(active_assets).issubset(owned):
+        raise RuntimeError(
+            "Active assets differ from recorded workflow ownership; restore the pre-incremental "
+            "project backup and reimport the saved artwork before continuing."
+        )
+    baseline = snapshot(ROOT, list(owned) + [
+        "src/data/project-import-state.json",
+        "src/data/project-config.json",
+        "src/data/sprite-catalog.ts",
+        "src/data/sprite-manifest.ts",
+    ])
+    if baseline["src/data/project-import-state.json"] != state_digest or any(
+        baseline[path] != expected for path, expected in owned.items()
+    ):
+        raise RuntimeError("Ownership state or artwork changed during preflight; retry the import.")
+    return state, baseline
+
+
+def _main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--dry-run", action="store_true")
@@ -988,6 +1111,7 @@ def main():
     staging_root = None
     keep_staging = False
     try:
+        original_config_digest = _file_digest(PROJECT_CONFIG_PATH)
         config = read_project_config()
         categories = config["categories"]
         category_ids = {category["id"] for category in categories}
@@ -1051,6 +1175,7 @@ def main():
             raise RuntimeError(f"{MANIFEST_PATH}: sprite entries are invalid.")
         original_catalog_digest = _file_digest(CATALOG_PATH)
         original_manifest_digest = _file_digest(MANIFEST_PATH)
+        ownership, ownership_baseline = _read_ownership_state()
 
         plan: list[PlannedImport] = []
         names: dict[str, str] = {}
@@ -1207,7 +1332,13 @@ def main():
                     raise RuntimeError(f'Catalog item "{entry.id}" already exists.')
                 all_known_items[entry.id] = entry.category
             planned_outfits, created_groups, skipped_groups = _numbered_outfit_specs(
-                plan, outfit_specs, config, all_known_items
+                plan, outfit_specs, config, all_known_items,
+                {
+                    _normalize_outfit_id(_record_string_field(catalog_text, record, "id")):
+                    _read_outfit_items(catalog_text, record)
+                    for record in outfits_array.records
+                    if _normalize_outfit_id(_record_string_field(catalog_text, record, "id")) in explicit_ids
+                },
             )
             updated_catalog = update_catalog_items(
                 CATALOG_PATH,
@@ -1216,6 +1347,7 @@ def main():
                 config,
                 planned_outfits,
                 write=False,
+                explicit_outfit_ids=set(explicit_ids),
             )
 
         for imported, entry in zip(plan, new_catalog_items):
@@ -1283,6 +1415,20 @@ def main():
                 (staged_catalog, CATALOG_PATH, original_catalog_digest)
             )
         replacements.append((staged_manifest, MANIFEST_PATH, original_manifest_digest))
+        if ownership is not None:
+            verify_snapshot(ROOT, ownership_baseline)
+            if _file_digest(PROJECT_CONFIG_PATH) != original_config_digest:
+                raise RuntimeError("Project configuration changed during import; retry the import.")
+            for staged, target in staged_files:
+                relative = target.relative_to(ROOT).as_posix()
+                ownership["assets"][relative] = _file_digest(staged)
+            staged_state = staging_root / "project-import-state.json"
+            staged_state.write_text(json.dumps(ownership, indent=2) + "\n", encoding="utf-8")
+            state_path = ROOT / "src" / "data" / "project-import-state.json"
+            replacements.append((
+                staged_state, state_path,
+                ownership_baseline["src/data/project-import-state.json"],
+            ))
 
         try:
             _publish_transaction(staged_files, replacements, staging_root)
@@ -1319,6 +1465,23 @@ def main():
                     f"{staging_root}: {error}",
                     file=sys.stderr,
                 )
+
+
+def main():
+    """Serialize incremental publication with full replacement."""
+    if "--dry-run" in sys.argv[1:]:
+        return _main()
+    lock = checked_path(ROOT, ".import-project.lock")
+    try:
+        handle = lock.open("xb")
+    except FileExistsError:
+        print(f"{lock} exists. Stop other imports and inspect pending recovery.", file=sys.stderr)
+        return 1
+    try:
+        with handle:
+            return _main()
+    finally:
+        lock.unlink()
 
 
 if __name__ == "__main__":

@@ -41,9 +41,15 @@ describe("body-only project", () => {
       'Project initial category "null" is not present',
     );
     project.defaults.initialCategory = "tops";
-    expect(() => catalogModel.resolveProjectDefaults(project, presets)).toThrow(
-      'Project preferred preset "null" is not present',
-    );
+    expect(catalogModel.resolveProjectDefaults(project, presets)).toEqual({
+      defaultOutfit: {},
+      initialCategory: "tops",
+    });
+    expect(
+      catalogModel.resolveProjectDefaults(project, [
+        { id: "001", label: "One", items: [], look: {} },
+      ]),
+    ).toEqual({ defaultOutfit: {}, initialCategory: "tops" });
   });
 
   it("loads and draws the scene, presents no selection controls, and resets", async () => {

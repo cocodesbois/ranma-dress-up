@@ -35,6 +35,11 @@ Copy the **complete** artwork set into the project-root `.tmp` directory:
   `character_cape001.png`. Category IDs are discovered from the names, so
   unfamiliar categories are fine. Use one item per category in each numbered
   outfit; `1`, `01` and `001` identify the same outfit.
+- Alternatively use `<category-id>__<item-id>.png`, such as
+  `shoes__boots002.png`, to retain an exact item ID. An ID without a trailing
+  ASCII number is imported as an item but not grouped into a preset. If no
+  numbered items exist, the app starts with an empty look and the wardrobe
+  remains usable.
 - Prefixes may start with a lowercase letter or digit and contain lowercase
   letters, digits, and internal hyphens or underscores. The prefix is discarded:
   `anything_shoes001.png` becomes `shoes001.png` and item `shoes001`. Two
@@ -43,8 +48,8 @@ Copy the **complete** artwork set into the project-root `.tmp` directory:
 - Every image must be a valid, nontransparent PNG with the same canvas size and
   pose. Keep a separate original-artwork backup outside the project.
 
-Replacing an older imported project also changes previously prefixed item IDs
-and filenames to these canonical names. Update any custom references to them.
+To retain an older prefixed item ID, use the explicit filename form. To switch
+to a canonical ID instead, update presets and other references before replacing.
 
 The included `replacement-artwork` folder is an optional complete example set.
 To try it, make a copy rather than editing the fixture:
@@ -65,7 +70,8 @@ npm run import:project
 The first import replaces the sample body and background and creates
 categories, items, presets, thumbnails, optimized images and the manifest from
 the filenames and artwork; do not edit the catalog or declare categories first.
-The initial body/category layer order is only a deterministic starting point.
+On an untouched starter, the initial body/category layer order is only a
+deterministic starting point.
 Open `src/data/project-config.json` and edit `composition.layers` to fix garment
 overlap before running the app:
 
@@ -83,6 +89,17 @@ Keep your originals and the retained `.import-project-*` backups until the
 replacement is verified; follow any reported `RECOVERY.txt` instructions if
 rollback is incomplete.
 
+An untouched starter has empty rules and import settings; its first replacement
+generates initial selections and presets. Replacements preserve configured
+category labels and order, item labels and placements, presets, startup
+defaults, wardrobe rules and numbered-import settings, including settings made
+before the first import. They add new numbered groups and missing preset categories; if an
+existing selection conflicts or a setting or preset refers to removed artwork,
+the import stops. Restore the missing artwork or deliberately edit the affected
+settings or preset before retrying.
+If new categories need an initial category, an unset one is filled. A null
+preferred preset keeps the initial look empty even when presets exist.
+
 For each later full replacement, refill `.tmp` with the **complete** artwork
 set from your backup, including files you want to retain. The current set is
 authoritative: omitted wearables are removed. Changed dimensions are supported.
@@ -90,8 +107,9 @@ The importer keeps your relative order for retained layers, removes obsolete
 categories and appends newly discovered ones. Stop dev/build processes during
 apply.
 
-With only `body.png` and `background.png`, the app starts with an empty look and
-no wardrobe category. It does not invent a category or require a wearable.
+On an untouched starter, `body.png` and `background.png` alone produce an
+empty look and no wardrobe category. Later, remove dependent presets and
+settings first if you intentionally want an empty wardrobe.
 
 ## Customize the app
 
@@ -142,8 +160,8 @@ added, but cannot be selected in a preset.
 Configured filename aliases take precedence over generic export names and can
 choose a different item ID prefix.
 
-Complete replacement clears the trigger categories. To create presets
-automatically afterward, add a declared category such as `dress` to
+The untouched starter has no trigger categories. To create presets
+automatically in incremental imports, add a declared category such as `dress` to
 `numberedImport.triggerCategories` in `src/data/project-config.json` before
 the dry run. Choose a category present in each outfit you want grouped.
 
@@ -152,6 +170,9 @@ group, override configured defaults or create a standalone numeric preset. For
 example, append `--outfit 002:hair=hair001` to reuse an existing `hair001`
 instead of importing another hair item. Do not select a different item for a
 category already imported into that group. Repeat `--outfit` for other presets.
+To add selections to an existing preset, explicitly pass its ID with `--outfit`.
+Existing selections and its label are preserved; conflicting selections are
+rejected. Automatic grouping alone never modifies an existing preset.
 
 4. If the plan is correct, repeat the same command and any `--outfit` options
    without `--dry-run`:
@@ -172,13 +193,23 @@ repeat it; inspect and remove the remaining temporary files manually.
 5. Run `python scripts/optimize-sprites.py --check` and
    `npm run validate:catalog`, then use `npm run dev` to check the new outfit
    and its alignment. Commit the source PNGs, catalog, generated thumbnails,
-   optimized images and manifest together.
+   optimized images, manifest and, when present, `project-import-state.json` together.
+   Incremental imports update that ownership state transactionally.
 
-After an incremental import, a later complete replacement can refuse to run
-because its recorded asset ownership no longer matches the active catalog.
-Reconcile `src/data/project-import-state.json` against the active asset paths
-and hashes, or restore a previous import backup, before another replacement.
-Do not delete the state file to bypass a conflict.
+   For imports made before ownership tracking was updated, a later replacement
+   may report untracked active assets. Keep backups of your artwork and project
+   data, refill `.tmp` with the complete desired set, then run:
+
+   ```powershell
+   npm run import:project -- --dry-run --reconcile-ownership
+   ```
+
+   Review `adoptedAssetFiles`, `replacedAssetFiles` and `removed.assetFiles` in
+   the plan. Adoption authorizes the importer to replace or remove those active
+   files; never approve files you do not own. If the plan is correct, run
+   `npm run import:project -- --reconcile-ownership`. This does not bypass changed
+   or missing tracked assets: restore those from a trusted backup first. Do not
+   delete the state file to bypass a conflict.
 
 ## Validate and run
 

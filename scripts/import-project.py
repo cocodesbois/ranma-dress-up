@@ -3,8 +3,9 @@
 Usage: python scripts/import-project.py --dry-run
 
 The project-root .tmp directory must contain body.png, background.png, and
-zero or more wearable PNGs named <prefix>_<category><number>.png. Both modes
-use the same preflight. Successful apply retains a recoverable file backup.
+zero or more wearable PNGs named <prefix>_<category><number>.png or
+<category>__<item-id>.png. Both modes use the same preflight. Successful apply
+retains a recoverable file backup.
 """
 
 import argparse
@@ -78,6 +79,32 @@ def _read_optional_string_field(parser, source, record, field, default=None):
     return parser._record_string_field(source, record, field)
 
 
+def _read_presets(source, parser, outfits):
+    """Read literal preset data without silently dropping unsupported fields."""
+    result = []
+    for record in outfits.records:
+        if set(record[2]) != {"id", "label", "items"}:
+            raise RuntimeError("Cannot preserve preset with unsupported fields in sprite-catalog.ts.")
+        values = {}
+        start, end, _ = record[2]["items"]
+        fields, closing = parser._parse_catalog_object(source, start)
+        if source[closing:end].strip():
+            raise RuntimeError("Cannot safely preserve preset items in sprite-catalog.ts.")
+        for category, field in fields.items():
+            values[category] = parser._record_string_field(
+                source, (start, closing, {category: field}), category
+            )
+        preset = {
+            "id": parser._record_string_field(source, record, "id"),
+            "label": parser._record_string_field(source, record, "label"),
+            "items": values,
+        }
+        if any("\\" in value for value in [preset["id"], preset["label"], *values.values()]):
+            raise RuntimeError("Cannot safely preserve escaped preset strings in sprite-catalog.ts.")
+        result.append(preset)
+    return result
+
+
 def _read_shared_placement(catalog_text):
     """Read the project's shared transform so the plan preserves user-owned geometry."""
     match = re.search(
@@ -105,6 +132,30 @@ def _read_shared_placement(catalog_text):
             "from sprite-catalog.ts."
         )
     return placement
+
+
+def _read_item_placement(parser, source, record, shared):
+    """Preserve a literal item transform, rejecting expressions we cannot safely read."""
+    field = record[2].get("placement")
+    if field is None:
+        raise RuntimeError("Cannot preserve an item without placement.")
+    start, end, value = field
+    if value == "sharedSpritePlacement":
+        return copy.deepcopy(shared)
+    if source[start] != "{":
+        raise RuntimeError("Cannot safely preserve an item placement expression.")
+    fields, closing = parser._parse_catalog_object(source, start)
+    if source[closing:end].strip() or set(fields) != {"x", "y", "scale", "regX", "regY"}:
+        raise RuntimeError("Cannot safely preserve an item placement object.")
+    result = {}
+    for key, (_, _, text) in fields.items():
+        try:
+            result[key] = float(text)
+        except ValueError as error:
+            raise RuntimeError(f"Cannot safely preserve item placement {key}.") from error
+        if not math.isfinite(result[key]) or (key == "scale" and result[key] <= 0):
+            raise RuntimeError(f"Invalid item placement {key}.")
+    return result
 
 
 def _parse_manifest(path):
@@ -161,7 +212,23 @@ def _safe_project_path(value, required_prefix=None):
     return value
 
 
-def _read_previous_state(project_root):
+def _has_user_settings(config):
+    """Distinguish an untouched empty starter from configured project data."""
+    numbered = config.get("numberedImport", {})
+    defaults = config.get("defaults", {})
+    composition = config.get("composition", {})
+    if not all(isinstance(value, dict) for value in (numbered, defaults, composition)):
+        raise RuntimeError("Project defaults, composition and numberedImport must be objects.")
+    return bool(
+        config.get("categories") or config.get("requiredCategories")
+        or config.get("requiredCategoryGroups") or config.get("incompatibleCategories")
+        or numbered.get("filenameAliases") or numbered.get("triggerCategories")
+        or numbered.get("defaults") or defaults.get("preferredPresetId") is not None
+        or defaults.get("initialCategory") is not None or composition.get("shadow")
+    )
+
+
+def _read_previous_state(project_root, preserve_item_data=False):
     """Read current project data needed to describe replacements and removals."""
     config_path = project_root / "src" / "data" / "project-config.json"
     catalog_path = project_root / "src" / "data" / "sprite-catalog.ts"
@@ -175,6 +242,7 @@ def _read_previous_state(project_root):
         raise RuntimeError(f"{config_path}: project configuration must be an object.")
     if not isinstance(config.get("categories"), list):
         raise RuntimeError(f"{config_path}: categories must be an array.")
+    preserve_item_data = preserve_item_data or _has_user_settings(config)
 
     parser = _load_prepare_parser()
     catalog_declaration = re.search(r"\bconst\s+catalog\s*:\s*Catalog\s*=", catalog_text)
@@ -184,6 +252,7 @@ def _read_previous_state(project_root):
     catalog_fields, _ = parser._parse_catalog_object(catalog_text, catalog_opening)
     item_array, outfit_array = parser._catalog_arrays(catalog_text)
     placement = _read_shared_placement(catalog_text)
+    previous_base = None
     old_scene_sources = set()
     for field in ("base", "background"):
         value = catalog_fields.get(field)
@@ -202,6 +271,16 @@ def _read_previous_state(project_root):
         record = (value_start, nested_end, nested_fields)
         source = parser._record_string_field(catalog_text, record, "source")
         old_scene_sources.add(_safe_project_path(source, "assets"))
+        if preserve_item_data and field == "base":
+            if set(nested_fields) != {"id", "label", "source", "placement"}:
+                raise RuntimeError("Cannot safely preserve unsupported base artwork fields.")
+            previous_base = {
+                "id": parser._record_string_field(catalog_text, record, "id"),
+                "label": parser._record_string_field(catalog_text, record, "label"),
+                "placement": _read_item_placement(parser, catalog_text, record, placement),
+            }
+            if any("\\" in previous_base[key] for key in ("id", "label")):
+                raise RuntimeError("Cannot safely preserve escaped base artwork strings.")
 
     old_items = []
     for record in item_array.records:
@@ -215,19 +294,24 @@ def _read_previous_state(project_root):
             "thumbnailSource",
             f"images/thumbnails/{item_id}.png",
         )
-        old_items.append(
-            {
+        item = {
                 "id": item_id,
                 "category": category,
                 "source": _safe_project_path(source, "assets"),
                 "thumbnail": _safe_project_path(thumbnail_source, "images"),
             }
-        )
+        if preserve_item_data:
+            if set(record[2]) - {
+                "id", "category", "label", "source", "thumbnailSource", "thumbnail", "placement",
+            }:
+                raise RuntimeError(f'Cannot safely preserve unsupported fields for item "{item_id}".')
+            item["label"] = parser._record_string_field(catalog_text, record, "label")
+            if "\\" in item["label"]:
+                raise RuntimeError(f'Cannot safely preserve escaped label for item "{item_id}".')
+            item["placement"] = _read_item_placement(parser, catalog_text, record, placement)
+        old_items.append(item)
 
-    old_outfits = [
-        parser._record_string_field(catalog_text, record, "id")
-        for record in outfit_array.records
-    ]
+    old_outfits = _read_presets(catalog_text, parser, outfit_array)
     manifest = _parse_manifest(manifest_path)
     old_sources = {
         _safe_project_path(source, "assets")
@@ -246,10 +330,10 @@ def _read_previous_state(project_root):
         if not isinstance(category, dict) or not isinstance(category.get("id"), str):
             raise RuntimeError(f"{config_path}: each category must have a string ID.")
 
-    return config, old_items, old_outfits, manifest, sorted(old_assets), placement
+    return config, old_items, old_outfits, manifest, sorted(old_assets), placement, previous_base
 
 
-def build_plan(project_root=ROOT):
+def build_plan(project_root=ROOT, reconcile_ownership=False):
     """Validate .tmp artwork and return the complete replacement plan without writing."""
     project_root = Path(project_root)
     _check_pending_recovery(project_root)
@@ -323,7 +407,9 @@ def build_plan(project_root=ROOT):
         manifest,
         old_asset_files,
         placement,
-    ) = _read_previous_state(project_root)
+        previous_base,
+    ) = _read_previous_state(project_root, preserve_item_data=state is not None)
+    preserve_existing = state is not None or _has_user_settings(config)
     for relative in old_asset_files:
         _check_asset_scope(relative)
     original_assets = snapshot(project_root, old_asset_files)
@@ -335,7 +421,12 @@ def build_plan(project_root=ROOT):
         if path.name.casefold() in ("body.png", "background.png"):
             continue
         try:
-            category, item_id, number = parse_wearable_name(path.name)
+            explicit = _load_prepare_parser().IMPORT_NAME_PATTERN.fullmatch(path.name)
+            if explicit:
+                category, item_id = explicit.group("category"), explicit.group("item")
+                number = _load_prepare_parser()._outfit_number(item_id)
+            else:
+                category, item_id, number = parse_wearable_name(path.name)
             size, crop = inspect_png_artwork(path)
             dimensions.add(size)
         except (ValueError, OSError) as error:
@@ -384,6 +475,11 @@ def build_plan(project_root=ROOT):
             continue
         category = entry["category"]
         item_id = entry["id"]
+        if item_id in ("body", "background"):
+            errors.append(
+                f'{filename}: item ID "{item_id}" is reserved for the scene; choose another ID.'
+            )
+            continue
         item_key = item_id.casefold()
         previous_item = item_ids.get(item_key)
         if previous_item is not None:
@@ -394,6 +490,8 @@ def build_plan(project_root=ROOT):
         else:
             item_ids[item_key] = filename
         group_key = entry["number"]
+        if group_key is None:
+            continue
         selected = group_categories.setdefault(group_key, {})
         if category in selected:
             errors.append(
@@ -413,7 +511,15 @@ def build_plan(project_root=ROOT):
         {"id": category_id, "label": _label_from_identifier(category_id)}
         for category_id in sorted({entry["category"] for _, entry in wearable_entries})
     ]
+    if preserve_existing:
+        discovered = {category["id"]: category for category in categories}
+        retained = [copy.deepcopy(category) for category in config["categories"]
+                    if category["id"] in discovered]
+        retained_ids = {category["id"] for category in retained}
+        categories = retained + [category for category in categories
+                                 if category["id"] not in retained_ids]
     category_ids = [category["id"] for category in categories]
+    category_order = {category: index for index, category in enumerate(category_ids)}
     presets = []
     for number in sorted(presets_by_number, key=_number_sort_key):
         selected_items = {
@@ -424,22 +530,54 @@ def build_plan(project_root=ROOT):
             {"id": number, "label": f"Outfit {number}", "items": selected_items}
         )
 
+    if preserve_existing:
+        parser = _load_prepare_parser()
+        generated = {preset["id"]: preset for preset in presets}
+        known_items = {entry["id"]: entry["category"] for _, entry in wearable_entries}
+        existing_ids = set()
+        for preset in old_outfits:
+            if not parser.OUTFIT_ID_PATTERN.fullmatch(preset["id"]):
+                raise RuntimeError(f'Cannot preserve invalid preset ID "{preset["id"]}".')
+            normalized = parser._normalize_outfit_id(preset["id"])
+            if normalized in existing_ids:
+                raise RuntimeError(f'Cannot preserve duplicate preset ID "{preset["id"]}".')
+            existing_ids.add(normalized)
+            for category, item_id in preset["items"].items():
+                if known_items.get(item_id) != category:
+                    raise RuntimeError(
+                        f'Cannot preserve preset "{preset["id"]}": item "{item_id}" in '
+                        f'"{category}" is missing from the replacement. Restore it or edit the preset.'
+                    )
+            incoming_preset = generated.pop(normalized, None)
+            if incoming_preset:
+                for category, item_id in incoming_preset["items"].items():
+                    if category in preset["items"] and preset["items"][category] != item_id:
+                        raise RuntimeError(
+                            f'Preset "{preset["id"]}" already selects "{preset["items"][category]}" '
+                            f'in "{category}", conflicting with "{item_id}" from the replacement.'
+                        )
+                    preset["items"][category] = item_id
+        presets = old_outfits + list(generated.values())
+
     planned_items = []
+    previous_items = {item["id"]: item for item in old_items}
     for filename, entry in sorted(
         wearable_entries,
         key=lambda pair: (
-            pair[1]["category"],
-            _number_sort_key(pair[1]["number"]),
+            category_order[pair[1]["category"]],
             pair[1]["id"],
             pair[0],
         ),
     ):
         item_id = entry["id"]
+        previous = previous_items.get(item_id) if preserve_existing else None
+        if previous is not None and previous["category"] != entry["category"]:
+            raise RuntimeError(f'Cannot preserve item "{item_id}" after changing its category.')
         planned_items.append(
             {
                 "id": item_id,
                 "category": entry["category"],
-                "label": _label_from_identifier(item_id),
+                "label": previous["label"] if previous else _label_from_identifier(item_id),
                 "source": f"assets/sprites/{item_id}.png",
                 "thumbnailSource": f"images/thumbnails/{item_id}.png",
                 "thumbnail": {
@@ -449,7 +587,7 @@ def build_plan(project_root=ROOT):
                     "height": entry["crop"][3],
                 },
                 "input": f".tmp/{filename}",
-                "placement": copy.deepcopy(placement),
+                "placement": copy.deepcopy(previous["placement"] if previous else placement),
             }
         )
 
@@ -506,15 +644,20 @@ def build_plan(project_root=ROOT):
         }
 
     project_config = copy.deepcopy(config)
-    project_config["defaults"] = {
-        "preferredPresetId": presets[0]["id"] if presets else None,
-        "initialCategory": category_ids[0] if category_ids else None,
-    }
+    if not preserve_existing:
+        project_config["defaults"] = {
+            "preferredPresetId": presets[0]["id"] if presets else None,
+            "initialCategory": category_ids[0] if category_ids else None,
+        }
+    else:
+        defaults = project_config["defaults"]
+        if defaults["initialCategory"] is None and category_ids:
+            defaults["initialCategory"] = category_ids[0]
     project_config["composition"] = {
         "layers": [{"type": "base"}]
         + [{"type": "category", "category": category_id} for category_id in category_ids]
-    }
-    if state is not None:
+    } if not preserve_existing else copy.deepcopy(config["composition"])
+    if preserve_existing:
         old_layers = config.get("composition", {}).get("layers")
         previous_ids = {category["id"] for category in config["categories"]}
         expected_layers = [{"type": "base"}] + [
@@ -531,15 +674,51 @@ def build_plan(project_root=ROOT):
         kept_layers.extend({"type": "category", "category": category}
                            for category in category_ids if category not in previous_ids)
         project_config["composition"]["layers"] = kept_layers
+    if not preserve_existing:
+        project_config["requiredCategories"] = []
+        project_config["requiredCategoryGroups"] = []
+        project_config["incompatibleCategories"] = []
+        project_config["numberedImport"] = {
+            "filenameAliases": [],
+            "triggerCategories": [],
+            "defaults": {},
+        }
     project_config["categories"] = categories
-    project_config["requiredCategories"] = []
-    project_config["requiredCategoryGroups"] = []
-    project_config["incompatibleCategories"] = []
-    project_config["numberedImport"] = {
-        "filenameAliases": [],
-        "triggerCategories": [],
-        "defaults": {},
-    }
+    if preserve_existing:
+        parser = _load_prepare_parser()
+        known_categories = set(category_ids)
+        numbered = project_config.get("numberedImport", {})
+        references = (
+            project_config.get("requiredCategories", [])
+            + [category for group in project_config.get("requiredCategoryGroups", [])
+               for category in group]
+            + [category for pair in project_config.get("incompatibleCategories", [])
+               for category in pair]
+            + numbered.get("triggerCategories", [])
+            + [alias["category"] for alias in numbered.get("filenameAliases", [])]
+            + list(numbered.get("defaults", {}))
+        )
+        missing = sorted(set(references) - known_categories)
+        if missing:
+            raise RuntimeError(
+                f"Cannot preserve project settings: missing categories {missing}. "
+                "Restore the artwork or edit the corresponding settings before replacing."
+            )
+        for category, item_id in numbered.get("defaults", {}).items():
+            if known_items.get(item_id) != category:
+                raise RuntimeError(
+                    f'Cannot preserve numbered import default "{item_id}" in "{category}"; '
+                    "restore the item or edit numberedImport.defaults."
+                )
+        defaults = project_config["defaults"]
+        if defaults["initialCategory"] is not None and defaults["initialCategory"] not in known_categories:
+            raise RuntimeError("Cannot preserve initialCategory; restore its category or edit defaults.")
+        if defaults["preferredPresetId"] is not None and not any(
+            preset["id"] == defaults["preferredPresetId"] for preset in presets
+        ):
+            raise RuntimeError("Cannot preserve preferredPresetId; restore its preset or edit defaults.")
+        for preset in presets:
+            parser._validate_outfit_rules(preset["id"], preset["items"], project_config)
 
     generated_manifest = {
         "version": MANIFEST_VERSION,
@@ -554,15 +733,15 @@ def build_plan(project_root=ROOT):
     catalog = {
         "background": {"source": "assets/sprites/background.png"},
         "base": {
-            "id": "body",
-            "label": "Body",
+            "id": previous_base["id"] if previous_base else "body",
+            "label": previous_base["label"] if previous_base else "Body",
             "source": "assets/sprites/body.png",
-            "placement": copy.deepcopy(placement),
+            "placement": copy.deepcopy(previous_base["placement"] if previous_base else placement),
         },
         "categories": categories,
-        "requiredCategories": [],
-        "requiredCategoryGroups": [],
-        "incompatibleCategories": [],
+        "requiredCategories": copy.deepcopy(project_config["requiredCategories"]),
+        "requiredCategoryGroups": copy.deepcopy(project_config["requiredCategoryGroups"]),
+        "incompatibleCategories": copy.deepcopy(project_config["incompatibleCategories"]),
         "items": planned_items,
         "outfits": presets,
     }
@@ -582,18 +761,21 @@ def build_plan(project_root=ROOT):
     asset_paths = {entry["to"] for entry in output_files
                    if entry["kind"] in ("source-png", "optimized-webp", "thumbnail-png")}
     owned = set(old_asset_files)
+    adopted = set()
     if state is not None:
         owned = set(state["assets"])
-        if set(old_asset_files) != owned:
+        adopted = set(old_asset_files) - owned
+        if adopted and not reconcile_ownership:
             raise RuntimeError(
                 "Active assets differ from recorded workflow ownership. Reconcile incremental "
-                "or manual asset changes with project-import-state.json before replacing; "
+                "or manual asset changes with --reconcile-ownership after reviewing the dry run; "
                 "ownership is ambiguous."
             )
+        owned |= adopted
     for relative in owned | asset_paths:
         _check_asset_scope(relative)
         target = checked_path(project_root, relative)
-        if state is not None and relative in owned and digest(target) != state["assets"][relative]:
+        if state is not None and relative in state["assets"] and digest(target) != state["assets"][relative]:
             raise RuntimeError(f"{relative}: workflow-owned artwork changed externally; restore or reconcile before import.")
         if relative in asset_paths and target.exists() and relative not in owned:
             raise RuntimeError(f"{relative}: destination is not workflow-owned; move it before importing.")
@@ -627,11 +809,11 @@ def build_plan(project_root=ROOT):
         "composition": {
             "previousLayers": copy.deepcopy(old_layers),
             "plannedLayers": project_config["composition"]["layers"],
-            "userReviewRequired": state is None,
+            "userReviewRequired": not preserve_existing,
             "notice": (
                 "The initial order is deterministic (body, then categories by ID) and "
                 "does not infer garment overlap. Review it in project-config.json."
-            ) if state is None else (
+            ) if not preserve_existing else (
                 "Preserved user-owned relative layer order; removed obsolete categories "
                 "and appended new categories by ID. Review new layers for garment overlap."
             ),
@@ -641,12 +823,16 @@ def build_plan(project_root=ROOT):
         "manifest": generated_manifest,
         "generatedFiles": output_files,
         "ownershipStateFile": STATE_PATH,
+        "adoptedAssetFiles": sorted(adopted),
         "baseline": baseline,
         "replacedAssetFiles": replaced_asset_files,
         "removed": {
-            "categories": [category["id"] for category in config["categories"]],
-            "items": [item["id"] for item in old_items],
-            "presets": old_outfits,
+            "categories": [category["id"] for category in config["categories"]
+                           if category["id"] not in category_ids],
+            "items": [item["id"] for item in old_items
+                      if item["id"] not in {planned["id"] for planned in planned_items}],
+            "presets": [outfit["id"] for outfit in old_outfits
+                        if outfit["id"] not in {preset["id"] for preset in presets}],
             "assetFiles": removed_asset_files,
         },
         "note": "Planning only: no files or .tmp inputs were changed.",
@@ -697,7 +883,7 @@ def _catalog_text(plan):
         'import projectConfig from "./project-config.json";\n'
         f"const sharedSpritePlacement = {{ {placement} }};\n"
         f"const catalog: Catalog = {text};\n"
-        "catalog.base.placement = sharedSpritePlacement;\n"
+        "catalog.base.placement = { ...sharedSpritePlacement, ...catalog.base.placement };\n"
         "catalog.categories = projectConfig.categories;\n"
         "catalog.requiredCategories = projectConfig.requiredCategories;\n"
         "catalog.requiredCategoryGroups = projectConfig.requiredCategoryGroups;\n"
@@ -827,9 +1013,14 @@ def main():
         action="store_true",
         help="validate .tmp and print the complete replacement plan without writing files",
     )
+    parser.add_argument(
+        "--reconcile-ownership",
+        action="store_true",
+        help="adopt currently active untracked artwork after reviewing the dry run; it may be replaced or removed",
+    )
     args = parser.parse_args()
     try:
-        plan = build_plan(ROOT)
+        plan = build_plan(ROOT, reconcile_ownership=args.reconcile_ownership)
         if not args.dry_run:
             backup = apply_plan(plan, ROOT)
             print(f"Project artwork replaced. Recoverable backup: {backup}")
