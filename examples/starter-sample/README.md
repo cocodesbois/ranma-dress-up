@@ -39,8 +39,7 @@ Copy the **complete** artwork set into the project-root `.tmp` directory:
   letters, digits, and internal hyphens or underscores. Numeric-leading
   prefixes gain `item-` in the generated item ID.
 - Every image must be a valid, nontransparent PNG with the same canvas size and
-  pose. Keep a separate original-artwork backup outside the project; the
-  importer never rewrites `.tmp` inputs.
+  pose. Keep a separate original-artwork backup outside the project.
 
 The included `replacement-artwork` folder is an optional complete example set.
 To try it, make a copy rather than editing the fixture:
@@ -73,12 +72,18 @@ Commit `src/data/project-import-state.json` with the imported catalog and
 artwork assets. Later complete replacements use it to protect owned files and
 preserve the relative order of retained layers.
 
-On later imports, the current `.tmp` set is authoritative, including removals
-and changed dimensions. The importer keeps your relative order for retained
-layers, removes obsolete categories and appends newly discovered ones. Stop
-dev/build processes during apply. Keep `.tmp` originals and the retained
-`.import-project-*` backups until the replacement is verified; follow any
-reported `RECOVERY.txt` instructions and do not delete recovery evidence.
+Successful imports remove the imported PNGs from `.tmp`; other files are left
+alone. Dry runs and replacements rolled back successfully leave inputs in place.
+Keep your originals and the retained `.import-project-*` backups until the
+replacement is verified; follow any reported `RECOVERY.txt` instructions if
+rollback is incomplete.
+
+For each later full replacement, refill `.tmp` with the **complete** artwork
+set from your backup, including files you want to retain. The current set is
+authoritative: omitted wearables are removed. Changed dimensions are supported.
+The importer keeps your relative order for retained layers, removes obsolete
+categories and appends newly discovered ones. Stop dev/build processes during
+apply.
 
 With only `body.png` and `background.png`, the app starts with an empty look and
 no wardrobe category. It does not invent a category or require a wearable.
@@ -94,7 +99,7 @@ icon source, regenerate icons with `python scripts/generate-icons.py`.
 
 There are two ways to add artwork:
 
-- **Replace the complete set:** keep every existing and new layer, including
+- **Replace the complete set:** copy every existing and new layer, including
   `body.png` and `background.png`, in `.tmp`, then follow
   [Replace the starter artwork](#replace-the-starter-artwork). Files omitted
   from `.tmp` are removed from the active artwork set.
@@ -105,18 +110,19 @@ There are two ways to add artwork:
 ### Add a new outfit manually (end-to-end)
 
 1. Export each new wearable as a separate nontransparent PNG on the same canvas
-   and pose as the existing artwork. Copy the exports to a staging folder and
-   keep a separate backup. The importer leaves the staged PNGs unchanged.
+   and pose as the existing artwork. Copy the exports to project-root `.tmp`
+   and keep a separate backup. Successfully imported `.tmp` PNGs are removed;
+   dry runs and imports rolled back successfully leave them in place. If you
+   use another staging folder instead, the importer leaves its files untouched.
 2. Name each file `<category-id>__<item-id>.png`, using a declared category and
    a unique lowercase item ID. For example, `dress__dress002.png` and
    `hair__hair002.png` import items `dress002` and `hair002`. Unlike the
    complete replacement workflow, these names use two underscores and do not
    discover new categories.
-3. From the project root, run a dry run, replacing `.\new-outfit` with your
-   staging folder:
+3. From the project root, run a dry run:
 
 ```powershell
-python scripts/prepare-sprites.py .\new-outfit --dry-run --update-catalog
+python scripts/prepare-sprites.py .\.tmp --dry-run --update-catalog
 ```
 
 Review the listed items, presets, skipped groups and generated files. Item IDs
@@ -143,7 +149,7 @@ category already imported into that group. Repeat `--outfit` for other presets.
    without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py .\new-outfit --update-catalog
+python scripts/prepare-sprites.py .\.tmp --update-catalog
 ```
 
 The importer generates catalog entries, presets, thumbnails, optimized images
@@ -152,6 +158,8 @@ and the manifest. Review the labels and preset mappings in
 declaration order and sorted by item ID; existing records must already follow
 that order. If publication fails, preserve any reported `.prepare-sprites-*`
 recovery directory and follow its instructions.
+If cleanup fails after publication, the import has already succeeded. Do not
+repeat it; inspect and remove the remaining temporary files manually.
 
 5. Run `python scripts/optimize-sprites.py --check` and
    `npm run validate:catalog`, then use `npm run dev` to check the new outfit

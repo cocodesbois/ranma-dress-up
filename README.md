@@ -101,9 +101,9 @@ Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 
 When you receive new Photoshop exports, follow this sequence from the repository root.
 
-1. Copy the new PNG exports to a staging folder; the importer never modifies
-   or removes those source files. Keep a separate backup outside the staging
-   folder. Name files
+1. Copy the new PNG exports to a staging folder and keep a separate backup.
+   Successfully imported PNGs are removed only when the folder is the
+   project-root `.tmp`; other source folders are left untouched. Name files
    `<category-id>__<item-id>.png`, using a declared category and a unique
    lowercase item ID. For example, `tops__top028.png` and
    `pants__pants28.png` become `top028.png` and `pants28.png`. These explicit
@@ -155,8 +155,10 @@ python scripts/prepare-sprites.py <folder> --update-catalog
       it changed. If rollback itself cannot safely complete, it preserves a
       `.prepare-sprites-*` recovery directory with the original catalog/manifest
       backups and exact recovery instructions; review that directory before
-      retrying. It never overwrites colliding sprite/output files or deletes
-      source PNGs; catalog and manifest replacements are staged and recoverable.
+      retrying. It never overwrites colliding sprite/output files; catalog and
+      manifest replacements are staged and recoverable. A `.tmp` cleanup
+      failure after publication is reported separately; do not repeat the
+      import, and remove remaining files manually after inspection.
 
 4. Review the generated labels and preset mappings. The importer validates
 every inferred and explicit preset against existing item categories and the

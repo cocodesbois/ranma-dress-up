@@ -11,7 +11,7 @@ For a starter project, prefer complete replacement over incremental imports:
    exactly one `body.png` and one `background.png`; wearables are optional and
    use `<prefix>_<category><number>.png`. Categories are discovered from names,
    so no catalog or category edits are needed first. Keep a separate backup;
-   the importer leaves source PNGs untouched.
+   successful imports remove their PNGs from `.tmp`.
    Prefixes can begin with a lowercase letter or digit and contain lowercase
    letters, digits, and internal hyphens or underscores. Numeric-leading
    prefixes gain `item-` in the generated item ID.
@@ -21,7 +21,8 @@ For a starter project, prefer complete replacement over incremental imports:
 3. Review and edit `composition.layers` in
    `src/data/project-config.json` after the first replacement; the generated
    order is only a starting point and does not infer garment overlap. Run
-   `npm run dev`. Later imports preserve the relative order of retained layers.
+   `npm run dev`. Later imports preserve the relative order of retained layers;
+   refill `.tmp` with the complete set before each replacement.
 4. With only body and background input, the app starts with an empty look and
    no active wardrobe category.
 
@@ -33,8 +34,10 @@ Customize those separately in `src/data/project-config.json`; after changing
 
 Use the existing incremental importer only when adding to an existing catalog
 without replacing the complete artwork set. Ask for the PNG export folder if
-missing. Copy exports into a staging folder, keep a separate backup and note
-that the importer leaves source files untouched. Explicit filenames use
+missing. Copy exports into project-root `.tmp` and keep a separate backup.
+Successfully imported PNGs are removed from `.tmp`; other source folders are
+left untouched. Dry runs and successfully rolled-back imports retain the inputs.
+Explicit filenames use
 `<category-id>__<item-id>.png` and categories from
 `src/data/project-config.json`. Projects may also declare case-insensitive
 historical filename aliases there; the longest alias wins and its trailing
@@ -60,7 +63,7 @@ Choose catalog behavior:
 Run a dry run, for example:
 
 ```text
-python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
+python scripts/prepare-sprites.py .tmp --dry-run --update-catalog
 ```
 
 Review its item, preset, default/shared selection, skipped-group and output

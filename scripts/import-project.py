@@ -776,7 +776,7 @@ def _validate_staged(staged):
 
 
 def apply_plan(plan, project_root=ROOT):
-    """Stage, validate and publish exactly this plan; leave inputs and backups intact."""
+    """Stage, validate and publish the plan, retaining recoverable backups."""
     root = Path(project_root)
     # An exclusive lock serializes cooperating importers without touching user files.
     lock = checked_path(root, ".import-project.lock")
@@ -831,6 +831,7 @@ def apply_plan(plan, project_root=ROOT):
             _verify_input_set(root, plan)
             changes = sorted(set(asset_paths) | set(plan["removed"]["assetFiles"])
                              | set(DATA_PATHS) | {STATE_PATH})
+            changes.extend(f".tmp/{filename}" for filename in plan["inputFiles"])
             publish(root, staged, changes, plan["baseline"], directory)
     except BaseException as error:
         if (
