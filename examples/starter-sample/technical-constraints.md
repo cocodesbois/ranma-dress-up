@@ -9,6 +9,9 @@
   `background.png`; wearables use
   `<prefix>_<category><number>.png`. Categories are discovered from filenames,
   so no catalog edits or category declarations are needed first.
+- Prefixes are discarded: generated item IDs and filenames use the category
+  and normalized number, such as `shoes001`. Identical category/number pairs
+  collide even when their prefixes differ.
 - Every image must be a valid, nontransparent PNG with the same canvas size and
   pose. Keep a separate backup; successful imports remove their PNGs from
   `.tmp`, but dry runs and successfully rolled-back replacements retain them.

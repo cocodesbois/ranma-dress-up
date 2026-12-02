@@ -22,25 +22,17 @@ from pathlib import Path, PurePosixPath
 
 from thumbnail_utils import inspect_png_artwork, write_thumbnail
 from sprite_optimize import _optimize_one, write_manifest
+from sprite_names import parse_wearable_name
 from project_import_transaction import checked_path, digest, snapshot, verify_snapshot, publish
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
-CATEGORY_PATTERN = re.compile(r"^[a-z](?:[a-z-]*[a-z])?$")
-PREFIX_PATTERN = re.compile(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$")
-ITEM_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*[0-9]+$")
 MANIFEST_VERSION = 1
 STATE_PATH = "src/data/project-import-state.json"
 DATA_PATHS = ["src/data/project-config.json", "src/data/sprite-catalog.ts",
               "src/data/sprite-manifest.ts"]
 
 _PREPARE_MODULE = None
-
-
-def _normalize_number(number):
-    """Normalize an ASCII preset number to at least three digits."""
-    normalized = number.lstrip("0") or "0"
-    return normalized.rjust(3, "0")
 
 
 def _number_sort_key(number):
@@ -257,38 +249,6 @@ def _read_previous_state(project_root):
     return config, old_items, old_outfits, manifest, sorted(old_assets), placement
 
 
-def _parse_wearable_name(filename):
-    """Parse a wearable filename using its final underscore-delimited category token."""
-    if not filename.endswith(".png"):
-        raise ValueError(f"{filename}: use the lowercase .png extension.")
-    stem = filename[:-4]
-    prefix, separator, category_number = stem.rpartition("_")
-    match = re.fullmatch(r"([a-z][a-z-]*[a-z]|[a-z])([0-9]+)", category_number)
-    if not separator or not PREFIX_PATTERN.fullmatch(prefix) or match is None:
-        raise ValueError(
-            f"{filename}: expected <prefix>_<category><number>.png; use a lowercase "
-            "category ID, a lowercase alphanumeric prefix with optional internal "
-            "hyphens or underscores, and trailing ASCII digits."
-        )
-
-    category, number = match.groups()
-    if not CATEGORY_PATTERN.fullmatch(category):
-        raise ValueError(
-            f'{filename}: invalid category ID "{category}"; use lowercase letters and '
-            "hyphens beginning with a letter."
-        )
-    normalized_number = _normalize_number(number)
-    item_prefix = prefix.replace("_", "-")
-    if item_prefix[0].isdigit():
-        item_prefix = f"item-{item_prefix}"
-    item_id = f"{item_prefix}-{category}{normalized_number}"
-    if not ITEM_ID_PATTERN.fullmatch(item_id):
-        raise ValueError(
-            f'{filename}: generated item ID "{item_id}" is not a safe project identifier.'
-        )
-    return category, item_id, normalized_number
-
-
 def build_plan(project_root=ROOT):
     """Validate .tmp artwork and return the complete replacement plan without writing."""
     project_root = Path(project_root)
@@ -375,7 +335,7 @@ def build_plan(project_root=ROOT):
         if path.name.casefold() in ("body.png", "background.png"):
             continue
         try:
-            category, item_id, number = _parse_wearable_name(path.name)
+            category, item_id, number = parse_wearable_name(path.name)
             size, crop = inspect_png_artwork(path)
             dimensions.add(size)
         except (ValueError, OSError) as error:
@@ -429,7 +389,7 @@ def build_plan(project_root=ROOT):
         if previous_item is not None:
             errors.append(
                 f'{filename}: generated item ID "{item_id}" collides with {previous_item}; '
-                "change the prefix or category so item IDs are globally unique."
+                "use a different category or number; prefixes do not affect item IDs."
             )
         else:
             item_ids[item_key] = filename

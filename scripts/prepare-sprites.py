@@ -3,9 +3,10 @@
 Usage: python scripts/prepare-sprites.py <source-folder> [--dry-run] [--update-catalog]
        [--outfit ID:CATEGORY=ITEM,...]
 
-Files use "<category-id>__<item-id>.png" or project-configured historical
-aliases. When catalog updates are requested, numbered imports are grouped into
-presets only when a configured trigger category is present. --outfit supplements
+Files use "<prefix>_<category><number>.png", "<category-id>__<item-id>.png",
+or project-configured historical aliases. When catalog updates are requested,
+numbered imports are grouped into presets only when a configured trigger category
+is present. --outfit supplements
 numbered groups or creates standalone presets. Project categories, aliases,
 triggers, defaults and wardrobe rules are read from project-config.json.
 Successful imports consume PNGs from the project-root .tmp folder only; other
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sprite_optimize import load_manifest, png_size, stage_new_sprites, write_manifest
+from sprite_names import parse_wearable_name
 from project_import_transaction import checked_path, clear_imported_inputs
 from thumbnail_utils import THUMBNAILS_DIR, inspect_png_artwork, write_thumbnail
 
@@ -415,7 +417,7 @@ def _outfit_number(item_id: str) -> str | None:
 
 
 def _parse_import_name(name: str, config: dict) -> tuple[str, str, str | None] | None:
-    """Resolve an explicit category name first, then a configured historical alias."""
+    """Resolve explicit names and configured aliases before generic starter exports."""
     explicit = IMPORT_NAME_PATTERN.fullmatch(name)
     if explicit:
         category, item_id = explicit.group("category"), explicit.group("item")
@@ -447,7 +449,10 @@ def _parse_import_name(name: str, config: dict) -> tuple[str, str, str | None] |
             continue
         matches.append(alias)
     if not matches:
-        return None
+        try:
+            return parse_wearable_name(name)
+        except ValueError:
+            return None
     longest = len(matches[0]["alias"])
     matches = [alias for alias in matches if len(alias["alias"]) == longest]
     definitions = {
@@ -1064,7 +1069,8 @@ def main():
             if not parsed_name:
                 errors.append(
                     f"Invalid import name {source_path.name}; use "
-                    "<category-id>__<item-id>.png or a configured historical alias ending in digits."
+                    "<prefix>_<category><number>.png, <category-id>__<item-id>.png, "
+                    "or a configured historical alias ending in digits."
                 )
                 continue
             category, item_id, outfit_number = parsed_name

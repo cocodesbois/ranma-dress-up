@@ -196,7 +196,7 @@ class ImportProjectTests(unittest.TestCase):
             ])
             self.assertEqual(plan["identity"], identity)
             IMPORT_PROJECT.apply_plan(plan, root)
-            self.assertFalse((root / "assets" / "sprites" / "character-cape002.png").exists())
+            self.assertFalse((root / "assets" / "sprites" / "cape002.png").exists())
             self.assertEqual(plan["document"], {"width": 40, "height": 50})
             self.assertEqual((root / "notes.txt").read_text(), "user notes")
             self.assertEqual((root / "public" / "images" / "optimized" / "user.txt").read_text(), "keep")
@@ -261,9 +261,9 @@ class ImportProjectTests(unittest.TestCase):
             plan = IMPORT_PROJECT.build_plan(root)
             self.assertEqual(plan["items"][0]["thumbnail"],
                              {"x": 5, "y": 6, "width": 10, "height": 14})
-            self.assertEqual(plan["manifest"]["sprites"]["assets/sprites/background-top001.png"]["width"], 20)
+            self.assertEqual(plan["manifest"]["sprites"]["assets/sprites/top001.png"]["width"], 10)
             IMPORT_PROJECT.apply_plan(plan, root)
-            self.assertTrue((root / "assets" / "sprites" / "background-top001.png").exists())
+            self.assertTrue((root / "assets" / "sprites" / "top001.png").exists())
 
     def test_new_inputs_and_external_edits_during_staging_abort_without_publication(self):
         for changed in ("new-input", "input-bytes", "project-config"):
@@ -319,7 +319,7 @@ class ImportProjectTests(unittest.TestCase):
             write_png(incoming / "character_top001.png")
             text = (root / "src" / "data" / "sprite-catalog.ts").read_text()
             self.assertIn('id: "extra002"', text)
-            self.assertIn('"character-top001"', text)
+            self.assertIn('"top001"', text)
             with self.assertRaisesRegex(RuntimeError, "ownership is ambiguous"):
                 IMPORT_PROJECT.build_plan(root)
 
@@ -397,7 +397,7 @@ class ImportProjectTests(unittest.TestCase):
             root = Path(temporary)
             incoming = create_project(root)
             write_png(incoming / "character_top001.png")
-            collision = root / "assets" / "sprites" / "character-top001.png"
+            collision = root / "assets" / "sprites" / "top001.png"
             write_png(collision)
             with self.assertRaisesRegex(RuntimeError, "not workflow-owned"):
                 IMPORT_PROJECT.build_plan(root)
@@ -488,8 +488,8 @@ class ImportProjectTests(unittest.TestCase):
                         "id": "001",
                         "label": "Outfit 001",
                         "items": {
-                            "cape": "outer-v2-cape001",
-                            "top": "character-top001",
+                            "cape": "cape001",
+                            "top": "top001",
                         },
                     }
                 ],
@@ -544,19 +544,19 @@ class ImportProjectTests(unittest.TestCase):
 
             plan = IMPORT_PROJECT.build_plan(root)
 
-            self.assertEqual(plan["items"][0]["id"], "item-1139-flat-0001s-0000-hair002")
+            self.assertEqual(plan["items"][0]["id"], "hair002")
             self.assertEqual(plan["items"][0]["category"], "hair")
             self.assertEqual(
-                plan["presets"][0]["items"], {"hair": "item-1139-flat-0001s-0000-hair002"}
+                plan["presets"][0]["items"], {"hair": "hair002"}
             )
             IMPORT_PROJECT.apply_plan(plan, root)
             self.assertEqual(
-                (root / "assets" / "sprites" / "item-1139-flat-0001s-0000-hair002.png").read_bytes(),
+                (root / "assets" / "sprites" / "hair002.png").read_bytes(),
                 original,
             )
             self.assertFalse((incoming / filename).exists())
 
-    def test_numeric_prefix_normalization_rejects_item_id_collisions(self):
+    def test_different_prefixes_with_same_category_and_number_collide(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             incoming = create_project(root)
@@ -565,6 +565,71 @@ class ImportProjectTests(unittest.TestCase):
 
             with self.assertRaisesRegex(RuntimeError, r'generated item ID .* collides'):
                 IMPORT_PROJECT.build_plan(root)
+
+    def test_existing_prefixed_project_is_replaced_with_canonical_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "anything_shoes001.png")
+            inputs = {path.name: path.read_bytes() for path in incoming.iterdir()}
+            parser = IMPORT_PROJECT.parse_wearable_name
+
+            def legacy_name(filename):
+                category, item_id, number = parser(filename)
+                return category, f"anything-{item_id}", number
+
+            with patch.object(IMPORT_PROJECT, "parse_wearable_name", side_effect=legacy_name):
+                IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            self.assertTrue((root / "assets" / "sprites" / "anything-shoes001.png").exists())
+            for name, content in inputs.items():
+                (incoming / name).write_bytes(content)
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertIn("assets/sprites/anything-shoes001.png", plan["removed"]["assetFiles"])
+            self.assertEqual(plan["items"][0]["id"], "shoes001")
+            IMPORT_PROJECT.apply_plan(plan, root)
+            self.assertFalse((root / "assets" / "sprites" / "anything-shoes001.png").exists())
+            self.assertTrue((root / "assets" / "sprites" / "shoes001.png").exists())
+            self.assertTrue((root / "public" / "images" / "optimized" / "shoes001.webp").exists())
+            self.assertTrue((root / "public" / "images" / "thumbnails" / "shoes001.png").exists())
+
+    def test_replacement_and_incremental_import_use_canonical_names(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "first_shoes1.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            write_png(incoming / "another_shoes002.png")
+            prepare = IMPORT_PROJECT._load_prepare_parser()
+            with (
+                patch.multiple(
+                    prepare,
+                    ROOT=root,
+                    SPRITES_DIR=root / "assets" / "sprites",
+                    PROJECT_CONFIG_PATH=root / "src" / "data" / "project-config.json",
+                    CATALOG_PATH=root / "src" / "data" / "sprite-catalog.ts",
+                    MANIFEST_PATH=root / "src" / "data" / "sprite-manifest.ts",
+                    THUMBNAILS_DIR=root / "public" / "images" / "thumbnails",
+                    OPTIMIZED_DIR=root / "public" / "images" / "optimized",
+                ),
+                patch.object(sys, "argv", [
+                    "prepare-sprites.py", str(incoming), "--outfit", "002:shoes=shoes002"
+                ]),
+                contextlib.redirect_stdout(StringIO()),
+                contextlib.redirect_stderr(StringIO()) as errors,
+            ):
+                result = prepare.main()
+            self.assertEqual(result, 0, errors.getvalue())
+            for item in ("shoes001", "shoes002"):
+                self.assertTrue((root / "assets" / "sprites" / f"{item}.png").is_file())
+                self.assertTrue((root / "public" / "images" / "optimized" / f"{item}.webp").is_file())
+                self.assertTrue((root / "public" / "images" / "thumbnails" / f"{item}.png").is_file())
+            self.assertFalse((incoming / "another_shoes002.png").exists())
+            catalog = (root / "src" / "data" / "sprite-catalog.ts").read_text(encoding="utf-8")
+            self.assertIn('"shoes": "shoes001"', catalog)
+            self.assertIn('shoes: "shoes002"', catalog)
+            manifest = (root / "src" / "data" / "sprite-manifest.ts").read_text(encoding="utf-8")
+            for item in ("shoes001", "shoes002"):
+                self.assertIn(f"assets/sprites/{item}.png", manifest)
 
     def test_duplicate_category_in_normalized_preset_has_actionable_diagnostic(self):
         with tempfile.TemporaryDirectory() as temporary:

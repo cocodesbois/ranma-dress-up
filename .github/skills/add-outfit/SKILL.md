@@ -13,8 +13,8 @@ For a starter project, prefer complete replacement over incremental imports:
    so no catalog or category edits are needed first. Keep a separate backup;
    successful imports remove their PNGs from `.tmp`.
    Prefixes can begin with a lowercase letter or digit and contain lowercase
-   letters, digits, and internal hyphens or underscores. Numeric-leading
-   prefixes gain `item-` in the generated item ID.
+   letters, digits, and internal hyphens or underscores. Prefixes are discarded:
+   `anything_shoes001.png` generates item `shoes001`.
 2. Run `npm run import:project -- --dry-run` and review the plan, then run
    `npm run import:project` to apply the complete replacement. The current input
    set is authoritative, including removals and changed canvas dimensions.
@@ -37,11 +37,13 @@ without replacing the complete artwork set. Ask for the PNG export folder if
 missing. Copy exports into project-root `.tmp` and keep a separate backup.
 Successfully imported PNGs are removed from `.tmp`; other source folders are
 left untouched. Dry runs and successfully rolled-back imports retain the inputs.
-Explicit filenames use
-`<category-id>__<item-id>.png` and categories from
+Use `<prefix>_<category><number>.png` for the same canonical naming as full
+replacement, or `<category-id>__<item-id>.png` to specify an exact item ID.
+Categories must exist in
 `src/data/project-config.json`. Projects may also declare case-insensitive
 historical filename aliases there; the longest alias wins and its trailing
-number is normalized. Explicit-form item IDs and basenames remain exact.
+number is normalized. Explicit names and configured aliases take precedence
+over generic export names. Explicit-form item IDs and basenames remain exact.
 
 Choose catalog behavior:
 

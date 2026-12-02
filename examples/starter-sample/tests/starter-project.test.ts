@@ -44,17 +44,15 @@ describe("independent starter sample", () => {
       expect(catalog.base.id).toBe("body");
       expect(spriteManifest.document).toEqual({ width: 1024, height: 1536 });
       const itemIds = catalog.items.map(({ id }) => id);
-      expect(itemIds).toEqual(
-        expect.arrayContaining(["sample-dress001", "sample-hair001", "sample-shoes001"]),
-      );
+      expect(itemIds).toEqual(expect.arrayContaining(["dress001", "hair001", "shoes001"]));
       expect(itemIds.every((id) => /\d+$/.test(id))).toBe(true);
       const outfits = Object.fromEntries(catalog.outfits.map(({ id, items }) => [id, items]));
       expect(Object.keys(outfits)).toEqual(["001"]);
       expect(Object.keys(outfits).every((id) => /^[0-9]+$/.test(id))).toBe(true);
       expect(outfits["001"]).toEqual({
-        dress: "sample-dress001",
-        hair: "sample-hair001",
-        shoes: "sample-shoes001",
+        dress: "dress001",
+        hair: "hair001",
+        shoes: "shoes001",
       });
     },
   );

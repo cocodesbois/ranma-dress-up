@@ -84,10 +84,12 @@ Use this file as the source of truth for data and behavior constraints when chan
    dry runs and successfully rolled-back replacements retain them. Keep a
    separate backup and refill the complete set before every later replacement.
    Prefixes can begin with a lowercase ASCII letter or digit and use internal
-   hyphens or underscores; numeric-leading prefixes gain `item-` in item IDs.
+   hyphens or underscores. Prefixes are discarded: item IDs and generated
+   filenames use the category and normalized number, such as `shoes001`.
    `npm run import:project` applies that same plan after staging and running
    the existing catalog/composition/defaults validator against the staged set.
-   It does not change the incremental `prepare-sprites.py` command.
+   The separate incremental `prepare-sprites.py` command also accepts these
+   filenames for existing categories, alongside explicit IDs and aliases.
    Replacement tracks owned asset paths/hashes in
    `src/data/project-import-state.json`; retain and commit this state to preserve
    user-owned relative layer order on later imports. Unowned collisions,

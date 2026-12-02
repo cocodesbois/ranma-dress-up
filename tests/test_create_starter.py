@@ -181,6 +181,7 @@ class CreateStarterTests(unittest.TestCase):
                 self.assertNotIn("docs/", package["scripts"][name])
             self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
             self.assertTrue((destination / "scripts" / "import-project.py").is_file())
+            self.assertTrue((destination / "scripts" / "sprite_names.py").is_file())
             self.assertEqual(config["numberedImport"]["triggerCategories"], [])
             self.assertEqual(config["numberedImport"]["defaults"], {})
             catalog = (destination / "src" / "data" / "sprite-catalog.ts").read_text(
