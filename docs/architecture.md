@@ -3,6 +3,7 @@
 L'application est statique, en modules ES TypeScript, servie et construite par
 Vite. Elle n'a ni serveur applicatif ni stockage persistant. Le catalogue et les
 presets sont des données versionnées ; le look courant vit uniquement en mémoire.
+Un projet avec une garde-robe mais sans preset démarre avec un look vide.
 
 ## Structure et responsabilités
 

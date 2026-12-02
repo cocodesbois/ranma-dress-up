@@ -9,7 +9,8 @@ For a starter project, prefer complete replacement over incremental imports:
 
 1. Copy the full artwork set into the project-root `.tmp` directory. Include
    exactly one `body.png` and one `background.png`; wearables are optional and
-   use `<prefix>_<category><number>.png`. Categories are discovered from names,
+   use `<prefix>_<category><number>.png` or `<category-id>__<item-id>.png`.
+   Categories are discovered from names,
    so no catalog or category edits are needed first. Keep a separate backup;
    successful imports remove their PNGs from `.tmp`.
    Prefixes can begin with a lowercase letter or digit and contain lowercase
@@ -23,6 +24,8 @@ For a starter project, prefer complete replacement over incremental imports:
    order is only a starting point and does not infer garment overlap. Run
    `npm run dev`. Later imports preserve the relative order of retained layers;
    refill `.tmp` with the complete set before each replacement.
+   Later replacements preserve settings and presets, rejecting missing references
+   or conflicting selections until the owner resolves them.
 4. With only body and background input, the app starts with an empty look and
    no active wardrobe category.
 
@@ -53,7 +56,8 @@ Choose catalog behavior:
   category. Other numbered groups are reported as skipped.
 - Repeat `--outfit ID:CATEGORY=ITEM,...` to supplement a triggered group with
   shared/existing items, replace a configured default, or create a standalone
-  numeric preset. A conflicting selection for a category already imported into
+  numeric preset, or add selections to an existing preset. A conflicting
+  existing selection or selection for a category already imported into
   that group is an error. Numeric IDs compare after leading-zero normalization
   and padding to three digits. `--outfit` implies `--update-catalog`.
   Every item selected in a preset must end with an ASCII numeric suffix.
@@ -71,7 +75,7 @@ python scripts/prepare-sprites.py .tmp --dry-run --update-catalog
 Review its item, preset, default/shared selection, skipped-group and output
 plans. If correct, repeat the same command without `--dry-run`. The importer
 rejects invalid aliases/names, case-insensitive path collisions, duplicate
-items or presets, invalid/transparent PNGs, canvas-size mismatches, unsafe
+items or conflicting presets, invalid/transparent PNGs, canvas-size mismatches, unsafe
 catalogs and presets that violate project rules. Catalog, thumbnails, WebP and
 manifest are staged before publication; failures are rolled back. If rollback
 cannot safely complete, preserve the reported `.prepare-sprites-*` recovery

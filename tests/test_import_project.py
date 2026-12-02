@@ -57,24 +57,22 @@ def create_project(root):
                     "basePath": "./",
                 },
                 "defaults": {
-                    "preferredPresetId": "001",
-                    "initialCategory": "sample",
+                    "preferredPresetId": None,
+                    "initialCategory": None,
                 },
                 "composition": {
                     "layers": [
                         {"type": "base"},
-                        {"type": "category", "category": "sample"},
                     ],
-                    "shadow": {"x": 1, "y": 2, "radiusX": 3, "radiusY": 4, "fillStyle": "black"},
                 },
-                "categories": [{"id": "sample", "label": "Sample"}],
-                "requiredCategories": ["sample"],
+                "categories": [],
+                "requiredCategories": [],
                 "requiredCategoryGroups": [],
                 "incompatibleCategories": [],
                 "numberedImport": {
-                    "filenameAliases": [{"alias": "sample", "category": "sample", "itemPrefix": "sample"}],
-                    "triggerCategories": ["sample"],
-                    "defaults": {"sample": "sample001"},
+                    "filenameAliases": [],
+                    "triggerCategories": [],
+                    "defaults": {},
                 },
             }
         ),
@@ -136,6 +134,127 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_first_replacement_preserves_preconfigured_settings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            config_path = root / "src" / "data" / "project-config.json"
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["categories"] = [{"id": "top", "label": "My tops"}]
+            config["composition"]["layers"].append({"type": "category", "category": "top"})
+            config["numberedImport"]["triggerCategories"] = ["top"]
+            config["defaults"]["initialCategory"] = "top"
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            catalog_text = catalog_path.read_text(encoding="utf-8")
+            parser = IMPORT_PROJECT._load_prepare_parser()
+            items, outfits = parser._catalog_arrays(catalog_text)
+            catalog_text = catalog_text[:outfits.opening + 1] + catalog_text[outfits.closing:]
+            catalog_text = catalog_text[:items.opening + 1] + catalog_text[items.closing:]
+            catalog_path.write_text(catalog_text, encoding="utf-8")
+            write_png(incoming / "character_top001.png")
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(plan["projectConfig"]["numberedImport"]["triggerCategories"], ["top"])
+            self.assertEqual(plan["projectConfig"]["defaults"]["initialCategory"], "top")
+            self.assertEqual(plan["categories"][0]["label"], "My tops")
+            IMPORT_PROJECT.apply_plan(plan, root)
+
+    def test_explicit_reconciliation_adopts_only_active_assets_without_ignoring_changed_hashes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_top001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            state_path = root / "src" / "data" / "project-import-state.json"
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+            adopted = "assets/sprites/top001.png"
+            del state["assets"][adopted]
+            state_path.write_text(json.dumps(state), encoding="utf-8")
+            for name in ("body.png", "background.png", "character_top001.png"):
+                write_png(incoming / name)
+            with self.assertRaisesRegex(RuntimeError, "--reconcile-ownership"):
+                IMPORT_PROJECT.build_plan(root)
+            plan = IMPORT_PROJECT.build_plan(root, reconcile_ownership=True)
+            self.assertEqual(plan["adoptedAssetFiles"], [adopted])
+            (root / "assets" / "sprites" / "body.png").write_bytes(b"external edit")
+            with self.assertRaisesRegex(RuntimeError, "changed externally"):
+                IMPORT_PROJECT.build_plan(root, reconcile_ownership=True)
+
+    def test_later_replacement_preserves_settings_and_preset_or_rejects_missing_data(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_top001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            config_path = root / "src" / "data" / "project-config.json"
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["categories"][0]["label"] = "Custom tops"
+            config["requiredCategories"] = ["top"]
+            config["numberedImport"] = {
+                "filenameAliases": [{"alias": "top", "category": "top", "itemPrefix": "top"}],
+                "triggerCategories": ["top"],
+                "defaults": {"top": "top001"},
+            }
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            catalog_path.write_text(
+                catalog_path.read_text(encoding="utf-8").replace("Outfit 001", "My favorite"),
+                encoding="utf-8",
+            )
+            for name in ("body.png", "background.png", "character_top001.png"):
+                write_png(incoming / name)
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(plan["projectConfig"]["numberedImport"], config["numberedImport"])
+            self.assertEqual(plan["projectConfig"]["requiredCategories"], ["top"])
+            self.assertEqual(plan["categories"][0]["label"], "Custom tops")
+            self.assertEqual(plan["presets"][0]["label"], "My favorite")
+            (incoming / "character_top001.png").unlink()
+            before = active_files(root)
+            with self.assertRaisesRegex(RuntimeError, 'Cannot preserve preset "001"'):
+                IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(active_files(root), before)
+
+    def test_explicit_ids_and_lexical_item_order_in_replacement(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            for name in ("character_shoes999.png", "character_shoes1000.png",
+                         "shoes__custom.png", "shoes__special002.png"):
+                write_png(incoming / name)
+
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(
+                [item["id"] for item in plan["items"]],
+                ["custom", "shoes1000", "shoes999", "special002"],
+            )
+            self.assertEqual(
+                [(preset["id"], preset["items"]) for preset in plan["presets"]],
+                [("002", {"shoes": "special002"}), ("999", {"shoes": "shoes999"}),
+                 ("1000", {"shoes": "shoes1000"})],
+            )
+            IMPORT_PROJECT.apply_plan(plan, root)
+            self.assertTrue((root / "assets" / "sprites" / "custom.png").exists())
+
+    def test_explicit_item_id_cannot_overwrite_scene_artwork(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "top__body.png")
+            with self.assertRaisesRegex(RuntimeError, 'item ID "body" is reserved'):
+                IMPORT_PROJECT.build_plan(root)
+
+    def test_only_unnumbered_items_start_with_no_preset(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "top__custom.png")
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(plan["presets"], [])
+            self.assertEqual(plan["defaults"], {
+                "preferredPresetId": None, "initialCategory": "top",
+            })
+            IMPORT_PROJECT.apply_plan(plan, root)
+
     def test_apply_repeat_imports_dimensions_removals_order_and_user_data(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -186,6 +305,17 @@ class ImportProjectTests(unittest.TestCase):
             for name, content in inputs.items():
                 if name != "character_cape002.png":
                     (incoming / name).write_bytes(content)
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            catalog_text = catalog_path.read_text(encoding="utf-8")
+            parser = IMPORT_PROJECT._load_prepare_parser()
+            _, outfits = parser._catalog_arrays(catalog_text)
+            cape_preset = outfits.records[1]
+            catalog_path.write_text(
+                catalog_text[:cape_preset[0]] + catalog_text[cape_preset[1] + 1:],
+                encoding="utf-8",
+            )
+            config["defaults"]["initialCategory"] = "top"
+            config_path.write_text(json.dumps(config), encoding="utf-8")
             write_png(incoming / "character_boots003.png", (40, 50))
             for path in incoming.glob("*.png"):
                 write_png(path, (40, 50))
@@ -202,6 +332,15 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual((root / "public" / "images" / "optimized" / "user.txt").read_text(), "keep")
             write_png(incoming / "body.png", (40, 50))
             write_png(incoming / "background.png", (40, 50))
+            catalog_text = catalog_path.read_text(encoding="utf-8")
+            _, outfits = parser._catalog_arrays(catalog_text)
+            catalog_path.write_text(
+                catalog_text[:outfits.opening + 1] + catalog_text[outfits.closing:],
+                encoding="utf-8",
+            )
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["defaults"] = {"preferredPresetId": None, "initialCategory": None}
+            config_path.write_text(json.dumps(config), encoding="utf-8")
             empty_plan = IMPORT_PROJECT.build_plan(root)
             IMPORT_PROJECT.apply_plan(empty_plan, root)
             self.assertEqual(empty_plan["presets"], [])
@@ -317,11 +456,51 @@ class ImportProjectTests(unittest.TestCase):
             write_png(incoming / "body.png")
             write_png(incoming / "background.png")
             write_png(incoming / "character_top001.png")
+            (incoming / "top__extra002.png").write_bytes(
+                (exports / "top__extra002.png").read_bytes()
+            )
             text = (root / "src" / "data" / "sprite-catalog.ts").read_text()
             self.assertIn('id: "extra002"', text)
             self.assertIn('"top001"', text)
-            with self.assertRaisesRegex(RuntimeError, "ownership is ambiguous"):
-                IMPORT_PROJECT.build_plan(root)
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual([item["id"] for item in plan["items"]], ["extra002", "top001"])
+            IMPORT_PROJECT.apply_plan(plan, root)
+
+    def test_incremental_ownership_publication_failure_rolls_back_assets_and_data(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_top001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            exports = root / "exports"
+            write_png(exports / "top__extra002.png")
+            before = active_files(root)
+            prepare = IMPORT_PROJECT._load_prepare_parser()
+            state_path = root / "src" / "data" / "project-import-state.json"
+            original_replace = prepare.os.replace
+
+            def fail_state(staged, target):
+                if Path(target) == state_path:
+                    raise OSError("injected state failure")
+                original_replace(staged, target)
+
+            with (
+                patch.multiple(
+                    prepare, ROOT=root, SPRITES_DIR=root / "assets" / "sprites",
+                    CATALOG_PATH=root / "src" / "data" / "sprite-catalog.ts",
+                    PROJECT_CONFIG_PATH=root / "src" / "data" / "project-config.json",
+                    OPTIMIZED_DIR=root / "public" / "images" / "optimized",
+                    MANIFEST_PATH=root / "src" / "data" / "sprite-manifest.ts",
+                    THUMBNAILS_DIR=root / "public" / "images" / "thumbnails",
+                ),
+                patch.object(prepare.os, "replace", side_effect=fail_state),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(exports),
+                                          "--outfit", "002:top=extra002"]),
+                contextlib.redirect_stdout(StringIO()),
+                contextlib.redirect_stderr(StringIO()),
+            ):
+                self.assertEqual(prepare.main(), 1)
+            self.assertEqual(active_files(root), before)
 
     def test_publication_failure_rolls_back_replacements_creations_and_deletions(self):
         transaction = sys.modules["project_import_transaction"]
@@ -583,6 +762,13 @@ class ImportProjectTests(unittest.TestCase):
             self.assertTrue((root / "assets" / "sprites" / "anything-shoes001.png").exists())
             for name, content in inputs.items():
                 (incoming / name).write_bytes(content)
+            catalog = root / "src" / "data" / "sprite-catalog.ts"
+            catalog.write_text(
+                catalog.read_text(encoding="utf-8").replace(
+                    '"shoes": "anything-shoes001"', '"shoes": "shoes001"'
+                ),
+                encoding="utf-8",
+            )
             plan = IMPORT_PROJECT.build_plan(root)
             self.assertIn("assets/sprites/anything-shoes001.png", plan["removed"]["assetFiles"])
             self.assertEqual(plan["items"][0]["id"], "shoes001")

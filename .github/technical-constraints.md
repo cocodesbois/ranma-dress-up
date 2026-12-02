@@ -61,7 +61,9 @@ Use this file as the source of truth for data and behavior constraints when chan
    grouping; only newly imported numbered groups containing a trigger category
    become presets. New selections override defaults; `--outfit` selections may
    replace defaults or add shared existing items, but cannot conflict with a
-   new item in the same category. Skipped groups stay separate from standalone
+   new item or existing preset selection in the same category. Explicit
+   `--outfit` can add selections to an existing preset; automatic grouping
+   alone cannot modify one. Skipped groups stay separate from standalone
    explicit presets. Both paths validate item categories, required categories
    and groups, and incompatible categories. The no-catalog-update mode prints
    item snippets and creates no presets.
@@ -78,21 +80,27 @@ Use this file as the source of truth for data and behavior constraints when chan
 8. For starter projects, `npm run import:project -- --dry-run` is the primary
    artwork workflow and plans a complete replacement:
    it reads `.tmp/body.png`, `.tmp/background.png` and optional
-   `<prefix>_<category><number>.png` wearable files, discovers categories and
+   `<prefix>_<category><number>.png` or `<category-id>__<item-id>.png`
+   wearable files, discovers categories and
    groups from filenames, and prints a read-only replacement plan.
    Successful publication removes imported PNGs from `.tmp` transactionally;
    dry runs and successfully rolled-back replacements retain them. Keep a
    separate backup and refill the complete set before every later replacement.
    Prefixes can begin with a lowercase ASCII letter or digit and use internal
    hyphens or underscores. Prefixes are discarded: item IDs and generated
-   filenames use the category and normalized number, such as `shoes001`.
+   filenames use the category and normalized number, such as `shoes001`;
+   explicit item IDs are preserved and non-numbered ones are not grouped. A
+   project with categories but no presets starts with an empty look.
    `npm run import:project` applies that same plan after staging and running
    the existing catalog/composition/defaults validator against the staged set.
    The separate incremental `prepare-sprites.py` command also accepts these
    filenames for existing categories, alongside explicit IDs and aliases.
    Replacement tracks owned asset paths/hashes in
    `src/data/project-import-state.json`; retain and commit this state to preserve
-   user-owned relative layer order on later imports. Unowned collisions,
+   user-owned relative layer order and compatible settings and presets on later
+   imports. Incremental imports update ownership transactionally. Explicit
+   reconciliation adopts active untracked artwork only after plan review;
+   changed owned files still fail closed. Unowned collisions,
    changed owned artwork, links, case aliases and ambiguous paths fail closed.
    Only explicitly owned files are removed. Successful and failed publications
    retain `.import-project-*` backups and journals; incomplete recovery blocks

@@ -1,5 +1,9 @@
 # Simpler starter artwork replacement
 
+> Historical implementation plan: later import-consistency work supersedes its
+> reset, preset and filename assumptions. See [starter setup](starter-setup.md)
+> for the current behavior.
+
 ## Goal and current limitation
 
 Let a starter owner replace the sample's active artwork and wardrobe in one

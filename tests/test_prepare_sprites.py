@@ -87,6 +87,36 @@ def write_project_config(path, numbered_import=None):
 
 
 class PrepareSpritesTest(unittest.TestCase):
+    def test_explicit_addition_to_existing_preset_preserves_text_and_rejects_replacement(self):
+        module, _, _ = load_module()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "sprite-catalog.ts"
+            original = """const catalog: Catalog = {
+  items: [{ id: "cape001", category: "capes" }, { id: "mask001", category: "masks" }],
+  outfits: [{ id: "1", label: "Custom", items: { capes: "cape001" /* keep */ } }]
+};"""
+            path.write_text(original, encoding="utf-8")
+            categories = [{"id": "capes"}, {"id": "masks"}]
+            config = {"categories": categories}
+            updated = module.update_catalog_items(
+                path, [], categories, config, [("001", {"masks": "mask001"})],
+                write=False, explicit_outfit_ids={"001"},
+            )
+            self.assertIn('label: "Custom"', updated)
+            self.assertIn('capes: "cape001"', updated)
+            self.assertIn('"masks": "mask001"', updated)
+            self.assertIn("/* keep */", updated)
+            _, outfits = module._catalog_arrays(updated)
+            start = outfits.records[0][2]["items"][0]
+            fields, _ = module._parse_catalog_object(updated, start)
+            self.assertEqual(set(fields), {"capes", "masks"})
+            with self.assertRaisesRegex(RuntimeError, "already selects"):
+                module.update_catalog_items(
+                    path, [], categories, config, [("001", {"capes": "cape002"})],
+                    write=False, explicit_outfit_ids={"001"},
+                )
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
     def test_incremental_items_keep_category_and_id_order(self):
         module, _, _ = load_module()
         with tempfile.TemporaryDirectory() as temporary:
