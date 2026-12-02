@@ -1,311 +1,297 @@
-# Architecture de Ranma Dress-up Studio
+# Ranma Dress-up Studio architecture
 
-L'application est statique, en modules ES TypeScript, servie et construite par
-Vite. Elle n'a ni serveur applicatif ni stockage persistant. Le catalogue et les
-presets sont des données versionnées ; le look courant vit uniquement en mémoire.
-Un projet avec une garde-robe mais sans preset démarre avec un look vide.
+The application is static, built from TypeScript ES modules, and served and
+built by Vite. It has no application server or persistent storage. The catalog
+and presets are versioned data; the current look lives only in memory. A project
+with a wardrobe but no presets starts with an empty look.
 
-## Structure et responsabilités
+## Structure and responsibilities
 
-| Module                                     | Rôle et dépendances                                                                                                                                                                                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
-| `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project-config.json`             | Contrat partagé identité, déploiement, palette sélectionnée, métadonnées PWA, catégories, règles, valeurs par défaut, composition et options d'import numéroté propres au projet ; lu par TypeScript, Vite et les outils Python.                       |
-| `src/data/color-palettes.ts`               | Onze palettes et leurs jetons CSS sémantiques ; la palette choisie est configurée dans `project-config.json`.                                                                                                                                          |
-| `src/data/project-theme.ts`                | Résout la palette choisie à la compilation et échoue explicitement si son identifiant est inconnu.                                                                                                                                                     |
-| `src/data/app-metadata.ts`                 | Contrat typé de l'identité de l'application exposée au shell Vue.                                                                                                                                                                                      |
-| `src/data/pwa-metadata.ts`                 | Contrat typé des couleurs et métadonnées PWA consommées par Vite, séparé de l'identité d'exécution.                                                                                                                                                    |
-| `src/data/project.ts`                      | Adaptateur de build typé reliant le catalogue aux défauts et à la composition du contrat partagé.                                                                                                                                                      |
-| `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories et règles issus du contrat partagé, `Item` et `Outfit` maintenus ici.                                                                                                                    |
-| `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
-| `src/core/catalog-model.ts`                | Valide et résout les presets, y compris les paires de catégories incompatibles ; fournit les recherches par ID, look, preset par défaut et exclusions. Sans DOM.                                                                                       |
-| `src/core/state-store.ts`                  | État Vue réactif isolé : `Look`, chargements, statut, contrôles de presets, panneau responsive, disponibilité du preview et jetons de sélection. Expose une vue en lecture seule aux interfaces Vue et conserve ses actions typées. Sans DOM ni rendu. |
-| `src/render/image-loader.ts`               | Deux caches distincts (chargements en cours, images décodées), résolution PNG → WebP par le manifest, préchargement adjacent et en arrière-plan.                                                                                                       |
-| `src/render/canvas-renderer.ts`            | Composition des calques selon le projet, géométrie de scène, redimensionnement selon la densité de pixels et export PNG à taille fixe. Lit le store via des getters et ne charge pas d'images.                                                         |
-| `src/render/create-preview.ts`             | Fournit la factory qui construit le renderer et le contrôleur de tenue pour le canvas monté, à partir des dépendances fournies par `main.ts`.                                                                                                          |
-| `src/pwa/register-offline-support.ts`      | Enregistre le service worker après le chargement de la page, publie son statut et nettoie ses écouteurs au démontage.                                                                                                                                  |
-| `scripts/project-metadata.ts`              | Génère le HTML initial et le manifeste installable depuis l'identité ; le plugin Vite sert le même manifeste en développement et en production.                                                                                                        |
-| `scripts/import-project.py`                | Découvre les PNG de `.tmp`, produit le même plan pour simulation/application, génère et valide le projet en staging puis publie le remplacement complet.                                                                                               |
-| `scripts/project_import_transaction.py`    | Vérifie chemins et empreintes, conserve sauvegardes et journal avant écriture, publie fichier par fichier et restaure sans écraser les modifications externes détectées.                                                                               |
-| `src/ui/outfit-controller.ts`              | Orchestre sélections, exclusivités, chargements, mutations du store et redessin explicite du canvas.                                                                                                                                                   |
-| `src/ui/wardrobe-island.vue`               | Région Vue des catégories et cartes accessibles et avis de reprise ; délègue les actions au contrôleur.                                                                                                                                                |
-| `src/ui/item-thumbnail.vue`                | Présente la miniature d'un item et dessine le sprite sur canvas si son image échoue, sans rendre le cache réactif.                                                                                                                                     |
-| `src/ui/status-controller.ts`              | Publie les messages de statut dans le store.                                                                                                                                                                                                           |
-| `src/ui/wardrobe-panel.vue`                | Présente les presets et le panneau responsive non modal, gère les attributs de dialogue, le focus et Échap, et contient la garde-robe Vue.                                                                                                             |
-| `src/ui/status-view.vue`, `reset-view.vue` | Présentent le statut réactif et l'action Reset déléguée au contrôleur.                                                                                                                                                                                 |
-| `src/ui/app-view.vue`                      | Présente le shell et le canvas stable ; délègue ses actions et le cycle de vie du preview au composable.                                                                                                                                               |
-| `src/ui/use-app-preview.ts`                | Reçoit les services composés par `main.ts`, initialise le preview après montage, observe taille et densité, orchestre les actions et l'export PNG, puis nettoie les observateurs au démontage.                                                         |
-| `src/styles/main.css`                      | Présentation responsive ; le seuil mobile utilisé par les contrôleurs est de 720 px.                                                                                                                                                                   |
+| Module                                     | Role and dependencies                                                                                                                                                                                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`                              | Entry point loaded by `index.html`: constructs dependencies, mounts Vue, and registers the service worker. No public exports.                                                                                                       |
+| `src/types.ts`                             | Shared TypeScript contracts, imported only as types. No runtime business values.                                                                                                                                                    |
+| `src/data/project-config.json`             | Shared contract for project-specific identity, deployment, selected palette, PWA metadata, categories, rules, defaults, composition, and numbered import options; read by TypeScript, Vite, and Python tools.                       |
+| `src/data/color-palettes.ts`               | Eleven palettes and their semantic CSS tokens; the selected palette is configured in `project-config.json`.                                                                                                                         |
+| `src/data/project-theme.ts`                | Resolves the selected palette at build time and fails explicitly if its ID is unknown.                                                                                                                                              |
+| `src/data/app-metadata.ts`                 | Typed application identity contract exposed to the Vue shell.                                                                                                                                                                       |
+| `src/data/pwa-metadata.ts`                 | Typed color and PWA metadata contract consumed by Vite, separate from runtime identity.                                                                                                                                             |
+| `src/data/project.ts`                      | Typed build adapter connecting the catalog to the shared contract's defaults and composition.                                                                                                                                       |
+| `src/data/sprite-catalog.ts`               | Default `Catalog` export: background, character, categories, and rules from the shared contract; `Item` and `Outfit` are maintained here.                                                                                           |
+| `src/data/sprite-manifest.ts`              | Default generated manifest export: document dimensions, WebP URLs, and crop offsets by PNG key.                                                                                                                                     |
+| `src/core/catalog-model.ts`                | Validates and resolves presets, including incompatible category pairs; provides lookups by ID, look, default preset, and exclusions. No DOM.                                                                                        |
+| `src/core/state-store.ts`                  | Isolated reactive Vue state: `Look`, loading, status, preset controls, responsive panel, preview availability, and selection tokens. Exposes a read-only view to Vue interfaces and retains its typed actions. No DOM or rendering. |
+| `src/render/image-loader.ts`               | Two separate caches (in-flight loads and decoded images), PNG-to-WebP resolution through the manifest, adjacent and background preloading.                                                                                          |
+| `src/render/canvas-renderer.ts`            | Project-defined layer composition, scene geometry, pixel-density resizing, and fixed-size PNG export. Reads the store through getters and does not load images.                                                                     |
+| `src/render/create-preview.ts`             | Provides the factory that builds the renderer and outfit controller for the mounted canvas from dependencies supplied by `main.ts`.                                                                                                 |
+| `src/pwa/register-offline-support.ts`      | Registers the service worker after page load, publishes its status, and cleans up listeners on unmount.                                                                                                                             |
+| `scripts/project-metadata.ts`              | Generates initial HTML and the installable manifest from identity; the Vite plugin serves the same manifest in development and production.                                                                                          |
+| `scripts/import-project.py`                | Discovers PNGs in `.tmp`, produces the same plan for dry run and apply, generates and validates the staged project, then publishes the complete replacement.                                                                        |
+| `scripts/project_import_transaction.py`    | Verifies paths and hashes, retains backups and a journal before writing, publishes file by file, and restores without overwriting detected external changes.                                                                        |
+| `src/ui/outfit-controller.ts`              | Orchestrates selections, exclusions, loading, store mutations, and explicit canvas redraws.                                                                                                                                         |
+| `src/ui/wardrobe-island.vue`               | Vue region for accessible categories and cards and retry notices; delegates actions to the controller.                                                                                                                              |
+| `src/ui/item-thumbnail.vue`                | Presents an item thumbnail and draws the sprite on canvas if its image fails, without making the cache reactive.                                                                                                                    |
+| `src/ui/status-controller.ts`              | Publishes status messages to the store.                                                                                                                                                                                             |
+| `src/ui/wardrobe-panel.vue`                | Presents presets and the responsive non-modal panel, manages dialog attributes, focus, and Escape, and contains the Vue wardrobe.                                                                                                   |
+| `src/ui/status-view.vue`, `reset-view.vue` | Present reactive status and the Reset action delegated to the controller.                                                                                                                                                           |
+| `src/ui/app-view.vue`                      | Presents the shell and stable canvas; delegates its actions and the preview lifecycle to the composable.                                                                                                                            |
+| `src/ui/use-app-preview.ts`                | Receives the services composed by `main.ts`, initializes the preview after mounting, observes size and density, orchestrates actions and PNG export, then cleans up observers on unmount.                                           |
+| `src/styles/main.css`                      | Responsive presentation; the mobile breakpoint used by controllers is 720 px.                                                                                                                                                       |
 
-## Flux des données
+## Data flow
 
 ```text
-project-config.json ──→ app-metadata ──→ shell Vue et HTML Vite
-         └──→ pwa-metadata ──→ meta HTML, manifeste et icônes
-         └──→ project-theme ──→ palette CSS statique incluse au HTML
+project-config.json ──→ app-metadata ──→ Vue shell and Vite HTML
+         └──→ pwa-metadata ──→ HTML metadata, manifest, and icons
+         └──→ project-theme ──→ static CSS palette included in HTML
          │
-         ├──→ sprite-catalog.ts ──→ catalog-model ──→ presets validés
-         └──→ outils Python d'import                     │
-project.ts ─────────────────────────────────────────────────────────┴──→ défauts résolus
+         ├──→ sprite-catalog.ts ──→ catalog-model ──→ validated presets
+         └──→ Python import tools                        │
+project.ts ─────────────────────────────────────────────────────────┴──→ resolved defaults
     │                                          │
-    └──→ services Vue                           ▼
+    └──→ Vue services                           ▼
                                            state-store
                                                ▲
-DOM ──→ application Vue ──→ outfit-controller ──→ state-store
+DOM ──→ Vue application ──→ outfit-controller ──→ state-store
                                         │                    │
-                                        │                    ├──→ island Vue
-                                        │                    └──→ autres régions Vue
+                                        │                    ├──→ Vue island
+                                        │                    └──→ other Vue regions
                                         ├──→ image-loader ───────→ sprites
                                         └──→ canvas-renderer ──→ canvas
                                                ▲
                                                └── manifest
 ```
 
-Le câblage se fait dans `main.ts`, sans globales applicatives `window.RanmaDressUp*`.
-Vue possède le DOM persistant de l'interface ; les contrôleurs orchestrent les
-actions et publient l'état via le store sans écrire directement dans les nœuds de
-présentation. Les factories reçoivent leurs collaborateurs et les tests injectent
-des doubles pour les API du navigateur, les images ou le contexte canvas sans
-lancer de navigateur ; les tests de présentation s'exécutent dans jsdom.
+Wiring happens in `main.ts`, without `window.RanmaDressUp*` application globals.
+Vue owns the persistent interface DOM; controllers orchestrate actions and
+publish state through the store without writing directly to presentation nodes.
+Factories receive their collaborators, and tests inject doubles for browser APIs,
+images, or the canvas context without launching a browser; presentation tests
+run in jsdom.
 
-L'identité du projet est injectée dans le shell Vue et le HTML livré avant
-l'exécution de Vue. Les métadonnées PWA restent séparées et alimentent les
-balises du navigateur, le manifeste et les icônes. La palette sélectionnée dans
-`appearance.paletteId` est résolue à la compilation et ses jetons CSS sont
-intégrés au HTML statique ; l'application n'offre pas de sélection de palette à
-l'exécution. Vite génère le manifeste depuis les métadonnées PWA, sert ce
-manifeste en développement et inclut son contenu dans le cache hors ligne de
-production. Le service worker utilise l'identifiant du projet et son périmètre
-d'enregistrement pour isoler les caches, puis remplace l'ancienne version de ce
-même déploiement lors de l'activation.
+Project identity is injected into the Vue shell and the HTML delivered before
+Vue runs. PWA metadata remains separate and supplies browser tags, the manifest,
+and icons. The palette selected in `appearance.paletteId` is resolved at build
+time and its CSS tokens are included in the static HTML; the application does
+not offer runtime palette selection. Vite generates the manifest from PWA
+metadata, serves it in development, and includes its contents in the production
+offline cache. The service worker uses the project ID and its registration scope
+to isolate caches, then replaces the previous version of that deployment on
+activation.
 
-Le shell `app-view.vue` synchronise les classes de mise en page du `body` avec
-l'état du panneau dans le store et les retire à son démontage. Le panneau gère
-ses interactions et son focus sans posséder le cycle de vie de ces classes.
+The `app-view.vue` shell synchronizes the `body` layout classes with the panel
+state in the store and removes them on unmount. The panel manages its
+interactions and focus without owning the lifecycle of those classes.
 
-### Périmètre du store
+### Store scope
 
-L'analyse de l'étape 6 retient un seul store par application, avec la réactivité
-native de Vue, plutôt qu'un découpage ou Pinia. Avant nettoyage, le store exposait
-22 méthodes : trois n'étaient utilisées que par les tests et ont été retirées.
-Le panneau consomme le look, les presets et le layout ; la garde-robe consomme
-le look, la catégorie et son chargement ; le shell et le contrôleur de statut
-consomment les états de présentation. Le contrôleur de tenue coordonne ces
-domaines sans dupliquer leur état, et les services PWA et de preview publient
-respectivement les états hors ligne et de téléchargement.
+The step 6 analysis retains one store per application, using Vue's native
+reactivity rather than splitting it or introducing Pinia. Before cleanup, the
+store exposed 22 methods: three were used only by tests and were removed. The
+panel consumes the look, presets, and layout; the wardrobe consumes the look,
+category, and its loading state; the shell and status controller consume
+presentation states. The outfit controller coordinates these domains without
+duplicating their state, and the PWA and preview services publish offline and
+download states respectively.
 
-L'invariant est un look courant et un seul jeton de sélection de preset par
-instance de store, construite une fois dans `main.ts`. Le jeton de chargement de
-catégorie est distinct : il protège la disponibilité des items, pas la sélection
-du look. Une sélection manuelle ou Reset invalide la sélection de preset ; un
-preset ou Reset publie aussi le résultat de la catégorie active et invalide ses
-chargements antérieurs. Ces transitions restent explicites dans le contrôleur et
-sont couvertes par les tests de chargement et d'exclusivité. Les actions du store
-restent le seul moyen de modifier l'état ; les images et le canvas restent hors
-réactivité. Un découpage ou Pinia ajouterait ici du câblage sans supprimer de
-comportement dupliqué ni répondre à un besoin d'état partagé entre instances.
+The invariant is one current look and one preset selection token per store
+instance, constructed once in `main.ts`. The category loading token is
+separate: it protects item availability, not look selection. A manual selection
+or Reset invalidates the preset selection; a preset or Reset also publishes the
+active category result and invalidates its previous loads. These transitions
+remain explicit in the controller and are covered by loading and exclusion
+tests. Store actions remain the only way to modify state; images and the canvas
+remain outside reactivity. Splitting the store or using Pinia would add wiring
+without removing duplicated behavior or meeting a need for shared state between
+instances.
 
-Sur grand écran (au-delà de 720 px), le preview détermine la hauteur commune des
-deux panneaux : leurs bords supérieur et inférieur sont alignés, sans déformer
-l'image. La garde-robe utilise `contain: size` pour que son contenu n'agrandisse
-pas la rangée ; seule sa liste d'objets défile. Le panneau mobile conserve sa mise
-en page indépendante.
+On large screens (above 720 px), the preview determines the shared height of
+both panels: their top and bottom edges align without distorting the image. The
+wardrobe uses `contain: size` so its content does not enlarge the row; only its
+item list scrolls. The mobile panel retains its independent layout.
 
-Sur grand écran, l'en-tête et la zone de travail partagent les mêmes limites
-(`--workspace-max-width` et `--workspace-gutter`) pour aligner le logo à gauche et
-les actions à droite.
+On large screens, the header and workspace share the same bounds
+(`--workspace-max-width` and `--workspace-gutter`) to align the logo on the left
+and actions on the right.
 
-La présentation utilise un fond bleu uni, des surfaces planes sans bordure de
-panneau ni ombre, et un rayon partagé `--radius` pour les composants. Les contours
-restent réservés à la sélection des objets et au focus clavier.
+The presentation uses a solid blue background, flat surfaces without panel
+borders or shadows, and a shared `--radius` for components. Outlines remain
+reserved for item selection and keyboard focus.
 
-Les boutons de catégories affichent une coche dans un disque à gauche du libellé
-quand un objet est porté dans cette catégorie, indépendamment de la catégorie
-consultée. Leur nom accessible indique aussi « item equipped » ; `aria-pressed`
-reste réservé à la catégorie consultée. Les indicateurs suivent les presets, les
-sélections manuelles, les exclusions, le retrait d'un objet et Reset.
+Category buttons display a check mark in a circle to the left of the label when
+an item is worn in that category, independently of the category being viewed.
+Their accessible name also indicates "item equipped"; `aria-pressed` remains
+reserved for the viewed category. Indicators follow presets, manual selections,
+exclusions, item removal, and Reset.
 
-La région `wardrobe-island.vue` lit la catégorie, le look et le résultat de
-chargement du store réactif. Le contrôleur ne modifie pas les nœuds de cette
-région ; il signale au store le début et le résultat d'un chargement, puis le
-composant affiche les cartes à partir des IDs disponibles publiés avec ce résultat,
-l'avis partiel ou le bouton de reprise. Les images et leurs caches restent dans
-`image-loader`, hors de la réactivité Vue.
+The `wardrobe-island.vue` region reads the category, look, and loading result
+from the reactive store. The controller does not modify this region's nodes; it
+signals the start and result of a load to the store, then the component displays
+cards from the available IDs published with that result, the partial-load
+notice, or the retry button. Images and their caches remain in `image-loader`,
+outside Vue reactivity.
 
-Les couleurs de l'interface, la typographie, les espacements réutilisés, les tailles
-de contrôles, le focus, les durées de transition et les niveaux de superposition
-sont définis comme propriétés personnalisées dans `:root` de `main.css`. Les
-variantes responsive redéfinissent ces variables si nécessaire. Les seuils des
-media queries et les ajustements géométriques propres à un composant restent
-littéraux ; les proportions du document proviennent du manifest. Les propriétés
-personnalisées ne peuvent pas remplacer les seuils dans les conditions des media
-queries.
+Interface colors, typography, reusable spacing, control sizes, focus,
+transition durations, and stacking levels are defined as custom properties in
+`:root` in `main.css`. Responsive variants redefine these variables where
+necessary. Media-query breakpoints and component-specific geometry adjustments
+remain literal; document proportions come from the manifest. Custom properties
+cannot replace breakpoints in media-query conditions.
 
-### Démarrage
+### Startup
 
-1. `project.ts` rassemble le catalogue et les valeurs par défaut de ce build.
-   Le modèle transforme chaque `Outfit` en preset avec ses objets `Item` résolus
-   et son `Look` complet (catégorie → ID ou `null`). Il vérifie les identifiants
-   et références, puis les exigences et exclusions déclarées par le projet.
-2. `main.ts` vérifie que le preset préféré et la catégorie initiale du projet
-   existent dans le catalogue, puis copie le look du preset dans un nouveau store.
-   Sans catégorie ni preset, deux valeurs `null` produisent un look vide.
-   Une référence manquante produit une erreur explicite au démarrage ; le projet
-   n'hérite pas silencieusement du premier preset.
-3. Après montage du canvas, le composable initialise le renderer et le contrôleur,
-   branche les observateurs de taille/densité, puis appelle `startApp()`.
-4. Le contrôleur charge le fond, le personnage et les pièces sélectionnées, qui sont
-   requis, puis le reste de la catégorie initiale configurée, facultatif. Il publie le
-   résultat du chargement au store, marque le preview prêt, puis dessine et
-   précharge les presets voisins et les autres pièces. Vue affiche les options et
-   les cartes depuis l'état réactif.
+1. `project.ts` gathers the catalog and this build's defaults. The model
+   transforms each `Outfit` into a preset with its resolved `Item` objects and
+   complete `Look` (category → ID or `null`). It checks IDs and references,
+   then the project's declared requirements and exclusions.
+2. `main.ts` verifies that the project's preferred preset and initial category
+   exist in the catalog, then copies the preset look into a new store. Without
+   categories or presets, two `null` values produce an empty look. A missing
+   reference causes an explicit startup error; the project does not silently
+   inherit the first preset.
+3. After the canvas mounts, the composable initializes the renderer and
+   controller, connects the size and density observers, then calls `startApp()`.
+4. The controller loads the required background, character, and selected
+   pieces, then the optional remainder of the configured initial category. It
+   publishes the loading result to the store, marks the preview ready, then
+   draws and preloads neighboring presets and other pieces. Vue displays options
+   and cards from the reactive state.
 
-### Sélections et concurrence
+### Selections and concurrency
 
-- Une sélection de catégorie publie son état de chargement, puis charge ses images
-  avant d'afficher les cartes. Un échec ne vide pas la grille : les cartes dont le
-  sprite est décodé sont affichées, un avis avec un bouton « Try again » remplace
-  les autres et le statut indique combien d'images ont échoué. Un jeton empêche une
-  réponse devenue obsolète de remplacer l'état de la catégorie active ou de signaler
-  une erreur.
-- Une sélection manuelle applique les exclusions déclarées dans le catalogue
-  (`incompatibleCategories`) et vérifie que les exigences restent satisfaites
-  avant de modifier le store, synchroniser le preset reconnu et redessiner.
-- Une sélection de preset obtient un jeton monotone du store. Après chargement,
-  seul le jeton encore courant peut appliquer le look ou signaler une erreur.
-  Les sélections manuelles et Reset invalident les requêtes en cours et libèrent
-  immédiatement les contrôles ; Vue affiche le preset demandé ou celui qui
-  correspond au look courant.
-- Deux caches distincts conservent les chargements en cours et les images décodées.
-  `loadImage()` renvoie toujours une promesse. `getSprite()` ne renvoie un sprite
-  que lorsque l'image est décodée. `getMissingSourcesForPreset()` compte aussi comme
-  manquantes les images encore en cours de chargement : une sélection de preset
-  attend alors leur fin au lieu de dessiner trop tôt. Un échec est retiré du cache
-  pour permettre une nouvelle tentative.
-- Au démarrage, le fond, le personnage et le look courant sont requis : leur échec
-  est signalé et l'application ne démarre pas. Les autres pièces de la catégorie
-  initiale sont facultatives et l'avis de reprise de la garde-robe s'applique.
-- Les erreurs de sélection/démarrage sont transmises au statut et à la console ;
-  les erreurs de préchargement sont journalisées sans bloquer la sélection.
+- Selecting a category publishes its loading state, then loads its images before
+  displaying cards. A failure does not empty the grid: cards whose sprites are
+  decoded are displayed, a notice with a "Try again" button replaces the
+  others, and the status reports how many images failed. A token prevents a
+  stale response from replacing the active category state or reporting an error.
+- A manual selection applies the catalog's declared exclusions
+  (`incompatibleCategories`) and checks that requirements remain satisfied
+  before modifying the store, synchronizing the recognized preset, and
+  redrawing.
+- A preset selection obtains a monotonic token from the store. After loading,
+  only the current token can apply the look or report an error. Manual
+  selections and Reset invalidate pending requests and immediately release the
+  controls; Vue displays the requested preset or the one matching the current
+  look.
+- Two separate caches retain in-flight loads and decoded images. `loadImage()`
+  always returns a promise. `getSprite()` returns a sprite only when the image
+  is decoded. `getMissingSourcesForPreset()` also counts images still loading
+  as missing: a preset selection then waits for them instead of drawing too
+  early. A failure is removed from the cache to allow a retry.
+- At startup, the background, character, and current look are required: their
+  failure is reported and the application does not start. Other pieces in the
+  initial category are optional, and the wardrobe retry notice applies.
+- Selection and startup errors are reported to status and the console;
+  preloading errors are logged without blocking selection.
 
-## Contrats et invariants
+## Contracts and invariants
 
-Les types `Catalog`, `Item`, `Outfit` et `Look` sont définis dans `src/types.ts`,
-avec les contrats auxiliaires `Placement`, `Crop`, `Layer`, `Category`,
-`CompositionLayer`, `SceneShadow`, `OutfitPreset`, `SpriteManifest` et `Sprite`.
-Les catégories sont des données de projet ; le modèle vérifie à l'exécution leurs identifiants et références. Le
-tableau `catalog.categories` détermine l'ordre d'affichage, indépendamment de
-la composition définie dans `project-config.json`. Celle-ci place le personnage de base et
-chaque catégorie exactement une fois ; elle peut placer des catégories derrière
-le personnage.
+The `Catalog`, `Item`, `Outfit`, and `Look` types are defined in `src/types.ts`,
+alongside the supporting `Placement`, `Crop`, `Layer`, `Category`,
+`CompositionLayer`, `SceneShadow`, `OutfitPreset`, `SpriteManifest`, and
+`Sprite` contracts. Categories are project data; the model checks their IDs and
+references at runtime. The `catalog.categories` array determines display order,
+independently of the composition defined in `project-config.json`. The latter
+places the base character and each category exactly once; it can place
+categories behind the character.
 
-- `Outfit` est une définition de preset : ses clés omises sont des catégories vides.
-- `Look` est la sélection courante : les catégories vides sont représentées par
-  `null`. Les IDs de catégories restent des chaînes afin que le catalogue soit la
-  source de vérité ; le modèle et les tests vérifient les références à l'exécution.
-- `project-config.json` est la source commune des catégories, des règles de
-  garde-robe et des valeurs par défaut. `sprite-catalog.ts` l'utilise directement ;
-  les outils Python lisent le même JSON plutôt que d'analyser le format TypeScript
-  pour découvrir les catégories ou les règles.
-- `ProjectData` regroupe le catalogue, les valeurs de build `preferredPresetId`
-  et `initialCategory`, ainsi que la composition de la scène. Le preset préféré
-  et la catégorie initiale doivent exister dans ce catalogue, sauf pour un projet
-  sans catégories ni presets où ces deux valeurs sont `null`. La catégorie
-  initiale est aussi celle que Reset restaure. La composition place le personnage
-  de base et chaque catégorie une seule fois ; son ordre est sous la responsabilité
-  du propriétaire du projet et l'ombre du sol est facultative.
-- Le store copie le look initial et les looks de remplacement. `getOutfit()` expose
-  une vue réactive en lecture seule du look courant ; seules les actions du store
-  peuvent le modifier. Après un remplacement, il faut rappeler `getOutfit()` pour
-  obtenir la nouvelle vue. Les valeurs du look sont des chaînes ou `null`.
-- Les boutons None ne sont proposés que si leur activation conserve toutes les
-  catégories et groupes requis. Le contrôleur vérifie aussi les sélections
-  manuelles avant de retirer des catégories incompatibles.
-- `Catalog.requiredCategories` liste les catégories toujours requises ;
-  `requiredCategoryGroups` liste les groupes dont au moins une catégorie doit
-  être sélectionnée. Les deux peuvent être vides. Le modèle valide ces règles
-  et refuse les configurations contradictoires ou impossibles.
-- `Catalog.incompatibleCategories` liste des paires de catégories qui ne se portent
-  pas ensemble. Une paire vaut dans les deux sens, le modèle refuse un preset qui
-  combine les deux catégories et le contrôleur applique les exclusions à la
-  sélection manuelle sans retirer silencieusement une catégorie requise. Ces
-  règles et l'ordre de dessin Ranma sont détaillés dans
-  [les contraintes techniques](../.github/technical-constraints.md).
-  Les robes et les combinaisons (`jumpsuits`) restent au-dessus des chaussures.
-  Les tabliers et robes-tablier (`aprons`) sont des calques facultatifs au-dessus
-  des vêtements et sous les cheveux ; ils ne suffisent pas seuls à valider un
-  preset avec les cheveux. Les combinaisons excluent pantalons, robes et
-  bodysuits, mais restent compatibles avec les tops et les sous-vêtements.
-  les robes et les tops s'excluent mutuellement. Ces exemples décrivent les
-  règles de Ranma ; chaque projet déclare ses propres exigences et exclusions. Les
-  gants et les bracelets ne peuvent pas être portés ensemble.
+- `Outfit` is a preset definition: omitted keys are empty categories.
+- `Look` is the current selection: empty categories are represented by `null`.
+  Category IDs remain strings so the catalog is the source of truth; the model
+  and tests check references at runtime.
+- `project-config.json` is the shared source for categories, wardrobe rules,
+  and defaults. `sprite-catalog.ts` uses it directly; Python tools read the same
+  JSON rather than parsing TypeScript formatting to discover categories or rules.
+- `ProjectData` groups the catalog, build values `preferredPresetId` and
+  `initialCategory`, and scene composition. The preferred preset and initial
+  category must exist in the catalog, except for a project with no categories
+  or presets, where both are `null`. The initial category is also the one Reset
+  restores. The composition places the base character and each category once;
+  its order is the project owner's responsibility and the floor shadow is
+  optional.
+- The store copies the initial and replacement looks. `getOutfit()` exposes a
+  read-only reactive view of the current look; only store actions can modify it.
+  After replacement, call `getOutfit()` again to get the new view. Look values
+  are strings or `null`.
+- None buttons are offered only if activating them preserves all required
+  categories and groups. The controller also checks manual selections before
+  removing incompatible categories.
+- `Catalog.requiredCategories` lists always-required categories;
+  `requiredCategoryGroups` lists groups where at least one category must be
+  selected. Both can be empty. The model validates these rules and rejects
+  contradictory or impossible configurations.
+- `Catalog.incompatibleCategories` lists pairs of categories that cannot be worn
+  together. A pair applies in both directions, the model rejects a preset that
+  combines both categories, and the controller applies exclusions to manual
+  selections without silently removing a required category. These rules and
+  Ranma's drawing order are detailed in the
+  [technical constraints](../.github/technical-constraints.md).
+  Dresses and jumpsuits remain above shoes. Aprons and pinafores (`aprons`) are
+  optional layers above clothing and below hair; on their own with hair, they do
+  not satisfy preset requirements. Jumpsuits exclude pants, dresses, and
+  bodysuits, but remain compatible with tops and underwear. Dresses and tops
+  exclude each other. These examples describe Ranma's rules; each project
+  declares its own requirements and exclusions. Gloves and bracelets cannot be
+  worn together.
 
-## Assets et géométrie
+## Assets and geometry
 
-Les exports Photoshop de même taille restent intacts dans `assets/sprites/`.
-Leur chemin `assets/sprites/<nom>.png` est une clé stable du catalogue et du
-manifest, pas l'URL chargée par le navigateur.
+Photoshop exports of the same size remain intact in `assets/sprites/`. Their
+`assets/sprites/<name>.png` path is a stable catalog and manifest key, not the
+URL loaded by the browser.
 
-`scripts/optimize-sprites.py` produit les WebP sous `public/images/optimized/`
-et le manifest sous `src/data/`. Le script écrit aussi l'en-tête JSDoc du manifest :
-ne pas modifier ce fichier généré manuellement. Les miniatures sont produites dans
-`public/images/thumbnails/` par les scripts de préparation ou de génération.
-Vite copie `public/` dans `dist/` et utilise la base relative `./` ; les URLs du
-manifest commencent donc par `images/`, sans préfixe `public/`.
+`scripts/optimize-sprites.py` produces WebP files under
+`public/images/optimized/` and the manifest under `src/data/`. The script also
+writes the manifest's JSDoc header: do not edit this generated file manually.
+Thumbnails are produced in `public/images/thumbnails/` by the preparation or
+generation scripts. Vite copies `public/` into `dist/` and uses the relative
+base `./`; manifest URLs therefore start with `images/`, without a `public/`
+prefix.
 
-`scripts/prepare-sprites.py` importe les exports explicites
-`<category-id>__<item-id>.png` et les alias historiques déclarés par le projet
-dans `project-config.json`. Les noms explicites gardent l'ID exact ; les alias
-sont comparés sans tenir compte de la casse et normalisent leur suffixe
-numérique. Avec `--update-catalog` ou `--outfit`, les items numérotés ne forment
-un preset que si une catégorie déclencheuse configurée est présente. Les valeurs
-par défaut du projet complètent les catégories manquantes si leurs items existent
-dans ces catégories ; les sélections explicites peuvent compléter ou remplacer
-ces valeurs, mais pas contredire un nouvel item importé. Les groupes incomplets
-ou incompatibles échouent aux mêmes vérifications de règles que le catalogue
-TypeScript. Un groupe sans déclencheur est ignoré ; une spécification explicite
-correspondante reste un preset autonome. Sans mise à jour du catalogue, aucun
-preset n'est créé.
+`scripts/prepare-sprites.py` imports explicit
+`<category-id>__<item-id>.png` exports and historical aliases declared by the
+project in `project-config.json`. Explicit names retain the exact ID; aliases
+are compared case-insensitively and normalize their numeric suffix. With
+`--update-catalog` or `--outfit`, numbered items form a preset only if a
+configured trigger category is present. Project defaults fill missing categories
+if their items exist in those categories; explicit selections can supplement or
+replace those defaults, but cannot contradict a newly imported item. Incomplete
+or incompatible groups fail the same rule checks as the TypeScript catalog. A
+group without a trigger is skipped; a corresponding explicit specification
+remains a standalone preset. Without a catalog update, no preset is created.
 
-Les IDs de preset contiennent uniquement des chiffres ASCII ; le modèle runtime
-et l'importeur rejettent les IDs non numériques. Les IDs sont comparés après
-normalisation des zéros initiaux, sans réécrire les IDs existants. Chaque item
-sélectionné dans un preset doit aussi se terminer par des chiffres ASCII. La
-mise à jour conserve les records, commentaires et champs personnalisés du
-catalogue, et s'arrête si un record ne peut pas être interprété sans risque.
-`--dry-run`
-vérifie les noms, collisions insensibles à la casse, artwork, dimensions,
-groupes et règles sans écrire. L'application copie les PNG vers `assets/sprites/`
-en laissant les exports source intacts, prépare le catalogue, les miniatures,
-WebP et manifest en staging, puis publie les changements avec rollback ; si le
-rollback échoue, un dossier de récupération contient les sauvegardes et les
-consignes exactes.
-`scripts/generate-thumbnails.py --dry-run` vérifie également ses sources et
-recadrages avant de générer les images.
+Preset IDs contain ASCII digits only; the runtime model and importer reject
+non-numeric IDs. IDs are compared after leading-zero normalization, without
+rewriting existing IDs. Each item selected in a preset must also end with ASCII
+digits. The update preserves catalog records, comments, and custom fields, and
+stops if a record cannot be safely interpreted. `--dry-run` checks names,
+case-insensitive collisions, artwork, dimensions, groups, and rules without
+writing. Apply copies PNGs to `assets/sprites/`, leaving source exports intact,
+stages the catalog, thumbnails, WebP files, and manifest, then publishes changes
+with rollback; if rollback fails, a recovery folder contains backups and exact
+instructions. `scripts/generate-thumbnails.py --dry-run` also checks its sources
+and crops before generating images.
 
-Le canvas représente tout le document Photoshop. Les placements, recadrages des
-miniatures et offsets du manifest sont en pixels du document ; l'échelle du WebP
-ne change pas l'alignement. Le fond n'est jamais recadré. Le renderer compose le
-fond, l'ombre facultative, le personnage et les vêtements selon l'ordre défini
-par le projet. Il vérifie que le personnage et chaque catégorie figurent une
-seule fois. Le ratio transmis par le manifest alimente aussi le layout CSS, puis
-le renderer adapte la résolution du canvas à ses dimensions CSS et à
-`devicePixelRatio`.
+The canvas represents the entire Photoshop document. Placements, thumbnail
+crops, and manifest offsets are in document pixels; WebP scale does not change
+alignment. The background is never cropped. The renderer composes the
+background, optional shadow, character, and clothing in the project-defined
+order. It checks that the character and each category appear exactly once. The
+ratio supplied by the manifest also feeds the CSS layout, then the renderer
+adapts canvas resolution to its CSS dimensions and `devicePixelRatio`.
 
-Le téléchargement n'enregistre pas le canvas visible, dont la taille dépend de la
-fenêtre et de la densité d'écran. `exportPreview()` redessine le look, avec la même
-composition, sur un canvas hors écran de largeur fixe (2400 px, plafonnée à la
-résolution des WebP) : le PNG obtenu est identique quel que soit l'appareil.
+The download does not save the visible canvas, whose size depends on the window
+and screen density. `exportPreview()` redraws the look with the same composition
+on an offscreen canvas of fixed width (2400 px, capped at WebP resolution): the
+resulting PNG is identical regardless of device.
 
-## Typage et vérifications
+## Type checking and validation
 
-`vue-tsc` vérifie les modules TypeScript de l'application et les templates `.vue`
-en mode strict sans émettre de fichiers ; `tsconfig.node.json` vérifie le validateur
-du catalogue avec les types Node. `tsconfig.test.json` vérifie les tests et leurs
-doubles en mode strict. Vite et son plugin Vue produisent le JavaScript du site.
-ESLint et Prettier couvrent aussi les composants `.vue`. Les configurations
-d'outillage restent en JavaScript.
+`vue-tsc` checks application TypeScript modules and `.vue` templates in strict
+no-emit mode; `tsconfig.node.json` checks the catalog validator with Node types.
+`tsconfig.test.json` checks tests and their doubles in strict mode. Vite and its
+Vue plugin produce the site's JavaScript. ESLint and Prettier also cover `.vue`
+components. Tooling configurations remain JavaScript.
 
 ```powershell
 npm run typecheck
@@ -314,14 +300,14 @@ npm run format:check
 npm test
 ```
 
-Ne pas masquer les erreurs par `@ts-ignore`, `any` ou un cast non justifié.
-Les types n'excluent pas la validation des données à l'exécution. ESLint utilise
-le parseur Babel pour la syntaxe TypeScript ; les noms non définis et les variables
-locales inutilisées des fichiers TypeScript sont vérifiés par le compilateur.
+Do not hide errors with `@ts-ignore`, `any`, or an unjustified cast. Types do
+not replace runtime data validation. ESLint uses the Babel parser for
+TypeScript syntax; undefined names and unused local variables in TypeScript
+files are checked by the compiler.
 
-La CI applique lint, format, types, validation du catalogue, tests, vérification des
-sprites et build Vite. Les PR vers `main` ou `develop` construisent `dist/` sans
-déploiement ; seuls les pushs sur `main` et les lancements manuels sur `main`
-peuvent déclencher le déploiement Pages. Les vérifications navigateur
-(parité visuelle, panneau mobile, téléchargement PNG, preview et Pages) restent à
-la charge du mainteneur conformément au [plan de migration](migration-vite.md).
+CI runs lint, formatting, type checks, catalog validation, tests, sprite
+verification, and the Vite build. PRs to `main` or `develop` build `dist/`
+without deployment; only pushes to `main` and manual runs on `main` can trigger
+Pages deployment. Browser checks (visual parity, mobile panel, PNG download,
+preview, and Pages) remain the maintainer's responsibility, in accordance with
+the [migration plan](migration-vite.md).
