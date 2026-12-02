@@ -125,8 +125,6 @@ def _copy_sample(destination: Path) -> None:
         )
         target.write_text(contents, encoding="utf-8")
     shutil.copy2(SAMPLE / "README.md", destination / "README.md")
-    (destination / "docs").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(SAMPLE / "README.md", destination / "docs" / "starter-setup.md")
     (destination / ".github").mkdir(parents=True, exist_ok=True)
     shutil.copy2(
         SAMPLE / "technical-constraints.md",
@@ -142,7 +140,7 @@ def _rename_package(destination: Path) -> None:
     for script in ("format", "format:check"):
         package["scripts"][script] = " ".join(
             part for part in package["scripts"][script].split()
-            if not part.startswith("examples/")
+            if not part.startswith(("docs/", "examples/"))
         )
     package_path.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
 

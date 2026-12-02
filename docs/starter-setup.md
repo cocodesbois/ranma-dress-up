@@ -111,8 +111,9 @@ python -m pip install Pillow
 The command refuses an existing destination and builds in a temporary sibling
 before placing the finished app. It copies shared source and tooling,
 substitutes the sample configuration and excludes Ranma assets, the repository's
-`examples` folder, `.tmp` inputs, recovery backups and build output. It does not
-modify or delete user files.
+`docs` and `examples` folders, `.tmp` inputs, recovery backups and build output.
+The generated README contains the starter instructions; it is not duplicated in
+a `docs` folder. The command does not modify or delete user files.
 
 Copy the complete artwork set into the new project's root `.tmp` directory:
 exactly one `body.png`, one `background.png` and optional wearables named

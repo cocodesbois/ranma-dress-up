@@ -122,6 +122,7 @@ class CreateStarterTests(unittest.TestCase):
                     (fixture / filename).read_bytes(),
                 )
             self.assertFalse((destination / "examples").exists())
+            self.assertFalse((destination / "docs").exists())
             self.assertFalse((destination / "scripts" / "create-starter.py").exists())
             self.assertFalse((destination / "tests" / "test_create_starter.py").exists())
             self.assertFalse((destination / "assets" / "sprites" / "hair001.png").exists())
@@ -139,6 +140,7 @@ class CreateStarterTests(unittest.TestCase):
             package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
             for name in ("format", "format:check"):
                 self.assertNotIn("examples/", package["scripts"][name])
+                self.assertNotIn("docs/", package["scripts"][name])
             self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
             self.assertTrue((destination / "scripts" / "import-project.py").is_file())
             self.assertEqual(config["numberedImport"]["triggerCategories"], ["dress", "shoes"])
@@ -156,10 +158,6 @@ class CreateStarterTests(unittest.TestCase):
             self.assertIn("python scripts/prepare-sprites.py .\\new-outfit --dry-run --update-catalog", readme)
             self.assertIn("Complete replacement clears the trigger categories.", readme)
             self.assertIn("recorded asset ownership", readme)
-            self.assertEqual(
-                (destination / "docs" / "starter-setup.md").read_text(encoding="utf-8"),
-                readme,
-            )
             self.assertIn("composition.layers", readme)
             self.assertNotIn("sunny-day", readme)
             self.assertIn("RECOVERY.txt", readme)
