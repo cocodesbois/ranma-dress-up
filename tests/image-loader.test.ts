@@ -98,6 +98,7 @@ describe("image loader caches", () => {
       id: "preset",
       label: "Preset",
       look: {},
+      hairPosition: "front",
       items: [
         { ...item("a", "tops"), source: A },
         { ...item("b", "hair"), source: B },
@@ -121,6 +122,7 @@ describe("image loader caches", () => {
         id: "preset",
         label: "Preset",
         look: {},
+        hairPosition: "front",
         items: [{ ...item("a", "tops"), source: A }],
       }),
     ).toEqual([A]);

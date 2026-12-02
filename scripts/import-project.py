@@ -83,7 +83,10 @@ def _read_presets(source, parser, outfits):
     """Read literal preset data without silently dropping unsupported fields."""
     result = []
     for record in outfits.records:
-        if set(record[2]) != {"id", "label", "items"}:
+        fields = set(record[2])
+        if not {"id", "label", "items"}.issubset(fields) or not fields.issubset(
+            {"id", "label", "items", "hairPosition"}
+        ):
             raise RuntimeError("Cannot preserve preset with unsupported fields in sprite-catalog.ts.")
         values = {}
         start, end, _ = record[2]["items"]
@@ -99,6 +102,13 @@ def _read_presets(source, parser, outfits):
             "label": parser._record_string_field(source, record, "label"),
             "items": values,
         }
+        if "hairPosition" in record[2]:
+            hair_position = parser._record_string_field(source, record, "hairPosition")
+            if hair_position not in ("front", "back"):
+                raise RuntimeError(
+                    f'Cannot preserve preset "{preset["id"]}": invalid hairPosition.'
+                )
+            preset["hairPosition"] = hair_position
         if any("\\" in value for value in [preset["id"], preset["label"], *values.values()]):
             raise RuntimeError("Cannot safely preserve escaped preset strings in sprite-catalog.ts.")
         result.append(preset)

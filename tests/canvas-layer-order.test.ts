@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createCanvasRenderer } from "../src/render/canvas-renderer";
 import project from "../src/data/project";
 import projectConfig from "../src/data/project-config.json";
-import type { CategoryId, Look, ProjectData } from "../src/types";
+import type { CategoryId, HairPosition, Look, ProjectData } from "../src/types";
 import { item, layer, manifest } from "./fixtures";
 
 const expectedOrder: CategoryId[] = [
@@ -34,6 +34,7 @@ function setup() {
     placement,
   }));
   const outfit: Look = Object.fromEntries(items.map((item) => [item.category, item.id]));
+  let hairPosition: HairPosition = "front";
   const composition: ProjectData["composition"] = {
     layers: [
       { type: "base" as const },
@@ -77,11 +78,21 @@ function setup() {
       scale: 0.5,
     }),
     getOutfit: () => outfit,
+    getHairPosition: () => hairPosition,
     isPreviewReady: () => true,
   });
   const drawnImages = () =>
     context.drawImage.mock.calls.map(([image]) => (image as HTMLImageElement).src);
-  return { renderer, context, outfit, composition, drawnImages };
+  return {
+    renderer,
+    context,
+    outfit,
+    composition,
+    drawnImages,
+    setHairPosition: (position: HairPosition) => {
+      hairPosition = position;
+    },
+  };
 }
 
 describe("canvas layer order", () => {
@@ -112,6 +123,22 @@ describe("canvas layer order", () => {
     expect(context.fill.mock.invocationCallOrder[0]).toBeLessThan(
       context.drawImage.mock.invocationCallOrder[1],
     );
+  });
+
+  it("draws back-positioned hair after the body but before the outfit layers", () => {
+    const { renderer, drawnImages, setHairPosition } = setup();
+    setHairPosition("back");
+
+    renderer.drawOutfit();
+
+    expect(drawnImages()).toEqual([
+      "background.png",
+      "body.png",
+      "hair.png",
+      ...expectedOrder
+        .filter((category) => category !== "hair")
+        .map((category) => `${category}.png`),
+    ]);
   });
 
   it("skips empty categories while keeping dresses above shoes and hair above dresses", () => {

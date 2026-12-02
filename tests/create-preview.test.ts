@@ -48,6 +48,7 @@ describe("preview construction", () => {
       },
       outfitPresets: [],
       defaultOutfit: {},
+      defaultHairPosition: "front",
       initialCategory: "tops",
       appState,
       statusController: createStatusController(appState),

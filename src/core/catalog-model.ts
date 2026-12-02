@@ -279,6 +279,10 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
     if (!outfit.items || typeof outfit.items !== "object" || Array.isArray(outfit.items)) {
       throw new Error(`Outfit "${outfit.id}" must define items by category.`);
     }
+    const hairPosition = outfit.hairPosition ?? "front";
+    if (hairPosition !== "front" && hairPosition !== "back") {
+      throw new Error(`Outfit "${outfit.id}" has invalid hairPosition "${hairPosition}".`);
+    }
 
     const look: Look = Object.fromEntries(
       [...outfitCategories].map((category) => [category, null]),
@@ -328,7 +332,7 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
       );
     }
 
-    return { id: outfit.id, label: outfit.label, items, look };
+    return { id: outfit.id, label: outfit.label, items, look, hairPosition };
   });
 }
 
@@ -383,7 +387,11 @@ export function resolveProjectDefaults(project: ProjectData, outfitPresets: Outf
   }
 
   if (defaults.preferredPresetId === null) {
-    return { defaultOutfit: {}, initialCategory: defaults.initialCategory };
+    return {
+      defaultOutfit: {},
+      defaultHairPosition: "front" as const,
+      initialCategory: defaults.initialCategory,
+    };
   }
 
   const preset = findPresetById(outfitPresets, defaults.preferredPresetId);
@@ -393,7 +401,11 @@ export function resolveProjectDefaults(project: ProjectData, outfitPresets: Outf
     );
   }
 
-  return { defaultOutfit: preset.look, initialCategory: defaults.initialCategory };
+  return {
+    defaultOutfit: preset.look,
+    defaultHairPosition: preset.hairPosition,
+    initialCategory: defaults.initialCategory,
+  };
 }
 
 /** Find a preset after normalizing its ID to a string. */

@@ -51,7 +51,11 @@ export interface Outfit {
   id: string;
   label: string;
   items: Partial<Record<CategoryId, string>>;
+  hairPosition?: HairPosition;
 }
+
+/** Whether the selected hair sprite renders over or under the outfit layers. */
+export type HairPosition = "front" | "back";
 
 export interface Catalog {
   background: { source: string };
@@ -95,6 +99,7 @@ export interface OutfitPreset {
   label: string;
   items: Item[];
   look: Look;
+  hairPosition: HairPosition;
 }
 
 /** Generated manifest; file URLs are relative to the Vite public root. */

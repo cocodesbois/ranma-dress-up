@@ -69,6 +69,12 @@ Factories receive their collaborators, and tests inject doubles for browser APIs
 images, or the canvas context without launching a browser; presentation tests
 run in jsdom.
 
+Outfit records in `src/data/sprite-catalog.ts` may set `hairPosition` to
+`"front"` or `"back"`; omitted values default to `"front"`. `"back"` draws the
+single hair sprite directly above the body and below subsequent wardrobe layers.
+The position follows preset selection, remains in effect while individual items
+are changed, and resets with the preferred preset.
+
 Project identity is injected into the Vue shell and the HTML delivered before
 Vue runs. PWA metadata remains separate and supplies browser tags, the manifest,
 and icons. The palette selected in `appearance.paletteId` is resolved at build

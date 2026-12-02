@@ -105,6 +105,7 @@ describe("published catalog constraints", () => {
       initialCategory: "tops",
     });
     expect(resolved.defaultOutfit).toBe(required(findPresetById(presets, "001")).look);
+    expect(resolved.defaultHairPosition).toBe("front");
     expect(resolved.initialCategory).toBe("tops");
   });
 
@@ -138,6 +139,7 @@ describe("createOutfitPresets", () => {
           id === "hair" ? "shared-hair001" : id === "tops" ? "tops-item001" : null,
         ]),
       ),
+      hairPosition: "front",
     });
     expect(presets[0].items[0]).toBe(presets[1].items[0]);
     expect(presets[0].look).not.toBe(presets[1].look);
@@ -156,6 +158,25 @@ describe("createOutfitPresets", () => {
     // Deliberately pass invalid external data to exercise runtime validation.
     Object.assign(input.outfits[0].items, { unknown: "tops-item001" });
     expect(() => createOutfitPresets(input)).toThrow('Unknown category "unknown" in outfit "005".');
+  });
+
+  it("uses each outfit's hairPosition and defaults omitted values to front", () => {
+    const input = createCatalog();
+    input.outfits[1].hairPosition = "back";
+
+    expect(createOutfitPresets(input).map(({ hairPosition }) => hairPosition)).toEqual([
+      "front",
+      "back",
+    ]);
+  });
+
+  it("rejects unsupported hair positions", () => {
+    const input = createCatalog();
+    Object.assign(input.outfits[0], { hairPosition: "side" });
+
+    expect(() => createOutfitPresets(input)).toThrow(
+      'Outfit "005" has invalid hairPosition "side".',
+    );
   });
 
   it("rejects unknown item IDs", () => {
@@ -366,6 +387,7 @@ describe("preset lookup", () => {
   });
 
   it("resolves declared project defaults and rejects missing references", () => {
+    const defaultBackPreset = { ...presets[1], hairPosition: "back" as const };
     const project: ProjectData = {
       catalog: input,
       defaults: { preferredPresetId: "006", initialCategory: "pants" },
@@ -376,8 +398,9 @@ describe("preset lookup", () => {
         ],
       },
     };
-    expect(resolveProjectDefaults(project, presets)).toEqual({
+    expect(resolveProjectDefaults(project, [presets[0], defaultBackPreset])).toEqual({
       defaultOutfit: presets[1].look,
+      defaultHairPosition: "back",
       initialCategory: "pants",
     });
 

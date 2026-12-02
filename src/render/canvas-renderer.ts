@@ -5,7 +5,16 @@
  * plus browser canvas/media APIs; exports createCanvasRenderer.
  * @module render/canvas-renderer
  */
-import type { Catalog, Layer, Look, ProjectData, Sprite, SpriteManifest } from "../types";
+import type {
+  Catalog,
+  CategoryId,
+  HairPosition,
+  Layer,
+  Look,
+  ProjectData,
+  Sprite,
+  SpriteManifest,
+} from "../types";
 
 /**
  * Configure the canvas geometry and fixed layer order without loading images.
@@ -18,6 +27,7 @@ export function createCanvasRenderer({
   composition,
   getSprite,
   getOutfit,
+  getHairPosition,
   isPreviewReady,
 }: {
   preview: HTMLCanvasElement;
@@ -26,6 +36,7 @@ export function createCanvasRenderer({
   composition: ProjectData["composition"];
   getSprite: (item: { source: string }) => Sprite | undefined;
   getOutfit: () => Readonly<Look>;
+  getHairPosition: () => HairPosition;
   isPreviewReady: () => boolean;
 }) {
   // Width in pixels of the image saved by the download button, whatever the screen.
@@ -77,6 +88,24 @@ export function createCanvasRenderer({
     context.drawImage(requireSprite(catalog.background).image, 0, 0, previewWidth, previewHeight);
   }
 
+  function drawCategory(
+    context: CanvasRenderingContext2D,
+    outfit: Readonly<Look>,
+    category: CategoryId,
+  ) {
+    const selectedId = outfit[category];
+    if (!selectedId) {
+      return;
+    }
+
+    const item = itemsById.get(selectedId);
+    if (!item) {
+      throw new Error(`Unknown outfit item: ${selectedId}.`);
+    }
+
+    drawItem(context, item);
+  }
+
   /**
    * Paint background, optional floor shadow and project-ordered layers in stage
    * units: the caller sets the context transform.
@@ -104,22 +133,19 @@ export function createCanvasRenderer({
       context.fill();
     }
     const outfit = getOutfit();
+    const hairPosition = getHairPosition();
     for (const layer of composition.layers) {
       if (layer.type === "base") {
         drawItem(context, catalog.base);
+        if (hairPosition === "back") {
+          drawCategory(context, outfit, "hair");
+        }
         continue;
       }
-      const selectedId = outfit[layer.category];
-      if (!selectedId) {
+      if (layer.category === "hair" && hairPosition === "back") {
         continue;
       }
-
-      const item = itemsById.get(selectedId);
-      if (!item) {
-        throw new Error(`Unknown outfit item: ${selectedId}.`);
-      }
-
-      drawItem(context, item);
+      drawCategory(context, outfit, layer.category);
     }
   }
 

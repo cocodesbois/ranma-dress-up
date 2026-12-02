@@ -4,6 +4,7 @@ import catalog from "../src/data/sprite-catalog";
 import * as catalogModel from "../src/core/catalog-model";
 import { createStore } from "../src/core/state-store";
 import { createOutfitController } from "../src/ui/outfit-controller";
+import type { OutfitPreset } from "../src/types";
 import { required } from "./fixtures";
 
 const outfitPresets = catalogModel.createOutfitPresets(catalog);
@@ -24,7 +25,15 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function setup({ failing = new Set<string>() } = {}) {
+function setup({
+  failing = new Set<string>(),
+  presets = outfitPresets,
+  defaultHairPosition = "front",
+}: {
+  failing?: Set<string>;
+  presets?: OutfitPreset[];
+  defaultHairPosition?: OutfitPreset["hairPosition"];
+} = {}) {
   const loaded = new Set<string>();
   const sprite = {
     image: document.createElement("img"),
@@ -45,7 +54,11 @@ function setup({ failing = new Set<string>() } = {}) {
     preloadAdjacentOutfits: vi.fn(),
     preloadAllOutfitsInBackground: vi.fn(),
   };
-  const appState = createStore({ defaultOutfit, initialActiveCategory: "tops" });
+  const appState = createStore({
+    defaultOutfit,
+    defaultHairPosition,
+    initialActiveCategory: "tops",
+  });
   const statusController = {
     setStatusMessage:
       vi.fn<(text: string, options?: { loading?: boolean; isError?: boolean }) => void>(),
@@ -61,8 +74,9 @@ function setup({ failing = new Set<string>() } = {}) {
   const controller = createOutfitController({
     catalog,
     catalogModel,
-    outfitPresets,
+    outfitPresets: presets,
     defaultOutfit,
+    defaultHairPosition,
     initialCategory: "tops",
     appState,
     statusController,
@@ -277,6 +291,23 @@ describe("preset selection and redraws", () => {
 
     expect(appState.getOutfit()).toEqual(preset.look);
     expect(canvasRenderer.drawOutfit).toHaveBeenCalledOnce();
+  });
+
+  it("applies each preset hair position, keeps it for manual edits, and restores it on Reset", async () => {
+    const presets = outfitPresets.map((preset) =>
+      preset.id === "002" ? { ...preset, hairPosition: "back" as const } : preset,
+    );
+    const { controller, appState } = setup({ presets });
+
+    controller.selectOutfitById("002");
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(appState.getHairPosition()).toBe("back");
+
+    controller.selectItem(required(otherTops[0]));
+    expect(appState.getHairPosition()).toBe("back");
+
+    controller.resetOutfit();
+    expect(appState.getHairPosition()).toBe("front");
   });
 
   it("does not apply or redraw a preset load invalidated by Reset", async () => {
