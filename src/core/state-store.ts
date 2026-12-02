@@ -13,7 +13,7 @@ import { reactive, readonly } from "vue";
  */
 export function createStore({
   defaultOutfit,
-  defaultHairPosition = "front",
+  defaultHairPosition = "back",
   initialActiveCategory,
 }: {
   defaultOutfit: Look;

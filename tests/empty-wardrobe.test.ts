@@ -28,7 +28,7 @@ describe("body-only project", () => {
     const presets = catalogModel.createOutfitPresets(project.catalog);
     expect(catalogModel.resolveProjectDefaults(project, presets)).toEqual({
       defaultOutfit: {},
-      defaultHairPosition: "front",
+      defaultHairPosition: "back",
       initialCategory: null,
     });
     project.defaults.initialCategory = "missing";
@@ -44,7 +44,7 @@ describe("body-only project", () => {
     project.defaults.initialCategory = "tops";
     expect(catalogModel.resolveProjectDefaults(project, presets)).toEqual({
       defaultOutfit: {},
-      defaultHairPosition: "front",
+      defaultHairPosition: "back",
       initialCategory: "tops",
     });
     expect(
@@ -53,7 +53,7 @@ describe("body-only project", () => {
       ]),
     ).toEqual({
       defaultOutfit: {},
-      defaultHairPosition: "front",
+      defaultHairPosition: "back",
       initialCategory: "tops",
     });
   });

@@ -17,7 +17,7 @@ export function createOutfitController({
   catalogModel,
   outfitPresets,
   defaultOutfit,
-  defaultHairPosition = "front",
+  defaultHairPosition = "back",
   initialCategory,
   appState,
   statusController,

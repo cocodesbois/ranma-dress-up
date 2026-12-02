@@ -151,9 +151,9 @@ Use this file as the source of truth for data and behavior constraints when chan
    `bras → slips → tights → bodysuits → pants → tops → gloves → jumpsuits → shoes → dresses → aprons → hair → hats → glasses → necklace → bracelets → accessories`.
    The body entry can appear before or after categories. Dresses and jumpsuits
    render over shoes so their hems can hide them where appropriate. Aprons and
-   pinafores render over clothing, below hair. Each outfit may set
-   `hairPosition` to `"front"` (the default, using hair's configured position)
-   or `"back"` (draw hair immediately after the body, beneath all subsequent
+   pinafores render over clothing. Each outfit may set
+   `hairPosition` to `"front"` (using hair's configured position)
+   or `"back"` (the default, drawing hair immediately after the body, beneath all subsequent
    category layers). Manual item changes keep the selected position, and Reset
    restores the preferred preset's position. Each category and the body must
    appear exactly once; runtime validation rejects missing, duplicate or unknown

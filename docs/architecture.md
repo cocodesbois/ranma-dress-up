@@ -70,8 +70,9 @@ images, or the canvas context without launching a browser; presentation tests
 run in jsdom.
 
 Outfit records in `src/data/sprite-catalog.ts` may set `hairPosition` to
-`"front"` or `"back"`; omitted values default to `"front"`. `"back"` draws the
-single hair sprite directly above the body and below subsequent wardrobe layers.
+`"front"` or `"back"`; omitted values default to `"back"`. `"back"` draws the
+single hair sprite directly above the body and below subsequent wardrobe layers;
+`"front"` uses hair's position in the configured composition.
 The position follows preset selection, remains in effect while individual items
 are changed, and resets with the preferred preset.
 

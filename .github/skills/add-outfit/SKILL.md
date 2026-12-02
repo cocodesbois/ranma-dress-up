@@ -25,7 +25,9 @@ For a starter project, prefer complete replacement over incremental imports:
    `npm run dev`. Later imports preserve the relative order of retained layers;
    refill `.tmp` with the complete set before each replacement.
    Later replacements preserve settings and presets, rejecting missing references
-   or conflicting selections until the owner resolves them.
+   or conflicting selections until the owner resolves them. Outfit hair defaults
+   to `"back"`; set `hairPosition: "front"` in `src/data/sprite-catalog.ts` to
+   use hair's configured composition position.
 4. With only body and background input, the app starts with an empty look and
    no active wardrobe category.
 
@@ -74,7 +76,9 @@ python scripts/prepare-sprites.py .tmp --dry-run --update-catalog
 
 Review its item, preset, default/shared selection, skipped-group and output
 plans. If correct, repeat the same command without `--dry-run`. The importer
-rejects invalid aliases/names, case-insensitive path collisions, duplicate
+creates presets whose omitted `hairPosition` defaults to `"back"`.
+Set `hairPosition: "front"` on a preset to use hair's configured position.
+The importer rejects invalid aliases/names, case-insensitive path collisions, duplicate
 items or conflicting presets, invalid/transparent PNGs, canvas-size mismatches, unsafe
 catalogs and presets that violate project rules. Catalog, thumbnails, WebP and
 manifest are staged before publication; failures are rolled back. If rollback

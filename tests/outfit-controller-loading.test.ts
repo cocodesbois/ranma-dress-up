@@ -28,7 +28,7 @@ function deferred() {
 function setup({
   failing = new Set<string>(),
   presets = outfitPresets,
-  defaultHairPosition = "front",
+  defaultHairPosition = "back",
 }: {
   failing?: Set<string>;
   presets?: OutfitPreset[];
@@ -295,19 +295,19 @@ describe("preset selection and redraws", () => {
 
   it("applies each preset hair position, keeps it for manual edits, and restores it on Reset", async () => {
     const presets = outfitPresets.map((preset) =>
-      preset.id === "002" ? { ...preset, hairPosition: "back" as const } : preset,
+      preset.id === "002" ? { ...preset, hairPosition: "front" as const } : preset,
     );
     const { controller, appState } = setup({ presets });
 
     controller.selectOutfitById("002");
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    expect(appState.getHairPosition()).toBe("back");
+    expect(appState.getHairPosition()).toBe("front");
 
     controller.selectItem(required(otherTops[0]));
-    expect(appState.getHairPosition()).toBe("back");
+    expect(appState.getHairPosition()).toBe("front");
 
     controller.resetOutfit();
-    expect(appState.getHairPosition()).toBe("front");
+    expect(appState.getHairPosition()).toBe("back");
   });
 
   it("does not apply or redraw a preset load invalidated by Reset", async () => {

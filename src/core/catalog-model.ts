@@ -279,7 +279,7 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
     if (!outfit.items || typeof outfit.items !== "object" || Array.isArray(outfit.items)) {
       throw new Error(`Outfit "${outfit.id}" must define items by category.`);
     }
-    const hairPosition = outfit.hairPosition ?? "front";
+    const hairPosition = outfit.hairPosition ?? "back";
     if (hairPosition !== "front" && hairPosition !== "back") {
       throw new Error(`Outfit "${outfit.id}" has invalid hairPosition "${hairPosition}".`);
     }
@@ -389,7 +389,7 @@ export function resolveProjectDefaults(project: ProjectData, outfitPresets: Outf
   if (defaults.preferredPresetId === null) {
     return {
       defaultOutfit: {},
-      defaultHairPosition: "front" as const,
+      defaultHairPosition: "back" as const,
       initialCategory: defaults.initialCategory,
     };
   }

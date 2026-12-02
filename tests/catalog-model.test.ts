@@ -105,7 +105,7 @@ describe("published catalog constraints", () => {
       initialCategory: "tops",
     });
     expect(resolved.defaultOutfit).toBe(required(findPresetById(presets, "001")).look);
-    expect(resolved.defaultHairPosition).toBe("front");
+    expect(resolved.defaultHairPosition).toBe("back");
     expect(resolved.initialCategory).toBe("tops");
   });
 
@@ -139,7 +139,7 @@ describe("createOutfitPresets", () => {
           id === "hair" ? "shared-hair001" : id === "tops" ? "tops-item001" : null,
         ]),
       ),
-      hairPosition: "front",
+      hairPosition: "back",
     });
     expect(presets[0].items[0]).toBe(presets[1].items[0]);
     expect(presets[0].look).not.toBe(presets[1].look);
@@ -160,13 +160,13 @@ describe("createOutfitPresets", () => {
     expect(() => createOutfitPresets(input)).toThrow('Unknown category "unknown" in outfit "005".');
   });
 
-  it("uses each outfit's hairPosition and defaults omitted values to front", () => {
+  it("uses each outfit's hairPosition and defaults omitted values to back", () => {
     const input = createCatalog();
-    input.outfits[1].hairPosition = "back";
+    input.outfits[1].hairPosition = "front";
 
     expect(createOutfitPresets(input).map(({ hairPosition }) => hairPosition)).toEqual([
-      "front",
       "back",
+      "front",
     ]);
   });
 

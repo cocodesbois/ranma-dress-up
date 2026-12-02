@@ -8,6 +8,7 @@ describe("state store", () => {
     const store = createStore({ defaultOutfit, initialActiveCategory: "tops" });
     expect(store.getOutfit()).toEqual(defaultOutfit);
     expect(store.getOutfit()).not.toBe(defaultOutfit);
+    expect(store.getHairPosition()).toBe("back");
     expect(store.getActiveCategory()).toBe("tops");
     expect(store.state.wardrobeOpen).toBe(false);
     expect(store.isPreviewReady()).toBe(false);
