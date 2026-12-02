@@ -45,6 +45,9 @@ settings or icons. Configure those separately in
 `botanical-garden`, `lavender-bloom`, `coastal-teal`, `sunset-coral`,
 `citrus-grove`, `berry-rose`, `glacier-blue` or `plum-saffron`. The choice is
 compiled into the page; visitors do not switch palettes at runtime.
+Each palette pairs a main background with a contrasting accent: for example,
+Botanical Garden combines sage green with warm orange, and Lavender Bloom pairs
+lavender with ochre. Darker accent variants keep small text and controls readable.
 
 Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
 page palette. Vite applies `themeColor` to the browser theme metadata and web

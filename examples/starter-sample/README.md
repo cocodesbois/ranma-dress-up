@@ -119,6 +119,19 @@ in `src/data/project-config.json`. Choose a built-in page palette using
 `appearance.paletteId`; the choice is compiled into the page and cannot be
 changed by visitors at runtime.
 
+| Palette ID          | Color pairing                 |
+| ------------------- | ----------------------------- |
+| `ranma-classic`     | Sky blue and red              |
+| `terracotta-studio` | Terracotta and teal           |
+| `botanical-garden`  | Sage green and warm orange    |
+| `lavender-bloom`    | Lavender and ochre            |
+| `coastal-teal`      | Seafoam and coral             |
+| `sunset-coral`      | Peach and deep blue           |
+| `citrus-grove`      | Citrus yellow and violet      |
+| `berry-rose`        | Berry pink and forest green   |
+| `glacier-blue`      | Glacier blue and burnt orange |
+| `plum-saffron`      | Saffron and plum              |
+
 Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
 page palette. Vite includes `themeColor` in browser metadata and the web
 manifest on build. After changing `backgroundColor` or `identity.iconSource`,
