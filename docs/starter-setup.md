@@ -40,8 +40,18 @@ settings and presets first.
 
 Artwork replacement does not change application identity, branding, deployment
 settings or icons. Configure those separately in
-`src/data/project-config.json`; after changing `iconSource`, regenerate icons
-with `python scripts/generate-icons.py`. For additions that should not replace
+`src/data/project-config.json`. Choose one of the ten built-in themes by setting
+`appearance.paletteId` to `ranma-classic`, `terracotta-studio`,
+`botanical-garden`, `lavender-bloom`, `coastal-teal`, `sunset-coral`,
+`citrus-grove`, `berry-rose`, `glacier-blue` or `plum-saffron`. The choice is
+compiled into the page; visitors do not switch palettes at runtime.
+
+Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
+page palette. Vite applies `themeColor` to the browser theme metadata and web
+manifest on the next build. `backgroundColor` controls the manifest background
+and generated icon backgrounds; after changing it (or `identity.iconSource`),
+run `python scripts/generate-icons.py` and commit the generated files in
+`public/`. Rebuild and deploy to publish changed metadata or icons. For additions that should not replace
 the current complete artwork set, use the advanced incremental
 `python scripts/prepare-sprites.py` workflow documented in the scaffold README.
 

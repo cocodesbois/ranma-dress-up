@@ -1,6 +1,5 @@
 /**
- * Exposes the typed build-time identity used by the application shell.
- * The same configuration is consumed by Vite and the icon generator.
+ * Exposes the typed build-time identity to the Vue application shell.
  * @module data/app-metadata
  */
 
@@ -18,8 +17,6 @@ export interface AppMetadata {
   brandName: string;
   downloadFilename: string;
   basePath: string;
-  themeColor: string;
-  backgroundColor: string;
   iconSource: string;
 }
 

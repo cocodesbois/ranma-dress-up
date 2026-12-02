@@ -11,8 +11,11 @@ Un projet avec une garde-robe mais sans preset démarre avec un look vide.
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`                              | Point d'entrée chargé par `index.html` : construit les dépendances, monte Vue et enregistre le service worker. Aucun export public.                                                                                                                    |
 | `src/types.ts`                             | Contrats TypeScript partagés, importés uniquement comme types. Aucune valeur métier à l'exécution.                                                                                                                                                     |
-| `src/data/project-config.json`             | Contrat partagé identité, déploiement, catégories, règles, valeurs par défaut, composition et options d'import numéroté propres au projet ; lu par TypeScript, Vite et les outils Python.                                                              |
-| `src/data/app-metadata.ts`                 | Contrat typé de l'identité, du nom de fichier exporté et des métadonnées de déploiement d'une application.                                                                                                                                             |
+| `src/data/project-config.json`             | Contrat partagé identité, déploiement, palette sélectionnée, métadonnées PWA, catégories, règles, valeurs par défaut, composition et options d'import numéroté propres au projet ; lu par TypeScript, Vite et les outils Python.                       |
+| `src/data/color-palettes.ts`               | Dix palettes cohérentes et leurs jetons CSS sémantiques ; la palette choisie est configurée dans `project-config.json`.                                                                                                                                |
+| `src/data/project-theme.ts`                | Résout la palette choisie à la compilation et échoue explicitement si son identifiant est inconnu.                                                                                                                                                     |
+| `src/data/app-metadata.ts`                 | Contrat typé de l'identité de l'application exposée au shell Vue.                                                                                                                                                                                      |
+| `src/data/pwa-metadata.ts`                 | Contrat typé des couleurs et métadonnées PWA consommées par Vite, séparé de l'identité d'exécution.                                                                                                                                                    |
 | `src/data/project.ts`                      | Adaptateur de build typé reliant le catalogue aux défauts et à la composition du contrat partagé.                                                                                                                                                      |
 | `src/data/sprite-catalog.ts`               | Export par défaut du `Catalog` : fond, personnage, catégories et règles issus du contrat partagé, `Item` et `Outfit` maintenus ici.                                                                                                                    |
 | `src/data/sprite-manifest.ts`              | Export par défaut du manifest généré : dimensions du document, URLs WebP et offsets de recadrage par clé PNG.                                                                                                                                          |
@@ -38,7 +41,9 @@ Un projet avec une garde-robe mais sans preset démarre avec un look vide.
 ## Flux des données
 
 ```text
-project-config.json ──→ app-metadata ──→ shell Vue, Vite et icônes
+project-config.json ──→ app-metadata ──→ shell Vue et HTML Vite
+         └──→ pwa-metadata ──→ meta HTML, manifeste et icônes
+         └──→ project-theme ──→ palette CSS statique incluse au HTML
          │
          ├──→ sprite-catalog.ts ──→ catalog-model ──→ presets validés
          └──→ outils Python d'import                     │
@@ -65,11 +70,15 @@ des doubles pour les API du navigateur, les images ou le contexte canvas sans
 lancer de navigateur ; les tests de présentation s'exécutent dans jsdom.
 
 L'identité du projet est injectée dans le shell Vue et le HTML livré avant
-l'exécution de Vue. Vite génère le manifeste depuis cette même configuration,
-sert ce manifeste en développement et inclut son contenu dans le cache hors
-ligne de production. Le service worker utilise l'identifiant du projet et son
-périmètre d'enregistrement pour isoler les caches, puis remplace l'ancienne
-version de ce même déploiement lors de l'activation.
+l'exécution de Vue. Les métadonnées PWA restent séparées et alimentent les
+balises du navigateur, le manifeste et les icônes. La palette sélectionnée dans
+`appearance.paletteId` est résolue à la compilation et ses jetons CSS sont
+intégrés au HTML statique ; l'application n'offre pas de sélection de palette à
+l'exécution. Vite génère le manifeste depuis les métadonnées PWA, sert ce
+manifeste en développement et inclut son contenu dans le cache hors ligne de
+production. Le service worker utilise l'identifiant du projet et son périmètre
+d'enregistrement pour isoler les caches, puis remplace l'ancienne version de ce
+même déploiement lors de l'activation.
 
 Le shell `app-view.vue` synchronise les classes de mise en page du `body` avec
 l'état du panneau dans le store et les retire à son démontage. Le panneau gère

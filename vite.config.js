@@ -3,10 +3,10 @@ import vue from "@vitejs/plugin-vue";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import projectConfig from "./src/data/project-config.json";
+import appMetadata from "./src/data/app-metadata.ts";
+import pwaMetadata from "./src/data/pwa-metadata.ts";
+import selectedColorPalette from "./src/data/project-theme.ts";
 import { createProjectMetadataPlugin } from "./scripts/project-metadata.ts";
-
-const { identity } = projectConfig;
 
 function offlineAssets(metadata) {
   let outputDirectory;
@@ -52,6 +52,10 @@ function offlineAssets(metadata) {
 }
 
 export default defineConfig({
-  base: identity.basePath,
-  plugins: [vue(), createProjectMetadataPlugin(identity), offlineAssets(identity)],
+  base: appMetadata.basePath,
+  plugins: [
+    vue(),
+    createProjectMetadataPlugin(appMetadata, pwaMetadata, selectedColorPalette),
+    offlineAssets(appMetadata),
+  ],
 });

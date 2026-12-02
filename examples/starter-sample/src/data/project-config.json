@@ -10,9 +10,14 @@
     "brandName": "Paper Doll",
     "downloadFilename": "sunny-paper-doll.png",
     "basePath": "./",
-    "themeColor": "#b14c2b",
-    "backgroundColor": "#fbf4e3",
     "iconSource": "assets/branding/starter-icon.png"
+  },
+  "pwa": {
+    "themeColor": "#b14c2b",
+    "backgroundColor": "#fbf4e3"
+  },
+  "appearance": {
+    "paletteId": "terracotta-studio"
   },
   "defaults": {
     "preferredPresetId": null,

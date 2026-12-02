@@ -114,9 +114,16 @@ settings first if you intentionally want an empty wardrobe.
 ## Customize the app
 
 Artwork replacement does not rename the app or replace its branding. Set the
-app name, accessible labels, download filename, deployment path, theme and
-`iconSource` separately in `src/data/project-config.json`. After changing the
-icon source, regenerate icons with `python scripts/generate-icons.py`.
+app name, accessible labels, download filename and deployment path separately
+in `src/data/project-config.json`. Choose a built-in page palette using
+`appearance.paletteId`; the choice is compiled into the page and cannot be
+changed by visitors at runtime.
+
+Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
+page palette. Vite includes `themeColor` in browser metadata and the web
+manifest on build. After changing `backgroundColor` or `identity.iconSource`,
+regenerate icons with `python scripts/generate-icons.py`, then rebuild and
+deploy to publish the updated metadata and icons.
 
 ## Add a new outfit
 

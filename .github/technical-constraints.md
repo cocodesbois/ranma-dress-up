@@ -26,20 +26,31 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 ## Application identity and PWA constraints
 
-1. `src/data/project-config.json` is the source of truth for the build identity:
-   app/cache ID, visible and accessible branding, download filename, deployment
-   base path, theme/background colors and icon artwork path.
-2. `src/data/app-metadata.ts` exposes the typed identity to the Vue shell. The
-   Vite metadata plugin generates pre-Vue HTML and the web manifest from the
-   same configuration; do not hardcode a second identity in `index.html` or a
-   static `public/manifest.webmanifest`.
-3. Keep the default Vite base path relative (`./`) unless the deployment needs
+1. `src/data/project-config.json` is the source of truth for the build identity,
+   selected appearance palette and PWA metadata: app/cache ID, visible and
+   accessible branding, download filename, deployment base path, and icon
+   artwork path.
+2. `identity`, `appearance` and `pwa` are separate config sections.
+   `appearance.paletteId` selects a curated palette from
+   `src/data/color-palettes.ts`; Vite writes its CSS tokens into the static HTML
+   during development and production builds. There is no runtime palette
+   selector.
+3. `src/data/app-metadata.ts` exposes typed identity to the Vue shell;
+   `src/data/pwa-metadata.ts` exposes browser/install metadata to Vite. Keep
+   PWA-only colors out of runtime UI state. The Vite metadata plugin generates
+   pre-Vue HTML and the web manifest from the same configuration; do not
+   hardcode a second identity in `index.html` or a static
+   `public/manifest.webmanifest`.
+4. Keep the default Vite base path relative (`./`) unless the deployment needs
    a configured path. The HTML icon links, manifest start URL/scope/icons and
    service-worker registration must resolve consistently under that path.
-4. Generate all browser and install icons from the configured `iconSource` and
-   `backgroundColor` using `python scripts/generate-icons.py`. Do not hand-edit
-   generated files in `public/`.
-5. The generated service worker precaches the built HTML, manifest and assets.
+5. `pwa.themeColor` sets browser theme metadata; `pwa.backgroundColor` sets the
+   manifest background and generated icon backgrounds. After changing
+   `pwa.backgroundColor` or `identity.iconSource`, run
+   `python scripts/generate-icons.py` and commit the generated files in
+   `public/`. A changed `pwa.themeColor` is included in the next Vite build.
+   Do not hand-edit generated files in `public/`.
+6. The generated service worker precaches the built HTML, manifest and assets.
    Its cache namespace includes the configured app ID and registration scope;
    the content hash distinguishes versions, and activation only removes prior
    versions for that same app and scope.
