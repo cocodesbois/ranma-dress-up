@@ -35,6 +35,9 @@ Copy the **complete** artwork set into the project-root `.tmp` directory:
   `character_cape001.png`. Category IDs are discovered from the names, so
   unfamiliar categories are fine. Use one item per category in each numbered
   outfit; `1`, `01` and `001` identify the same outfit.
+- Prefixes may start with a lowercase letter or digit and contain lowercase
+  letters, digits, and internal hyphens or underscores. Numeric-leading
+  prefixes gain `item-` in the generated item ID.
 - Every image must be a valid, nontransparent PNG with the same canvas size and
   pose. Keep a separate original-artwork backup outside the project; the
   importer never rewrites `.tmp` inputs.

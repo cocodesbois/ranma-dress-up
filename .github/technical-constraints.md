@@ -79,6 +79,8 @@ Use this file as the source of truth for data and behavior constraints when chan
    it reads `.tmp/body.png`, `.tmp/background.png` and optional
    `<prefix>_<category><number>.png` wearable files, discovers categories and
    groups from filenames, and prints a read-only replacement plan.
+   Prefixes can begin with a lowercase ASCII letter or digit and use internal
+   hyphens or underscores; numeric-leading prefixes gain `item-` in item IDs.
    `npm run import:project` applies that same plan after staging and running
    the existing catalog/composition/defaults validator against the staged set.
    It does not change the incremental `prepare-sprites.py` command.

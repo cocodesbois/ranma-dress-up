@@ -27,7 +27,7 @@ from project_import_transaction import checked_path, digest, snapshot, verify_sn
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = Path(__file__).resolve().parent
 CATEGORY_PATTERN = re.compile(r"^[a-z](?:[a-z-]*[a-z])?$")
-PREFIX_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$")
+PREFIX_PATTERN = re.compile(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$")
 ITEM_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*[0-9]+$")
 MANIFEST_VERSION = 1
 STATE_PATH = "src/data/project-import-state.json"
@@ -267,7 +267,8 @@ def _parse_wearable_name(filename):
     if not separator or not PREFIX_PATTERN.fullmatch(prefix) or match is None:
         raise ValueError(
             f"{filename}: expected <prefix>_<category><number>.png; use a lowercase "
-            "category ID, a nonempty safe prefix, and trailing ASCII digits."
+            "category ID, a lowercase alphanumeric prefix with optional internal "
+            "hyphens or underscores, and trailing ASCII digits."
         )
 
     category, number = match.groups()
@@ -278,6 +279,8 @@ def _parse_wearable_name(filename):
         )
     normalized_number = _normalize_number(number)
     item_prefix = prefix.replace("_", "-")
+    if item_prefix[0].isdigit():
+        item_prefix = f"item-{item_prefix}"
     item_id = f"{item_prefix}-{category}{normalized_number}"
     if not ITEM_ID_PATTERN.fullmatch(item_id):
         raise ValueError(

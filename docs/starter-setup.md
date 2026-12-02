@@ -7,6 +7,9 @@ project-root `.tmp` folder. Name wearables
 categories are discovered from those names, so unfamiliar categories and
 canvas dimensions work without editing the catalog first. Every image must be
 a valid, nontransparent PNG with the same canvas size and pose.
+Prefixes may start with a lowercase letter or digit and contain lowercase
+letters, digits, and internal hyphens or underscores. Numeric-leading prefixes
+gain `item-` in the generated item ID.
 
 Review the read-only plan, then apply it:
 

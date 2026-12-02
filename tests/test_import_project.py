@@ -503,6 +503,38 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual(plan["projectConfig"]["numberedImport"]["filenameAliases"], [])
             self.assertNotIn("shadow", plan["projectConfig"]["composition"])
 
+    def test_numeric_leading_export_prefix_creates_valid_item_and_preset(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            filename = "1139_flat_0001s_0000_hair002.png"
+            write_png(incoming / filename)
+            original = (incoming / filename).read_bytes()
+
+            plan = IMPORT_PROJECT.build_plan(root)
+
+            self.assertEqual(plan["items"][0]["id"], "item-1139-flat-0001s-0000-hair002")
+            self.assertEqual(plan["items"][0]["category"], "hair")
+            self.assertEqual(
+                plan["presets"][0]["items"], {"hair": "item-1139-flat-0001s-0000-hair002"}
+            )
+            IMPORT_PROJECT.apply_plan(plan, root)
+            self.assertEqual(
+                (root / "assets" / "sprites" / "item-1139-flat-0001s-0000-hair002.png").read_bytes(),
+                original,
+            )
+            self.assertEqual((incoming / filename).read_bytes(), original)
+
+    def test_numeric_prefix_normalization_rejects_item_id_collisions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "1139_hair002.png")
+            write_png(incoming / "item-1139_hair002.png")
+
+            with self.assertRaisesRegex(RuntimeError, r'generated item ID .* collides'):
+                IMPORT_PROJECT.build_plan(root)
+
     def test_duplicate_category_in_normalized_preset_has_actionable_diagnostic(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -12,6 +12,9 @@ For a starter project, prefer complete replacement over incremental imports:
    use `<prefix>_<category><number>.png`. Categories are discovered from names,
    so no catalog or category edits are needed first. Keep a separate backup;
    the importer leaves source PNGs untouched.
+   Prefixes can begin with a lowercase letter or digit and contain lowercase
+   letters, digits, and internal hyphens or underscores. Numeric-leading
+   prefixes gain `item-` in the generated item ID.
 2. Run `npm run import:project -- --dry-run` and review the plan, then run
    `npm run import:project` to apply the complete replacement. The current input
    set is authoritative, including removals and changed canvas dimensions.
