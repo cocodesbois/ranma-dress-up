@@ -119,18 +119,23 @@ in `src/data/project-config.json`. Choose a built-in page palette using
 `appearance.paletteId`; the choice is compiled into the page and cannot be
 changed by visitors at runtime.
 
-| Palette ID          | Color pairing                 |
-| ------------------- | ----------------------------- |
-| `ranma-classic`     | Sky blue and red              |
-| `terracotta-studio` | Terracotta and teal           |
-| `botanical-garden`  | Sage green and warm orange    |
-| `lavender-bloom`    | Lavender and ochre            |
-| `coastal-teal`      | Seafoam and coral             |
-| `sunset-coral`      | Peach and deep blue           |
-| `citrus-grove`      | Citrus yellow and violet      |
-| `berry-rose`        | Berry pink and forest green   |
-| `glacier-blue`      | Glacier blue and burnt orange |
-| `plum-saffron`      | Saffron and plum              |
+| Palette ID          | Color pairing              |
+| ------------------- | -------------------------- |
+| `ranma-classic`     | Sky blue and red           |
+| `terracotta-studio` | Sage green and warm orange |
+| `botanical-garden`  | Sage green and coral       |
+| `lavender-bloom`    | Mauve, sage and misty blue |
+| `coastal-teal`      | Aqua and orange            |
+| `sunset-coral`      | Peach and slate            |
+| `citrus-grove`      | Lemon yellow and rose      |
+| `berry-rose`        | Dusty blue and berry       |
+| `glacier-blue`      | Rose and soft yellow       |
+| `plum-saffron`      | Blush, navy and teal       |
+| `aqua-depth`        | Turquoise, teal and navy   |
+
+Some reference palettes use white text below the recommended 4.5:1 contrast
+ratio: `terracotta-studio`, `botanical-garden`, `coastal-teal`, `citrus-grove`,
+`glacier-blue` and `aqua-depth`.
 
 Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
 page palette. Vite includes `themeColor` in browser metadata and the web
