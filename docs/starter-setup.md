@@ -8,8 +8,9 @@ categories are discovered from those names, so unfamiliar categories and
 canvas dimensions work without editing the catalog first. Every image must be
 a valid, nontransparent PNG with the same canvas size and pose.
 Prefixes may start with a lowercase letter or digit and contain lowercase
-letters, digits, and internal hyphens or underscores. Numeric-leading prefixes
-gain `item-` in the generated item ID.
+letters, digits, and internal hyphens or underscores. Prefixes are discarded:
+`anything_shoes001.png` becomes `shoes001.png`. Files with the same category
+and normalized number collide even if their prefixes differ.
 
 Review the read-only plan, then apply it:
 

@@ -36,10 +36,15 @@ Copy the **complete** artwork set into the project-root `.tmp` directory:
   unfamiliar categories are fine. Use one item per category in each numbered
   outfit; `1`, `01` and `001` identify the same outfit.
 - Prefixes may start with a lowercase letter or digit and contain lowercase
-  letters, digits, and internal hyphens or underscores. Numeric-leading
-  prefixes gain `item-` in the generated item ID.
+  letters, digits, and internal hyphens or underscores. The prefix is discarded:
+  `anything_shoes001.png` becomes `shoes001.png` and item `shoes001`. Two
+  files with the same category and normalized number collide, regardless of
+  prefix.
 - Every image must be a valid, nontransparent PNG with the same canvas size and
   pose. Keep a separate original-artwork backup outside the project.
+
+Replacing an older imported project also changes previously prefixed item IDs
+and filenames to these canonical names. Update any custom references to them.
 
 The included `replacement-artwork` folder is an optional complete example set.
 To try it, make a copy rather than editing the fixture:
@@ -114,11 +119,11 @@ There are two ways to add artwork:
    and keep a separate backup. Successfully imported `.tmp` PNGs are removed;
    dry runs and imports rolled back successfully leave them in place. If you
    use another staging folder instead, the importer leaves its files untouched.
-2. Name each file `<category-id>__<item-id>.png`, using a declared category and
-   a unique lowercase item ID. For example, `dress__dress002.png` and
-   `hair__hair002.png` import items `dress002` and `hair002`. Unlike the
-   complete replacement workflow, these names use two underscores and do not
-   discover new categories.
+2. Name each file `<prefix>_<category><number>.png`, using a declared
+   category. For example, `anything_dress002.png` becomes `dress002.png`.
+   Incremental imports do not discover new categories. Alternatively, use
+   `<category-id>__<item-id>.png`, such as `dress__dress002.png`, to specify an
+   exact, unique lowercase item ID.
 3. From the project root, run a dry run:
 
 ```powershell
@@ -133,6 +138,9 @@ the project's required and incompatible category rules; preset IDs and all
 selected item IDs must use ASCII digits: preset IDs contain digits only, while
 selected item IDs must end in digits. Items without a numeric suffix can be
 added, but cannot be selected in a preset.
+
+Configured filename aliases take precedence over generic export names and can
+choose a different item ID prefix.
 
 Complete replacement clears the trigger categories. To create presets
 automatically afterward, add a declared category such as `dress` to
