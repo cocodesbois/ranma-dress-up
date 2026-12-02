@@ -25,6 +25,9 @@ class CreateStarterTests(unittest.TestCase):
             ".import-project.lock",
             ".prepare-sprites-example/backups/assets/sprites/body.png",
             "src/data/project-import-state.json",
+            "scripts/create-starter.py",
+            "tests/test_create_starter.py",
+            "examples/starter-sample/README.md",
         ):
             with self.subTest(path=relative):
                 self.assertFalse(module._include(Path(relative)))
@@ -118,19 +121,10 @@ class CreateStarterTests(unittest.TestCase):
                     (destination / "assets" / "sprites" / filename).read_bytes(),
                     (fixture / filename).read_bytes(),
                 )
-            self.assertEqual(
-                {
-                    path.name
-                    for path in (
-                        destination / "examples" / "starter-sample" / "starter-assets"
-                    ).glob("*.png")
-                },
-                {
-                    "dress__sample-dress001.png",
-                    "hair__sample-hair001.png",
-                    "shoes__sample-shoes001.png",
-                },
-            )
+            self.assertFalse((destination / "examples").exists())
+            self.assertFalse((destination / "docs").exists())
+            self.assertFalse((destination / "scripts" / "create-starter.py").exists())
+            self.assertFalse((destination / "tests" / "test_create_starter.py").exists())
             self.assertFalse((destination / "assets" / "sprites" / "hair001.png").exists())
             self.assertFalse((destination / "public" / "images" / "optimized" / "hair001.webp").exists())
             self.assertEqual(
@@ -144,6 +138,9 @@ class CreateStarterTests(unittest.TestCase):
             self.assertEqual(config["defaults"]["preferredPresetId"], "001")
             self.assertEqual(config["numberedImport"]["filenameAliases"], [])
             package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
+            for name in ("format", "format:check"):
+                self.assertNotIn("examples/", package["scripts"][name])
+                self.assertNotIn("docs/", package["scripts"][name])
             self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
             self.assertTrue((destination / "scripts" / "import-project.py").is_file())
             self.assertEqual(config["numberedImport"]["triggerCategories"], ["dress", "shoes"])
@@ -156,7 +153,11 @@ class CreateStarterTests(unittest.TestCase):
             self.assertIn("replacement-artwork", readme)
             self.assertIn("npm run import:project", readme)
             self.assertIn("Artwork replacement does not rename the app", readme)
-            self.assertIn("advanced incremental alternative", readme)
+            self.assertIn("### Add a new outfit manually (end-to-end)", readme)
+            self.assertIn("dress__dress002.png", readme)
+            self.assertIn("python scripts/prepare-sprites.py .\\new-outfit --dry-run --update-catalog", readme)
+            self.assertIn("Complete replacement clears the trigger categories.", readme)
+            self.assertIn("recorded asset ownership", readme)
             self.assertIn("composition.layers", readme)
             self.assertNotIn("sunny-day", readme)
             self.assertIn("RECOVERY.txt", readme)
