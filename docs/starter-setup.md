@@ -40,14 +40,19 @@ settings and presets first.
 
 Artwork replacement does not change application identity, branding, deployment
 settings or icons. Configure those separately in
-`src/data/project-config.json`. Choose one of the ten built-in themes by setting
+`src/data/project-config.json`. Choose one of the eleven built-in themes by setting
 `appearance.paletteId` to `ranma-classic`, `terracotta-studio`,
 `botanical-garden`, `lavender-bloom`, `coastal-teal`, `sunset-coral`,
-`citrus-grove`, `berry-rose`, `glacier-blue` or `plum-saffron`. The choice is
+`citrus-grove`, `berry-rose`, `glacier-blue`, `plum-saffron` or `aqua-depth`. The choice is
 compiled into the page; visitors do not switch palettes at runtime.
-Each palette pairs a main background with a contrasting accent: for example,
-Botanical Garden combines sage green with warm orange, and Lavender Bloom pairs
-lavender with ochre. Darker accent variants keep small text and controls readable.
+The original Ranma Classic remains the default; the other ten palettes use
+the approved color references. Existing palette IDs remain unchanged even where
+their color pairings have changed.
+
+Some reference colors use white text at less than the 4.5:1 contrast recommended
+for normal text, including `terracotta-studio`, `botanical-garden`,
+`coastal-teal`, `citrus-grove`, `glacier-blue` and `aqua-depth`. Consider this
+accessibility limitation when choosing a palette.
 
 Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
 page palette. Vite applies `themeColor` to the browser theme metadata and web
