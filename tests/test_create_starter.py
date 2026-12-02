@@ -156,7 +156,14 @@ class CreateStarterTests(unittest.TestCase):
             self.assertIn("replacement-artwork", readme)
             self.assertIn("npm run import:project", readme)
             self.assertIn("Artwork replacement does not rename the app", readme)
-            self.assertIn("advanced incremental alternative", readme)
+            self.assertIn("### Add a new outfit manually (end-to-end)", readme)
+            self.assertIn("dress__dress002.png", readme)
+            self.assertIn("python scripts/prepare-sprites.py .\\new-outfit --dry-run --update-catalog", readme)
+            self.assertIn("recorded asset ownership", readme)
+            self.assertEqual(
+                (destination / "docs" / "starter-setup.md").read_text(encoding="utf-8"),
+                readme,
+            )
             self.assertIn("composition.layers", readme)
             self.assertNotIn("sunny-day", readme)
             self.assertIn("RECOVERY.txt", readme)
