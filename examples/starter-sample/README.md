@@ -2,8 +2,10 @@
 
 This clean starter is made from the shared Vue, TypeScript and Vite application
 without copying Ranma artwork or Ranma-specific configuration. Its sample is a
-full-body paper doll with separate body, background, hair, dress and shoes
-layers.
+full-body paper doll with a body and background. A generated app starts before
+an artwork import with an empty wardrobe and working PWA icons. Run
+`npm run dev` to try it; the first complete artwork import replaces the sample
+body and background and creates the project's wardrobe.
 
 The starter code and its documentation use the MIT License in the root
 `LICENSE`. That license does not apply to third-party art, characters or
@@ -16,7 +18,7 @@ To create another app, run the following from the original starter repository,
 not from a generated app. Choose a destination that does not already exist.
 The scaffold command refuses to overwrite it and excludes Ranma assets, the
 repository's `examples` folder, `.tmp` inputs, recovery backups and generated
-build output:
+build output. Only tracked files are copied; local and `.env` files are not:
 
 ```powershell
 python scripts/create-starter.py ..\sunny-paper-doll
@@ -57,7 +59,7 @@ review the generated composition:
 npm run import:project
 ```
 
-The first import replaces the sample wardrobe and dimensions. It creates
+The first import replaces the sample body and background and creates
 categories, items, presets, thumbnails, optimized images and the manifest from
 the filenames and artwork; do not edit the catalog or declare categories first.
 The initial body/category layer order is only a deterministic starting point.
@@ -67,6 +69,10 @@ overlap before running the app:
 ```powershell
 npm run dev
 ```
+
+Commit `src/data/project-import-state.json` with the imported catalog and
+artwork assets. Later complete replacements use it to protect owned files and
+preserve the relative order of retained layers.
 
 On later imports, the current `.tmp` set is authoritative, including removals
 and changed dimensions. The importer keeps your relative order for retained
@@ -143,10 +149,10 @@ python scripts/prepare-sprites.py .\new-outfit --update-catalog
 
 The importer generates catalog entries, presets, thumbnails, optimized images
 and the manifest. Review the labels and preset mappings in
-`src/data/sprite-catalog.ts`. The importer appends items, so move the complete
-item records into category declaration order from `project-config.json`, then
-sort each category's records by item ID. If publication fails, preserve any
-reported `.prepare-sprites-*` recovery directory and follow its instructions.
+`src/data/sprite-catalog.ts`. New item records are inserted in category
+declaration order and sorted by item ID; existing records must already follow
+that order. If publication fails, preserve any reported `.prepare-sprites-*`
+recovery directory and follow its instructions.
 
 5. Run `python scripts/optimize-sprites.py --check` and
    `npm run validate:catalog`, then use `npm run dev` to check the new outfit

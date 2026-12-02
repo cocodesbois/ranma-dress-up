@@ -19,6 +19,11 @@
 - The current `.tmp` set is authoritative, including removals and changed
   dimensions. Body/background-only input creates an empty look with no
   categories or presets and sets both startup defaults to `null`.
+- A newly generated starter starts without an artwork import using the
+  independent sample body's background and generated runtime/PWA assets.
+- Commit `src/data/project-import-state.json` with imported data and artwork;
+  later replacements use it to verify ownership and preserve retained layer
+  order.
 - Keep `.tmp/`, `.import-project-*`, `.import-project.lock` and
   `.prepare-sprites-*` out of Git and scaffold copies. They are also outside
   Vite's build inputs; keep retained backups and recovery evidence until

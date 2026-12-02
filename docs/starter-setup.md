@@ -111,7 +111,10 @@ python -m pip install Pillow
 The command refuses an existing destination and builds in a temporary sibling
 before placing the finished app. It copies shared source and tooling,
 substitutes the sample configuration and excludes Ranma assets, the repository's
-`docs` and `examples` folders, `.tmp` inputs, recovery backups and build output.
+`docs` and `examples` folders, `.tmp` inputs, recovery backups, build output,
+untracked files and `.env` files. The generated app has an empty wardrobe,
+working initial body/background assets and generated PWA icons, so it can start
+before the first artwork import.
 The generated README contains the starter instructions; it is not duplicated in
 a `docs` folder. The command does not modify or delete user files.
 
@@ -137,6 +140,10 @@ aware: review and edit `composition.layers` in
 preserve the relative order of retained categories, remove obsolete categories
 and append new ones. A body/background-only set starts with an empty look and
 no wardrobe category.
+
+Commit `src/data/project-import-state.json` together with the imported catalog
+and artwork assets. Later full replacements use it to verify owned assets and
+preserve the order of retained layers.
 
 Artwork replacement and application identity are separate. The importer
 preserves app name, accessible labels, download filename, deployment settings,

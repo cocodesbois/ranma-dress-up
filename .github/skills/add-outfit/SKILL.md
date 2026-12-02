@@ -83,5 +83,5 @@ Follow the detailed instructions in the README section
 “Add a new outfit manually (end-to-end)”.
 
 Requires Node.js 22.18+ in the 22.x line (as in CI), or 24.11+, and Python with Pillow (`pip install pillow`).
-Follow [technical constraints](../../technical-constraints.md) and
-[architecture](../../../docs/architecture.md). The app and its tests use TypeScript and Vite.
+Follow [technical constraints](../../technical-constraints.md). The app and its
+tests use TypeScript and Vite.

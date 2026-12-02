@@ -15,28 +15,19 @@
     "iconSource": "assets/branding/starter-icon.png"
   },
   "defaults": {
-    "preferredPresetId": "001",
-    "initialCategory": "dress"
+    "preferredPresetId": null,
+    "initialCategory": null
   },
   "composition": {
-    "layers": [
-      { "type": "base" },
-      { "type": "category", "category": "shoes" },
-      { "type": "category", "category": "dress" },
-      { "type": "category", "category": "hair" }
-    ]
+    "layers": [{ "type": "base" }]
   },
-  "categories": [
-    { "id": "dress", "label": "Dress" },
-    { "id": "hair", "label": "Hair" },
-    { "id": "shoes", "label": "Shoes" }
-  ],
-  "requiredCategories": ["hair", "dress"],
+  "categories": [],
+  "requiredCategories": [],
   "requiredCategoryGroups": [],
   "incompatibleCategories": [],
   "numberedImport": {
     "filenameAliases": [],
-    "triggerCategories": ["dress", "shoes"],
+    "triggerCategories": [],
     "defaults": {}
   }
 }

@@ -85,6 +85,64 @@ def write_project_config(path, numbered_import=None):
 
 
 class PrepareSpritesTest(unittest.TestCase):
+    def test_incremental_items_keep_category_and_id_order(self):
+        module, _, _ = load_module()
+        with tempfile.TemporaryDirectory() as temporary:
+            catalog_path = Path(temporary) / "sprite-catalog.ts"
+            catalog_path.write_text(
+                """const catalog: Catalog = {
+  items: [
+    { id: "cape003", category: "capes" },
+    { id: "mask001", category: "masks" }
+  ],
+  outfits: []
+};""",
+                encoding="utf-8",
+            )
+            config = {
+                "categories": [
+                    {"id": "capes", "label": "Capes"},
+                    {"id": "masks", "label": "Masks"},
+                ]
+            }
+            module.update_catalog_items(
+                catalog_path,
+                [
+                    module.CatalogItemEntry(
+                        id="mask002",
+                        category="masks",
+                        label="Mask 002",
+                        source="assets/sprites/mask002.png",
+                        thumbnail_source="images/thumbnails/mask002.png",
+                        thumbnail=(4, 8, 20, 30),
+                    ),
+                    module.CatalogItemEntry(
+                        id="cape002",
+                        category="capes",
+                        label="Cape 002",
+                        source="assets/sprites/cape002.png",
+                        thumbnail_source="images/thumbnails/cape002.png",
+                        thumbnail=(4, 8, 20, 30),
+                    ),
+                ],
+                config["categories"],
+                config,
+                [],
+            )
+            updated = catalog_path.read_text(encoding="utf-8")
+            items, _ = module._catalog_arrays(updated)
+            parsed = module._parse_existing_items(updated, items)
+
+            self.assertEqual(
+                [(item.category, item.id) for item in parsed],
+                [
+                    ("capes", "cape002"),
+                    ("capes", "cape003"),
+                    ("masks", "mask001"),
+                    ("masks", "mask002"),
+                ],
+            )
+
     def test_numbered_item_update_does_not_infer_a_preset_or_change_dry_run_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
