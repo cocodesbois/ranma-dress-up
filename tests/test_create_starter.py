@@ -209,6 +209,11 @@ class CreateStarterTests(unittest.TestCase):
             ):
                 self.assertTrue((destination / "public" / icon).is_file(), icon)
             readme = (destination / "README.md").read_text(encoding="utf-8")
+            self.assertIn("## Install and run", readme)
+            self.assertIn("npm ci", readme)
+            self.assertIn("npm run dev", readme)
+            self.assertNotIn("create-starter.py", readme)
+            self.assertNotIn("create another app", readme.lower())
             self.assertIn("replacement-artwork", readme)
             self.assertIn("npm run import:project", readme)
             self.assertIn("starts before", readme)
