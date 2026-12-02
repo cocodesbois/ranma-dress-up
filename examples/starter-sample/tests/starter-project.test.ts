@@ -4,11 +4,31 @@ import catalog from "../../../src/data/sprite-catalog";
 import projectData from "../../../src/data/project";
 import projectConfig from "../../../src/data/project-config.json";
 import spriteManifest from "../../../src/data/sprite-manifest";
+import { createOutfitPresets, resolveProjectDefaults } from "../../../src/core/catalog-model";
 
 const isIndependentSample = projectConfig.identity.id === "sunny-paper-doll";
 const hasImportedReplacement = existsSync("src/data/project-import-state.json");
 
 describe("independent starter sample", () => {
+  it.skipIf(!isIndependentSample || hasImportedReplacement)(
+    "starts with an empty wardrobe before artwork is imported",
+    () => {
+      expect(projectConfig.categories).toEqual([]);
+      expect(projectConfig.defaults).toEqual({
+        preferredPresetId: null,
+        initialCategory: null,
+      });
+      expect(projectData.composition.layers).toEqual([{ type: "base" }]);
+      expect(catalog.items).toEqual([]);
+      expect(catalog.outfits).toEqual([]);
+      expect(resolveProjectDefaults(projectData, createOutfitPresets(catalog))).toEqual({
+        defaultOutfit: {},
+        initialCategory: null,
+      });
+      expect(spriteManifest.document).toEqual({ width: 1024, height: 1536 });
+    },
+  );
+
   it.skipIf(!isIndependentSample || hasImportedReplacement)(
     "builds the portrait sample from project data",
     () => {

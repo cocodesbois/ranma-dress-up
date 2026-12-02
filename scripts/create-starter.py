@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -49,7 +50,10 @@ OMIT_STARTER_FILES = {
 def _include(relative_path: Path) -> bool:
     """Return whether a repository path is shared starter code."""
     parts = relative_path.parts
+    filename = parts[-1].casefold()
     if any(part in OMIT_DIRECTORY_NAMES for part in parts):
+        return False
+    if filename == ".env" or filename.startswith(".env."):
         return False
     if parts[0] == ".tmp" or parts[0].startswith(
         (".import-project", ".prepare-sprites-")
@@ -73,33 +77,40 @@ def _include(relative_path: Path) -> bool:
 
 
 def _copy_shared_files(destination: Path) -> None:
-    """Copy shared tracked-style files while omitting Ranma-specific assets."""
-    for current, directories, filenames in os.walk(ROOT):
-        current_path = Path(current)
-        relative_directory = current_path.relative_to(ROOT)
-        directories[:] = [
-            name
-            for name in directories
-            if name not in OMIT_DIRECTORY_NAMES
-            and not (not relative_directory.parts and name in OMIT_ROOTS)
-            and not (
-                not relative_directory.parts
-                and (
-                    name == ".tmp"
-                    or name.startswith((".import-project", ".prepare-sprites-"))
-                )
-            )
-        ]
-        for filename in filenames:
-            path = current_path / filename
-            if path.is_symlink():
-                continue
-            relative_path = path.relative_to(ROOT)
-            if not _include(relative_path):
-                continue
-            output_path = destination / relative_path
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, output_path)
+    """Copy tracked shared files while omitting local and Ranma-specific data."""
+    result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        check=True,
+        stdout=subprocess.PIPE,
+    )
+    for entry in result.stdout.decode("utf-8").split("\0"):
+        if not entry:
+            continue
+        relative_path = Path(entry)
+        if not _include(relative_path):
+            continue
+        path = ROOT / relative_path
+        if path.is_symlink() or not path.is_file():
+            continue
+        output_path = destination / relative_path
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, output_path)
+
+
+def _generate_starter_assets(destination: Path) -> None:
+    """Generate the initial manifest, optimized sprites and PWA icons."""
+    for script in ("scripts/optimize-sprites.py", "scripts/generate-icons.py"):
+        result = subprocess.run(
+            [sys.executable, script],
+            cwd=destination,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode:
+            detail = result.stderr.strip() or result.stdout.strip()
+            raise RuntimeError(f"Could not generate initial starter assets with {script}:\n{detail}")
 
 
 def _copy_sample(destination: Path) -> None:
@@ -164,6 +175,7 @@ def create_starter(destination: Path) -> Path:
     try:
         _copy_shared_files(staging)
         _copy_sample(staging)
+        _generate_starter_assets(staging)
         _rename_package(staging)
         staging.rename(destination)
     except Exception:
@@ -179,7 +191,15 @@ def main() -> int:
     arguments = parser.parse_args()
     try:
         created = create_starter(arguments.destination)
-    except (FileExistsError, OSError, ValueError, KeyError, json.JSONDecodeError) as error:
+    except (
+        FileExistsError,
+        OSError,
+        ValueError,
+        KeyError,
+        json.JSONDecodeError,
+        RuntimeError,
+        subprocess.CalledProcessError,
+    ) as error:
         parser.error(str(error))
     print(f"Created starter project at {created}")
     print("Follow README.md to replace the sample artwork and run the app.")

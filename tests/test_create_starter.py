@@ -1,10 +1,12 @@
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -32,6 +34,39 @@ class CreateStarterTests(unittest.TestCase):
             with self.subTest(path=relative):
                 self.assertFalse(module._include(Path(relative)))
         self.assertTrue(module._include(Path("scripts/project_import_transaction.py")))
+        self.assertFalse(module._include(Path(".env")))
+        self.assertFalse(module._include(Path("nested/.env.local")))
+
+    def test_scaffold_copy_uses_tracked_files_and_excludes_environment_files(self):
+        spec = importlib.util.spec_from_file_location("create_starter", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            destination = root / "destination"
+            source.mkdir()
+            destination.mkdir()
+            (source / "tracked.txt").write_text("tracked", encoding="utf-8")
+            (source / ".env").write_text("secret", encoding="utf-8")
+            (source / ".env.local").write_text("secret", encoding="utf-8")
+            (source / "untracked.txt").write_text("local", encoding="utf-8")
+            with (
+                patch.object(module, "ROOT", source),
+                patch.object(
+                    module.subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess(
+                        ["git", "ls-files", "-z"], 0, stdout=b"tracked.txt\0.env\0.env.local\0"
+                    ),
+                ),
+            ):
+                module._copy_shared_files(destination)
+
+            self.assertEqual((destination / "tracked.txt").read_text(encoding="utf-8"), "tracked")
+            self.assertFalse((destination / ".env").exists())
+            self.assertFalse((destination / ".env.local").exists())
+            self.assertFalse((destination / "untracked.txt").exists())
 
     def test_artwork_installer_copies_approved_layers_without_changing_pngs(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -135,7 +170,10 @@ class CreateStarterTests(unittest.TestCase):
                 (destination / "src" / "data" / "project-config.json").read_text(encoding="utf-8")
             )
             self.assertEqual(config["identity"]["id"], "sunny-paper-doll")
-            self.assertEqual(config["defaults"]["preferredPresetId"], "001")
+            self.assertIsNone(config["defaults"]["preferredPresetId"])
+            self.assertIsNone(config["defaults"]["initialCategory"])
+            self.assertEqual(config["categories"], [])
+            self.assertEqual(config["composition"]["layers"], [{"type": "base"}])
             self.assertEqual(config["numberedImport"]["filenameAliases"], [])
             package = json.loads((destination / "package.json").read_text(encoding="utf-8"))
             for name in ("format", "format:check"):
@@ -143,15 +181,38 @@ class CreateStarterTests(unittest.TestCase):
                 self.assertNotIn("docs/", package["scripts"][name])
             self.assertEqual(package["scripts"]["import:project"], "python scripts/import-project.py")
             self.assertTrue((destination / "scripts" / "import-project.py").is_file())
-            self.assertEqual(config["numberedImport"]["triggerCategories"], ["dress", "shoes"])
-            self.assertEqual(
-                [category["id"] for category in config["categories"]],
-                ["dress", "hair", "shoes"],
-            )
+            self.assertEqual(config["numberedImport"]["triggerCategories"], [])
             self.assertEqual(config["numberedImport"]["defaults"], {})
+            catalog = (destination / "src" / "data" / "sprite-catalog.ts").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("items: []", catalog)
+            self.assertIn("outfits: []", catalog)
+            manifest = (destination / "src" / "data" / "sprite-manifest.ts").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn('"assets/sprites/body.png"', manifest)
+            self.assertIn('"assets/sprites/background.png"', manifest)
+            self.assertTrue(
+                (destination / "public" / "images" / "optimized" / "body.webp").is_file()
+            )
+            self.assertTrue(
+                (destination / "public" / "images" / "optimized" / "background.webp").is_file()
+            )
+            for icon in (
+                "favicon.svg",
+                "favicon.png",
+                "favicon.ico",
+                "icons/icon-180.png",
+                "icons/icon-192.png",
+                "icons/icon-512.png",
+            ):
+                self.assertTrue((destination / "public" / icon).is_file(), icon)
             readme = (destination / "README.md").read_text(encoding="utf-8")
             self.assertIn("replacement-artwork", readme)
             self.assertIn("npm run import:project", readme)
+            self.assertIn("starts before", readme)
+            self.assertIn("Commit `src/data/project-import-state.json`", readme)
             self.assertIn("Artwork replacement does not rename the app", readme)
             self.assertIn("### Add a new outfit manually (end-to-end)", readme)
             self.assertIn("dress__dress002.png", readme)
@@ -162,11 +223,34 @@ class CreateStarterTests(unittest.TestCase):
             self.assertNotIn("sunny-day", readme)
             self.assertIn("RECOVERY.txt", readme)
             self.assertIn("byte-for-byte", readme)
+            skill = (
+                destination / ".github" / "skills" / "add-outfit" / "SKILL.md"
+            ).read_text(encoding="utf-8")
+            self.assertIn("../../technical-constraints.md", skill)
+            self.assertNotIn("docs/architecture.md", skill)
+            self.assertFalse((destination / "docs" / "architecture.md").exists())
             constraints = (
                 destination / ".github" / "technical-constraints.md"
             ).read_text(encoding="utf-8")
             self.assertIn("trigger categories", constraints)
             self.assertIn("Never copy Ranma artwork", constraints)
+
+            artwork_input = destination / ".tmp"
+            shutil.copytree(fixture, artwork_input)
+            dry_run = subprocess.run(
+                [sys.executable, "scripts/import-project.py", "--dry-run"],
+                cwd=destination,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            import_plan = json.loads(dry_run.stdout[dry_run.stdout.index("{") :])
+            self.assertEqual(
+                [category["id"] for category in import_plan["categories"]],
+                ["dress", "hair", "shoes"],
+            )
+            self.assertEqual(import_plan["defaults"]["preferredPresetId"], "001")
+            self.assertFalse((destination / "src" / "data" / "project-import-state.json").exists())
 
     def test_refuses_existing_destination_without_changing_user_files(self):
         with tempfile.TemporaryDirectory() as temporary:

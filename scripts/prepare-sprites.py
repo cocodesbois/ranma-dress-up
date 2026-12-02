@@ -333,6 +333,57 @@ def _append_array_records(source: str, array: CatalogArray, additions: list[str]
     return source[:closing] + appended + source[closing:]
 
 
+def _insert_catalog_items(
+    source: str,
+    array: CatalogArray,
+    new_items: list[CatalogItemEntry],
+    category_index: dict[str, int],
+) -> str:
+    """Insert new items at their sorted category and ID positions."""
+    existing_keys = []
+    records_by_key = []
+    for record in array.records:
+        item_id = _record_string_field(source, record, "id")
+        category = _record_string_field(source, record, "category")
+        key = (category_index[category], item_id)
+        existing_keys.append(key)
+        records_by_key.append((key, record[0]))
+    if existing_keys != sorted(existing_keys):
+        raise RuntimeError(
+            "Existing catalog items are not in category and ID order; sort them before importing."
+        )
+
+    insertions = {}
+    appended = []
+    for item in sorted(new_items, key=lambda value: (category_index[value.category], value.id)):
+        key = (category_index[item.category], item.id)
+        target = next(
+            (offset for existing_key, offset in records_by_key if existing_key > key),
+            None,
+        )
+        if target is None:
+            appended.append(_format_catalog_item(item))
+        else:
+            insertions.setdefault(target, []).append(_format_catalog_item(item))
+
+    for offset in sorted(insertions, reverse=True):
+        line_start = source.rfind("\n", 0, offset) + 1
+        indent = source[line_start:offset]
+        prefix = ""
+        if indent.strip():
+            indent = "    "
+            prefix = "\n" + indent
+        formatted = insertions[offset]
+        formatted[0] = formatted[0][4:]
+        inserted = prefix + ",\n".join(formatted) + ",\n" + indent
+        source = source[:offset] + inserted + source[offset:]
+
+    if appended:
+        updated_array, _ = _catalog_arrays(source)
+        source = _append_array_records(source, updated_array, appended)
+    return source
+
+
 def _read_catalog(path: Path) -> str:
     """Read catalog text without normalizing its line endings."""
     with path.open("r", encoding="utf-8", newline="") as catalog_file:
@@ -765,11 +816,8 @@ def update_catalog_items(
     new_outfits = _new_catalog_outfits(
         catalog_text, outfits_array, outfit_specs, categories, config, known_items
     )
-    ordered_new_items = sorted(
-        new_items, key=lambda item: (category_index[item.category], item.id)
-    )
-    updated_text = _append_array_records(
-        catalog_text, items_array, [_format_catalog_item(item) for item in ordered_new_items]
+    updated_text = _insert_catalog_items(
+        catalog_text, items_array, new_items, category_index
     )
     if new_outfits:
         _, updated_outfits_array = _catalog_arrays(updated_text)
