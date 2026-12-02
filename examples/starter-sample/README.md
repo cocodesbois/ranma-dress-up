@@ -7,15 +7,16 @@ layers.
 
 The starter code and its documentation use the MIT License in the root
 `LICENSE`. That license does not apply to third-party art, characters or
-trademarks. The five sample PNGs were supplied for this project. The artwork
-installer copies those provided images byte-for-byte; it does not draw,
-reconstruct or resize them.
+trademarks. The five sample PNGs were supplied for this project and copied
+byte-for-byte; the starter does not draw, reconstruct or resize them.
 
 ## Create a clean local project
 
-From a checkout of the starter repository, choose a destination that does not
-already exist. The scaffold command refuses to overwrite it and excludes
-Ranma assets, `.tmp` inputs, recovery backups and generated build output:
+To create another app, run the following from the original starter repository,
+not from a generated app. Choose a destination that does not already exist.
+The scaffold command refuses to overwrite it and excludes Ranma assets, the
+repository's `examples` folder, `.tmp` inputs, recovery backups and generated
+build output:
 
 ```powershell
 python scripts/create-starter.py ..\sunny-paper-doll
@@ -122,6 +123,11 @@ selected item IDs must use ASCII digits: preset IDs contain digits only, while
 selected item IDs must end in digits. Items without a numeric suffix can be
 added, but cannot be selected in a preset.
 
+Complete replacement clears the trigger categories. To create presets
+automatically afterward, add a declared category such as `dress` to
+`numberedImport.triggerCategories` in `src/data/project-config.json` before
+the dry run. Choose a category present in each outfit you want grouped.
+
 Use `--outfit ID:CATEGORY=ITEM,...` to add existing shared items to a triggered
 group, override configured defaults or create a standalone numeric preset. For
 example, append `--outfit 002:hair=hair001` to reuse an existing `hair001`
@@ -137,8 +143,10 @@ python scripts/prepare-sprites.py .\new-outfit --update-catalog
 
 The importer generates catalog entries, presets, thumbnails, optimized images
 and the manifest. Review the labels and preset mappings in
-`src/data/sprite-catalog.ts`. If publication fails, preserve any reported
-`.prepare-sprites-*` recovery directory and follow its instructions.
+`src/data/sprite-catalog.ts`. The importer appends items, so move the complete
+item records into category declaration order from `project-config.json`, then
+sort each category's records by item ID. If publication fails, preserve any
+reported `.prepare-sprites-*` recovery directory and follow its instructions.
 
 5. Run `python scripts/optimize-sprites.py --check` and
    `npm run validate:catalog`, then use `npm run dev` to check the new outfit
