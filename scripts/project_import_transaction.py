@@ -59,6 +59,20 @@ def verify_snapshot(root, expected):
             raise RuntimeError(f"{relative} changed since planning; nothing may overwrite it. Re-plan.")
 
 
+def clear_imported_inputs(root, expected):
+    """Remove only unchanged imported .tmp files after successful publication."""
+    for relative in expected:
+        parts = PurePosixPath(relative).parts
+        if len(parts) != 2 or parts[0] != ".tmp":
+            raise RuntimeError(f"Refusing to remove non-temporary input: {relative}")
+    verify_snapshot(root, expected)
+    for relative, expected_digest in expected.items():
+        target = checked_path(root, relative)
+        if digest(target) != expected_digest:
+            raise RuntimeError(f"{relative} changed during cleanup; it was not removed.")
+        target.unlink()
+
+
 def _write_target(staged, target):
     """Atomically replace a single file (also the publication failure injection seam)."""
     os.replace(staged, target)

@@ -7,6 +7,9 @@ project-root `.tmp` folder. Name wearables
 categories are discovered from those names, so unfamiliar categories and
 canvas dimensions work without editing the catalog first. Every image must be
 a valid, nontransparent PNG with the same canvas size and pose.
+Prefixes may start with a lowercase letter or digit and contain lowercase
+letters, digits, and internal hyphens or underscores. Numeric-leading prefixes
+gain `item-` in the generated item ID.
 
 Review the read-only plan, then apply it:
 
@@ -16,7 +19,10 @@ npm run import:project
 ```
 
 The current `.tmp` set is authoritative, including removals and changed canvas
-dimensions. Inputs remain unchanged. The importer replaces active scene/body
+dimensions. A successful import removes its input PNGs from `.tmp`; dry runs
+and replacements rolled back successfully leave them in place. Keep a separate
+original-artwork backup and refill `.tmp` with the complete set for each later
+replacement. The importer replaces active scene/body
 references, categories, items, presets and generated artwork assets. The first
 replacement creates only a deterministic initial layer order; review and edit
 `composition.layers` in `src/data/project-config.json` before running the app.
@@ -133,8 +139,9 @@ npm run import:project
 ```
 
 The current `.tmp` set is authoritative, so removing a wearable removes its
-active item and generated assets, and changed dimensions are supported. Input
-PNGs remain unchanged. The initial layer order is deterministic, not overlap
+active item and generated assets, and changed dimensions are supported. Successful
+imports remove their PNG inputs; keep a separate complete backup for future
+replacements. The initial layer order is deterministic, not overlap
 aware: review and edit `composition.layers` in
 `src/data/project-config.json` before running `npm run dev`. Later imports
 preserve the relative order of retained categories, remove obsolete categories
@@ -154,12 +161,13 @@ For additions to an existing catalog that should not replace the complete
 artwork set, use the advanced incremental alternative:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
-python scripts/prepare-sprites.py <folder> --update-catalog
+python scripts/prepare-sprites.py .\.tmp --dry-run --update-catalog
+python scripts/prepare-sprites.py .\.tmp --update-catalog
 ```
 
 Incremental imports require configured categories and use filename aliases,
-triggers and defaults. They leave existing items in place. The scaffold's
+triggers and defaults. They leave existing items in place and remove successfully
+imported PNGs only when the source is project-root `.tmp`. The scaffold's
 generated `README.md` documents both workflows and the recovery instructions.
 
 The scaffold omits tests that assert Ranma-specific catalog IDs, presets and

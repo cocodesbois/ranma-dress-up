@@ -8,8 +8,8 @@ aliases. When catalog updates are requested, numbered imports are grouped into
 presets only when a configured trigger category is present. --outfit supplements
 numbered groups or creates standalone presets. Project categories, aliases,
 triggers, defaults and wardrobe rules are read from project-config.json.
-Imports preserve their source files; dry-run validates and prints the complete
-plan without writing files.
+Successful imports consume PNGs from the project-root .tmp folder only; other
+source folders remain untouched. Dry-run prints the plan without writing files.
 """
 import argparse
 import hashlib
@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sprite_optimize import load_manifest, png_size, stage_new_sprites, write_manifest
+from project_import_transaction import checked_path, clear_imported_inputs
 from thumbnail_utils import THUMBNAILS_DIR, inspect_png_artwork, write_thumbnail
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -999,6 +1000,9 @@ def main():
 
         if not args.source.is_dir():
             raise RuntimeError(f"Source folder does not exist: {args.source}")
+        temporary_source = args.source.absolute() == (ROOT / ".tmp").absolute()
+        if temporary_source and args.source.is_symlink():
+            raise RuntimeError(f"{args.source}: .tmp must not be a symbolic link.")
         source_files = sorted(
             (
                 path for path in args.source.iterdir()
@@ -1008,6 +1012,9 @@ def main():
         )
         if not source_files:
             raise RuntimeError(f"No PNG files found in {args.source}")
+        if temporary_source:
+            for source_path in source_files:
+                checked_path(ROOT, f".tmp/{source_path.name}")
 
         update_catalog = args.update_catalog or bool(outfit_specs)
         catalog_text = _read_catalog(CATALOG_PATH)
@@ -1046,6 +1053,9 @@ def main():
         document_sizes = {png_size(path) for path in SPRITES_DIR.glob("*.png")}
         errors = []
         for source_path in source_files:
+            if temporary_source and source_path.is_symlink():
+                errors.append(f"{source_path.name}: symbolic links are not allowed in .tmp.")
+                continue
             try:
                 parsed_name = _parse_import_name(source_path.name, config)
             except RuntimeError as error:
@@ -1273,7 +1283,20 @@ def main():
         except ImportPublicationError as error:
             keep_staging = error.recovery_path is not None
             raise
-        print("\nImport completed. Source PNGs remain unchanged in the staging folder.")
+        if temporary_source:
+            try:
+                clear_imported_inputs(ROOT, {
+                    f".tmp/{imported.source.name}": imported.source_digest
+                    for imported in plan
+                })
+            except (OSError, RuntimeError) as error:
+                raise RuntimeError(
+                    f"Import completed, but .tmp cleanup failed: {error}. "
+                    "Do not repeat the import; inspect and remove remaining files manually."
+                ) from error
+            print("\nImport completed. Imported PNGs removed from .tmp.")
+        else:
+            print("\nImport completed. Source PNGs remain unchanged in the staging folder.")
         if updated_catalog is not None:
             print("Catalog updated: src/data/sprite-catalog.ts")
         return 0

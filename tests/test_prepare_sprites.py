@@ -11,6 +11,8 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
 
 def load_module():
@@ -693,6 +695,66 @@ class PrepareSpritesTest(unittest.TestCase):
             self.assertEqual(manifest_path.read_text(encoding="utf-8"), manifest_before)
             self.assertEqual(list(thumbnails_dir.iterdir()) if thumbnails_dir.exists() else [], [])
             self.assertEqual(list(optimized_dir.iterdir()) if optimized_dir.exists() else [], [])
+
+    def test_project_tmp_consumes_only_imported_pngs_after_success(self):
+        for scenario in ("success", "failure", "changed"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = root / ".tmp"
+                source.mkdir()
+                original = source / "capes__cape028.png"
+                original.write_bytes(b"original sprite pixels")
+                (source / "notes.txt").write_text("keep", encoding="utf-8")
+                config = root / "project-config.json"
+                write_project_config(config, {
+                    "filenameAliases": [], "triggerCategories": ["capes"], "defaults": {},
+                })
+                catalog = root / "sprite-catalog.ts"
+                catalog.write_text(
+                    "const catalog: Catalog = { items: [], outfits: [] };", encoding="utf-8"
+                )
+                manifest = root / "sprite-manifest.ts"
+                manifest.write_text("before manifest", encoding="utf-8")
+                sprites = root / "sprites"
+                sprites.mkdir()
+                module, optimizer, _ = load_module()
+                optimizer.load_manifest.return_value = {
+                    "document": {"width": 100, "height": 80}, "sprites": {}
+                }
+                publish = module._publish_transaction
+
+                def publish_then_edit(*args):
+                    publish(*args)
+                    original.write_bytes(b"external edit")
+
+                with (
+                    patch.multiple(
+                        module, ROOT=root, SPRITES_DIR=sprites, PROJECT_CONFIG_PATH=config,
+                        CATALOG_PATH=catalog, MANIFEST_PATH=manifest,
+                        THUMBNAILS_DIR=root / "thumbnails", OPTIMIZED_DIR=root / "optimized",
+                    ),
+                    patch.object(module, "inspect_png_artwork", return_value=((100, 80), (4, 8, 20, 30))),
+                    patch.object(sys, "argv", ["prepare-sprites.py", str(source), "--dry-run"]),
+                    redirect_stdout(StringIO()), redirect_stderr(StringIO()) as errors,
+                ):
+                    self.assertEqual(module.main(), 0)
+                    self.assertEqual(original.read_bytes(), b"original sprite pixels")
+                    sys.argv.remove("--dry-run")
+                    if scenario == "failure":
+                        with patch.object(module, "stage_new_sprites", side_effect=RuntimeError("failed")):
+                            self.assertEqual(module.main(), 1)
+                        self.assertEqual(original.read_bytes(), b"original sprite pixels")
+                    elif scenario == "changed":
+                        with patch.object(module, "_publish_transaction", side_effect=publish_then_edit):
+                            self.assertEqual(module.main(), 1)
+                        self.assertEqual(original.read_bytes(), b"external edit")
+                        self.assertIn("Import completed, but .tmp cleanup failed", errors.getvalue())
+                        self.assertTrue((sprites / "cape028.png").exists())
+                    else:
+                        self.assertEqual(module.main(), 0)
+                        self.assertFalse(original.exists())
+                        self.assertEqual((sprites / "cape028.png").read_bytes(), b"original sprite pixels")
+                    self.assertEqual((source / "notes.txt").read_text(encoding="utf-8"), "keep")
 
     def test_partial_publication_failure_rolls_back_catalog_assets_and_manifest(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -10,14 +10,15 @@
   `<prefix>_<category><number>.png`. Categories are discovered from filenames,
   so no catalog edits or category declarations are needed first.
 - Every image must be a valid, nontransparent PNG with the same canvas size and
-  pose. Keep the original exports; the replacement importer leaves `.tmp`
-  inputs untouched.
+  pose. Keep a separate backup; successful imports remove their PNGs from
+  `.tmp`, but dry runs and successfully rolled-back replacements retain them.
 - Review and edit `composition.layers` in `src/data/project-config.json` after
   the first replacement. Its generated order is only a starting point and
   does not infer garment overlap. Later replacements preserve retained layer
   order, remove obsolete categories and append newly discovered categories.
 - The current `.tmp` set is authoritative, including removals and changed
-  dimensions. Body/background-only input creates an empty look with no
+  dimensions; refill it with the complete set for each full replacement.
+  Body/background-only input creates an empty look with no
   categories or presets and sets both startup defaults to `null`.
 - A newly generated starter starts without an artwork import using the
   independent sample body's background and generated runtime/PWA assets.
@@ -32,6 +33,7 @@
   `scripts/prepare-sprites.py` remains the advanced incremental alternative.
   It requires configured categories and uses `numberedImport` filename
   aliases, trigger categories and defaults; it does not remove existing items.
+  Successfully imported PNGs are removed only from project-root `.tmp`.
 - After changing `iconSource`, regenerate icons with
   `python scripts/generate-icons.py`. Do not hand-edit generated icons,
   optimized images or the sprite manifest.

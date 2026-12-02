@@ -149,9 +149,10 @@ class ImportProjectTests(unittest.TestCase):
             write_png(root / "public" / "images" / "thumbnails" / "sample001.png")
             write_png(incoming / "character_top001.png")
             write_png(incoming / "character_cape002.png")
+            (incoming / "notes.txt").write_text("keep")
             (root / "notes.txt").write_text("user notes", encoding="utf-8")
             (root / "public" / "images" / "optimized" / "user.txt").write_text("keep")
-            inputs = {path.name: path.read_bytes() for path in incoming.iterdir()}
+            inputs = {path.name: path.read_bytes() for path in incoming.glob("*.png")}
             identity = IMPORT_PROJECT.build_plan(root)["identity"]
 
             backup = IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
@@ -161,7 +162,7 @@ class ImportProjectTests(unittest.TestCase):
             self.assertFalse((root / "assets" / "sprites" / "sample001.png").exists())
             self.assertFalse((root / "public" / "images" / "thumbnails" / "sample001.png").exists())
             self.assertFalse((root / "public" / "images" / "optimized" / "sample001.webp").exists())
-            self.assertEqual({path.name: path.read_bytes() for path in incoming.iterdir()}, inputs)
+            self.assertEqual([path.name for path in incoming.iterdir()], ["notes.txt"])
             config_path = root / "src" / "data" / "project-config.json"
             config = json.loads(config_path.read_text())
             config["composition"]["layers"] = [
@@ -172,6 +173,8 @@ class ImportProjectTests(unittest.TestCase):
             config_path.write_text(json.dumps(config), encoding="utf-8")
             before_repeat = None
             for _ in range(2):
+                for name, content in inputs.items():
+                    (incoming / name).write_bytes(content)
                 plan = IMPORT_PROJECT.build_plan(root)
                 self.assertFalse(plan["composition"]["userReviewRequired"])
                 self.assertEqual(plan["projectConfig"]["composition"], config["composition"])
@@ -180,9 +183,11 @@ class ImportProjectTests(unittest.TestCase):
                     self.assertEqual(active_files(root), before_repeat)
                 before_repeat = active_files(root)
 
-            (incoming / "character_cape002.png").unlink()
+            for name, content in inputs.items():
+                if name != "character_cape002.png":
+                    (incoming / name).write_bytes(content)
             write_png(incoming / "character_boots003.png", (40, 50))
-            for path in incoming.iterdir():
+            for path in incoming.glob("*.png"):
                 write_png(path, (40, 50))
             plan = IMPORT_PROJECT.build_plan(root)
             self.assertEqual(plan["composition"]["plannedLayers"], [
@@ -192,13 +197,14 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual(plan["identity"], identity)
             IMPORT_PROJECT.apply_plan(plan, root)
             self.assertFalse((root / "assets" / "sprites" / "character-cape002.png").exists())
-            self.assertEqual(IMPORT_PROJECT.build_plan(root)["document"], {"width": 40, "height": 50})
+            self.assertEqual(plan["document"], {"width": 40, "height": 50})
             self.assertEqual((root / "notes.txt").read_text(), "user notes")
             self.assertEqual((root / "public" / "images" / "optimized" / "user.txt").read_text(), "keep")
-            for path in incoming.glob("character_*.png"):
-                path.unlink()
-            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
-            self.assertEqual(IMPORT_PROJECT.build_plan(root)["presets"], [])
+            write_png(incoming / "body.png", (40, 50))
+            write_png(incoming / "background.png", (40, 50))
+            empty_plan = IMPORT_PROJECT.build_plan(root)
+            IMPORT_PROJECT.apply_plan(empty_plan, root)
+            self.assertEqual(empty_plan["presets"], [])
 
     def test_generation_and_validation_failure_leave_everything_unchanged(self):
         for seam in ("_optimize_one", "write_thumbnail", "_validate_staged"):
@@ -213,6 +219,26 @@ class ImportProjectTests(unittest.TestCase):
                         IMPORT_PROJECT.apply_plan(plan, root)
                 self.assertEqual(active_files(root), before)
                 self.assertEqual(list(root.glob(".import-project-*")), [])
+
+    def test_input_cleanup_failure_rolls_back_replacement(self):
+        import project_import_transaction as transaction
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_top001.png")
+            before = active_files(root)
+            original_remove = transaction._remove_target
+
+            def fail_cleanup(path):
+                if path.parent.name == ".tmp" and path.name == "body.png":
+                    raise OSError("injected cleanup failure")
+                original_remove(path)
+
+            with patch.object(transaction, "_remove_target", side_effect=fail_cleanup):
+                with self.assertRaisesRegex(RuntimeError, "injected cleanup failure"):
+                    IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            self.assertEqual(active_files(root), before)
 
     def test_actual_staged_validator_rejects_bad_defaults_without_publication(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -237,7 +263,7 @@ class ImportProjectTests(unittest.TestCase):
                              {"x": 5, "y": 6, "width": 10, "height": 14})
             self.assertEqual(plan["manifest"]["sprites"]["assets/sprites/background-top001.png"]["width"], 20)
             IMPORT_PROJECT.apply_plan(plan, root)
-            self.assertEqual(IMPORT_PROJECT.build_plan(root)["items"], plan["items"])
+            self.assertTrue((root / "assets" / "sprites" / "background-top001.png").exists())
 
     def test_new_inputs_and_external_edits_during_staging_abort_without_publication(self):
         for changed in ("new-input", "input-bytes", "project-config"):
@@ -288,6 +314,9 @@ class ImportProjectTests(unittest.TestCase):
             ):
                 prepare.main()
             self.assertTrue((root / "assets" / "sprites" / "extra002.png").exists())
+            write_png(incoming / "body.png")
+            write_png(incoming / "background.png")
+            write_png(incoming / "character_top001.png")
             text = (root / "src" / "data" / "sprite-catalog.ts").read_text()
             self.assertIn('id: "extra002"', text)
             self.assertIn('"character-top001"', text)
@@ -381,8 +410,10 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual(active_files(root), before)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            create_project(root)
+            incoming = create_project(root)
             IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            write_png(incoming / "body.png")
+            write_png(incoming / "background.png")
             (root / "assets" / "sprites" / "body.png").write_bytes(b"edited")
             with self.assertRaisesRegex(RuntimeError, "changed externally"):
                 IMPORT_PROJECT.build_plan(root)
@@ -503,6 +534,38 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual(plan["projectConfig"]["numberedImport"]["filenameAliases"], [])
             self.assertNotIn("shadow", plan["projectConfig"]["composition"])
 
+    def test_numeric_leading_export_prefix_creates_valid_item_and_preset(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            filename = "1139_flat_0001s_0000_hair002.png"
+            write_png(incoming / filename)
+            original = (incoming / filename).read_bytes()
+
+            plan = IMPORT_PROJECT.build_plan(root)
+
+            self.assertEqual(plan["items"][0]["id"], "item-1139-flat-0001s-0000-hair002")
+            self.assertEqual(plan["items"][0]["category"], "hair")
+            self.assertEqual(
+                plan["presets"][0]["items"], {"hair": "item-1139-flat-0001s-0000-hair002"}
+            )
+            IMPORT_PROJECT.apply_plan(plan, root)
+            self.assertEqual(
+                (root / "assets" / "sprites" / "item-1139-flat-0001s-0000-hair002.png").read_bytes(),
+                original,
+            )
+            self.assertFalse((incoming / filename).exists())
+
+    def test_numeric_prefix_normalization_rejects_item_id_collisions(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "1139_hair002.png")
+            write_png(incoming / "item-1139_hair002.png")
+
+            with self.assertRaisesRegex(RuntimeError, r'generated item ID .* collides'):
+                IMPORT_PROJECT.build_plan(root)
+
     def test_duplicate_category_in_normalized_preset_has_actionable_diagnostic(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -574,7 +637,7 @@ class ImportProjectTests(unittest.TestCase):
 
             self.assertEqual(result, 0, errors.getvalue())
             self.assertIn("Project artwork replaced", output.getvalue())
-            self.assertEqual((root / ".tmp" / "body.png").read_bytes(), before[Path(".tmp/body.png")])
+            self.assertFalse((root / ".tmp" / "body.png").exists())
             self.assertTrue((root / IMPORT_PROJECT.STATE_PATH).exists())
 
     def test_dry_run_cli_prints_plan_without_creating_outputs(self):
