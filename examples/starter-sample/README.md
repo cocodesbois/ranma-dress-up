@@ -1,33 +1,29 @@
-# Dress-up starter
+# Dress-up app
 
-This clean starter is made from the shared Vue, TypeScript and Vite application
-without copying Ranma artwork or Ranma-specific configuration. Its sample is a
-full-body paper doll with a body and background. A generated app starts before
-an artwork import with an empty wardrobe and working PWA icons. Run
-`npm run dev` to try it; the first complete artwork import replaces the sample
-body and background and creates the project's wardrobe.
+This Vue, TypeScript and Vite app includes a sample paper doll body and
+background. The app starts before an artwork import with an empty wardrobe and
+working PWA icons. The first complete artwork import replaces the sample body
+and background and creates your wardrobe.
 
 The starter code and its documentation use the MIT License in the root
 `LICENSE`. That license does not apply to third-party art, characters or
 trademarks. The five sample PNGs were supplied for this project and copied
 byte-for-byte; the starter does not draw, reconstruct or resize them.
 
-## Create a clean local project
+## Install and run
 
-To create another app, run the following from the original starter repository,
-not from a generated app. Choose a destination that does not already exist.
-The scaffold command refuses to overwrite it and excludes Ranma assets, the
-repository's `examples` folder, `.tmp` inputs, recovery backups and generated
-build output. Only tracked files are copied; local and `.env` files are not:
+Use Node.js 22.18+ in the 22.x line, or 24.11+, and Python with Pillow for
+artwork tooling. From this app's root directory, install dependencies and start
+the development server:
 
 ```powershell
-python scripts/create-starter.py ..\sunny-paper-doll
-Set-Location ..\sunny-paper-doll
 npm ci
 python -m pip install Pillow
+npm run dev
 ```
 
-No separate template repository is created by this workflow.
+Open the local URL printed by Vite. Configure the app's identity and artwork
+using the sections below.
 
 ## Replace the starter artwork
 
