@@ -10,9 +10,14 @@
     "brandName": "Dress-up",
     "downloadFilename": "ranma-dress-up.png",
     "basePath": "./",
-    "themeColor": "#1759a8",
-    "backgroundColor": "#85c8f6",
     "iconSource": "assets/branding/app-icon.png"
+  },
+  "pwa": {
+    "themeColor": "#1759a8",
+    "backgroundColor": "#85c8f6"
+  },
+  "appearance": {
+    "paletteId": "ranma-classic"
   },
   "defaults": {
     "preferredPresetId": "001",

@@ -29,9 +29,10 @@ def make_icon(artwork, size, background):
 
 def main():
     """Write all icon sizes and an SVG wrapper from the same source artwork."""
-    identity = json.loads(CONFIG.read_text(encoding="utf-8"))["identity"]
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    identity = config["identity"]
     source = ROOT_DIR / identity["iconSource"]
-    background = identity["backgroundColor"]
+    background = config["pwa"]["backgroundColor"]
     with Image.open(source) as image:
         artwork = image.convert("RGBA")
 

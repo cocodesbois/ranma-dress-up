@@ -5,25 +5,9 @@
   background: var(--sky);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --ink: #242d42;
-  --muted: #52657a;
-  --paper: #fffdfb;
-  --sky: #85c8f6;
-  --surface-soft: #edf4fa;
   --radius: 8px;
   --workspace-max-width: 1600px;
   --workspace-gutter: 16px;
-  --rose: #c51e42;
-  --rose-dark: #a31534;
-  --white: #fff;
-  --blue: #1759a8;
-  --surface-hover: #dcebf7;
-  --surface-selected: #fff1f4;
-  --surface-notice: #fff7f4;
-  --preview-background: #eee2d2;
-  --error: #a33443;
-  --scrollbar: #9eb8ce;
-  --spinner-track: rgba(130, 123, 119, 0.25);
 
   --font-family: "Trebuchet MS", "Segoe UI", sans-serif;
   --text-2xs: 9px;

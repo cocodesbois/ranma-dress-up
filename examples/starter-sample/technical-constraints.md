@@ -1,9 +1,10 @@
 # Starter project constraints
 
-- `src/data/project-config.json` owns application identity, defaults, category
-  IDs, wardrobe rules, draw order, optional floor shadow and the icon artwork
-  path. Artwork replacement does not change application identity, branding,
-  deployment settings or icons.
+- `src/data/project-config.json` owns application identity, the selected
+  appearance palette, PWA metadata, defaults, category IDs, wardrobe rules,
+  draw order, optional floor shadow and the icon artwork path. Artwork
+  replacement does not change application identity, branding, deployment
+  settings or icons.
 - The primary artwork workflow copies a complete set to project-root `.tmp`
   and runs `npm run import:project`. Include exactly one `body.png` and one
   `background.png`; wearables use
@@ -37,7 +38,11 @@
   It requires configured categories and uses `numberedImport` filename
   aliases, trigger categories and defaults; it does not remove existing items.
   Successfully imported PNGs are removed only from project-root `.tmp`.
-- After changing `iconSource`, regenerate icons with
+- Choose a built-in palette with `appearance.paletteId`; its colors are
+  compiled into the page and are not changed by visitors at runtime.
+- Keep PWA metadata in `pwa`, separately from the page palette.
+  `pwa.themeColor` updates browser theme metadata and the web manifest on build.
+  After changing `pwa.backgroundColor` or `identity.iconSource`, run
   `python scripts/generate-icons.py`. Do not hand-edit generated icons,
   optimized images or the sprite manifest.
 - The scaffold omits tests that assert Ranma's specific catalog, preset IDs and
