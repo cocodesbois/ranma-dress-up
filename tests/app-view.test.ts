@@ -12,7 +12,7 @@ import { item, required } from "./fixtures";
 const testItem = item("test-top001", "tops");
 const defaultOutfit = { tops: testItem.id };
 const presets: OutfitPreset[] = [
-  { id: "001", label: "Default", items: [testItem], look: defaultOutfit },
+  { id: "001", label: "Default", items: [testItem], look: defaultOutfit, hairPosition: "front" },
 ];
 
 function setup({

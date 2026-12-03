@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCanvasRenderer } from "../src/render/canvas-renderer";
+import type { HairPosition } from "../src/types";
 import { item, layer, manifest, placement as basePlacement } from "./fixtures";
 
 const placement = { ...basePlacement, scale: 0.18 };
@@ -31,6 +32,7 @@ function setup({
 } = {}) {
   vi.unstubAllGlobals();
   const previewContext = createContext();
+  let hairPosition: HairPosition = "front";
   const preview = document.createElement("canvas");
   preview.width = 390;
   preview.height = 382;
@@ -107,9 +109,19 @@ function setup({
       scale,
     }),
     getOutfit: () => ({ tops: "top-item", hair: "hair-item" }),
+    getHairPosition: () => hairPosition,
     isPreviewReady: () => true,
   });
-  return { renderer, preview, previewContext, exports, createElement };
+  return {
+    renderer,
+    preview,
+    previewContext,
+    exports,
+    createElement,
+    setHairPosition: (position: HairPosition) => {
+      hairPosition = position;
+    },
+  };
 }
 
 afterEach(() => {
@@ -232,6 +244,18 @@ describe("fixed-size export", () => {
     expect(exports[0].context.ellipse).toHaveBeenCalledOnce();
     expect(previewContext.drawImage).not.toHaveBeenCalled();
     expect(previewContext.setTransform).not.toHaveBeenCalled();
+  });
+
+  it("exports back-positioned hair between the body and outfit layers", async () => {
+    const { renderer, exports, setHairPosition } = setup();
+    setHairPosition("back");
+
+    await renderer.exportPreview();
+
+    const drawn = exports[0].context.drawImage.mock.calls.map(
+      ([image]) => (image as HTMLImageElement).src,
+    );
+    expect(drawn).toEqual(["background.png", "body.png", "hair.png", "top.png"]);
   });
 
   it("uses the same scene composition for the preview and exported PNG", async () => {

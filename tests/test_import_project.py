@@ -198,8 +198,21 @@ class ImportProjectTests(unittest.TestCase):
             config_path.write_text(json.dumps(config), encoding="utf-8")
             catalog_path = root / "src" / "data" / "sprite-catalog.ts"
             catalog_path.write_text(
-                catalog_path.read_text(encoding="utf-8").replace("Outfit 001", "My favorite"),
+                catalog_path.read_text(encoding="utf-8")
+                .replace("Outfit 001", "My favorite")
+                .replace(
+                    '"label": "My favorite",',
+                    '"label": "My favorite", "hairPosition": "back",',
+                ),
                 encoding="utf-8",
+            )
+            source = catalog_path.read_text(encoding="utf-8")
+            self.assertIn('"hairPosition": "back"', source)
+            parser = IMPORT_PROJECT._load_prepare_parser()
+            _, outfits = parser._catalog_arrays(source)
+            self.assertEqual(
+                IMPORT_PROJECT._read_presets(source, parser, outfits)[0]["hairPosition"],
+                "back",
             )
             for name in ("body.png", "background.png", "character_top001.png"):
                 write_png(incoming / name)
@@ -208,6 +221,7 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual(plan["projectConfig"]["requiredCategories"], ["top"])
             self.assertEqual(plan["categories"][0]["label"], "Custom tops")
             self.assertEqual(plan["presets"][0]["label"], "My favorite")
+            self.assertEqual(plan["presets"][0]["hairPosition"], "back")
             (incoming / "character_top001.png").unlink()
             before = active_files(root)
             with self.assertRaisesRegex(RuntimeError, 'Cannot preserve preset "001"'):

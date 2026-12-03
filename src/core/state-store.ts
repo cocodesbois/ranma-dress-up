@@ -4,7 +4,7 @@
  * @module core/state-store
  */
 
-import type { CategoryId, Look } from "../types";
+import type { CategoryId, HairPosition, Look } from "../types";
 import { reactive, readonly } from "vue";
 
 /**
@@ -13,13 +13,16 @@ import { reactive, readonly } from "vue";
  */
 export function createStore({
   defaultOutfit,
+  defaultHairPosition = "back",
   initialActiveCategory,
 }: {
   defaultOutfit: Look;
+  defaultHairPosition?: HairPosition;
   initialActiveCategory: CategoryId | null;
 }) {
   const state = reactive({
     outfit: { ...defaultOutfit },
+    hairPosition: defaultHairPosition,
     activeCategory: initialActiveCategory,
     categoryLoad: {
       categoryId: initialActiveCategory,
@@ -47,6 +50,14 @@ export function createStore({
     /** @returns A readonly reactive view of the current look. Re-read after replacement. */
     getOutfit(): Readonly<Look> {
       return readonlyState.outfit;
+    },
+    /** @returns The selected preset's hair layering preference. */
+    getHairPosition(): HairPosition {
+      return readonlyState.hairPosition;
+    },
+    /** @param position - Whether hair should render in front of or behind the outfit. */
+    setHairPosition(position: HairPosition) {
+      state.hairPosition = position;
     },
     /** @param nextOutfit - Replace the live map with a shallow copy. */
     setOutfit(nextOutfit: Look) {
