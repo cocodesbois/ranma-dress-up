@@ -1,5 +1,5 @@
 /**
- * Minimal independent sample catalog; the sprite importer adds its wearables and preset.
+ * Minimal independent sample catalog; the sprite importer adds scene and wardrobe entries.
  * The sample's own PNGs are not shared with the Ranma project.
  * @module data/sprite-catalog
  */

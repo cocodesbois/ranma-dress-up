@@ -45,15 +45,18 @@ Successfully imported PNGs are removed from `.tmp`; other source folders are
 left untouched. Dry runs and successfully rolled-back imports retain the inputs.
 Use `<prefix>_<category><number>.png` for the same canonical naming as full
 replacement, or `<category-id>__<item-id>.png` to specify an exact item ID.
-Categories must exist in
+Wearable categories must exist in
 `src/data/project-config.json`. Projects may also declare case-insensitive
 historical filename aliases there; the longest alias wins and its trailing
 number is normalized. Explicit names and configured aliases take precedence
 over generic export names. Explicit-form item IDs and basenames remain exact.
+Scene variants can be mixed with wearables using `body002.png` or
+`background002.png`: use lowercase `body` or `background` followed by optional
+ASCII digits. Scene IDs and filenames remain exact.
 
 Choose catalog behavior:
 
-- `--update-catalog` adds items and automatically groups numbered imports only
+- `--update-catalog` adds items and scene variants and automatically groups numbered imports only
   when a configured `triggerCategories` entry is present. Project `defaults`
   fill missing categories only when the referenced existing item matches that
   category. Other numbered groups are reported as skipped.
@@ -66,8 +69,10 @@ Choose catalog behavior:
   Every item selected in a preset must end with an ASCII numeric suffix.
   Non-numbered items may be imported without creating a preset, but cannot be
   selected into one.
-- Without either option, the importer prints item snippets but creates no
-  presets and does not update the catalog.
+- Bodies use shared placement in `bases`, backgrounds enter `backgrounds`, and
+  neither creates presets or thumbnails. Background WebPs retain the full canvas.
+- Without either option, the importer prints snippets but creates no presets
+  and does not update the catalog.
 
 Run a dry run, for example:
 

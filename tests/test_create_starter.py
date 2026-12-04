@@ -243,7 +243,34 @@ class CreateStarterTests(unittest.TestCase):
             self.assertIn("Never copy Ranma artwork", constraints)
 
             artwork_input = destination / ".tmp"
-            shutil.copytree(fixture, artwork_input)
+            artwork_input.mkdir()
+            for name in ("body", "background"):
+                shutil.copy2(
+                    destination / "assets" / "sprites" / f"{name}.png",
+                    artwork_input / f"{name}002.png",
+                )
+            incremental = [sys.executable, "scripts/prepare-sprites.py", ".tmp", "--update-catalog"]
+            scene_dry_run = subprocess.run(
+                incremental + ["--dry-run"], cwd=destination, check=True,
+                capture_output=True, text=True,
+            )
+            self.assertIn("catalog collection -> bases", scene_dry_run.stdout)
+            self.assertIn("catalog collection -> backgrounds", scene_dry_run.stdout)
+            self.assertEqual(
+                (destination / "src" / "data" / "sprite-catalog.ts").read_text(encoding="utf-8"),
+                catalog,
+            )
+            self.assertTrue((artwork_input / "body002.png").exists())
+            subprocess.run(incremental, cwd=destination, check=True, capture_output=True, text=True)
+            updated_catalog = (destination / "src" / "data" / "sprite-catalog.ts").read_text(encoding="utf-8")
+            for name in ("body", "background"):
+                self.assertIn(f'id: "{name}002"', updated_catalog)
+                self.assertTrue((destination / "public" / "images" / "optimized" / f"{name}002.webp").is_file())
+                self.assertFalse((destination / "public" / "images" / "thumbnails" / f"{name}002.png").exists())
+                self.assertFalse((artwork_input / f"{name}002.png").exists())
+            self.assertIn("items: []", updated_catalog)
+            self.assertIn("outfits: []", updated_catalog)
+            shutil.copytree(fixture, artwork_input, dirs_exist_ok=True)
             dry_run = subprocess.run(
                 [sys.executable, "scripts/import-project.py", "--dry-run"],
                 cwd=destination,
