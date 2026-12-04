@@ -775,6 +775,10 @@ button {
     font-size: var(--text-sm);
   }
 
+  .category-tab.has-equipped-item {
+    padding-left: calc(var(--space-2) + var(--text-base) + var(--space-2));
+  }
+
   .item-grid {
     display: flex;
     min-height: 0;
