@@ -56,10 +56,14 @@ ASCII digits. Scene IDs and filenames remain exact.
 
 Choose catalog behavior:
 
-- `--update-catalog` adds items and scene variants and automatically groups numbered imports only
-  when a configured `triggerCategories` entry is present. Project `defaults`
-  fill missing categories only when the referenced existing item matches that
-  category. Other numbered groups are reported as skipped.
+- Project-root `.tmp` imports automatically update the catalog and create
+  outfits from matching numbered wearable suffixes, without additional flags.
+  An empty or omitted `triggerCategories` list groups all numbered wearables.
+  A nonempty list restricts grouping to groups containing one of its categories;
+  other numbered groups are reported as skipped. For other source folders,
+  `--update-catalog` enables catalog updates and the same grouping behavior.
+  Project `defaults` fill missing categories only when the referenced existing
+  item matches that category.
 - Repeat `--outfit ID:CATEGORY=ITEM,...` to supplement a triggered group with
   shared/existing items, replace a configured default, or create a standalone
   numeric preset, or add selections to an existing preset. A conflicting
@@ -71,13 +75,13 @@ Choose catalog behavior:
   selected into one.
 - Bodies use shared placement in `bases`, backgrounds enter `backgrounds`, and
   neither creates presets or thumbnails. Background WebPs retain the full canvas.
-- Without either option, the importer prints snippets but creates no presets
-  and does not update the catalog.
+- For source folders other than project-root `.tmp`, omitting both options
+  prints snippets but creates no presets and does not update the catalog.
 
 Run a dry run, for example:
 
 ```text
-python scripts/prepare-sprites.py .tmp --dry-run --update-catalog
+python scripts/prepare-sprites.py .tmp --dry-run
 ```
 
 Review its item, preset, default/shared selection, skipped-group and output

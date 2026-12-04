@@ -27,7 +27,8 @@ using the sections below.
 
 ## Replace the starter artwork
 
-Copy the **complete** artwork set into the project-root `.tmp` directory:
+Copy the **complete** artwork set into the project-root `.tmp` directory,
+created empty when this project was generated:
 
 - `body.png` and `background.png` are required defaults. Add optional numbered
   variants such as `body002.png` and `background002.png`; the wardrobe offers
@@ -188,13 +189,16 @@ There are two ways to add artwork:
 3. From the project root, run a dry run:
 
 ```powershell
-python scripts/prepare-sprites.py .\.tmp --dry-run --update-catalog
+python scripts/prepare-sprites.py .\.tmp --dry-run
 ```
 
 Review the listed items, scene collections, presets, skipped groups and
-generated files. Item IDs ending in the same ASCII number are grouped into a
-preset only if the group contains a category in `numberedImport.triggerCategories`. The project config
-also defines optional filename aliases and default items. Presets must satisfy
+generated files. Imports from project-root `.tmp` update the catalog automatically.
+Item IDs ending in the same ASCII number are grouped into a preset:
+`xxx_top005.png` and `xxx_shoes005.png` create outfit `005` when `top` and
+`shoes` are declared categories. Numbers are normalized, so `5`, `005` and
+`0005` all refer to outfit `005`. No explicit outfit mapping is needed.
+The project config also defines optional filename aliases and default items. Presets must satisfy
 the project's required and incompatible category rules; preset IDs and all
 selected item IDs must use ASCII digits: preset IDs contain digits only, while
 selected item IDs must end in digits. Items without a numeric suffix can be
@@ -203,10 +207,10 @@ added, but cannot be selected in a preset.
 Configured filename aliases take precedence over generic export names and can
 choose a different item ID prefix.
 
-The untouched starter has no trigger categories. To create presets
-automatically in incremental imports, add a declared category such as `dress` to
-`numberedImport.triggerCategories` in `src/data/project-config.json` before
-the dry run. Choose a category present in each outfit you want grouped.
+The untouched starter has no trigger categories, so every numbered wearable
+group creates a preset. Optionally, set a nonempty
+`numberedImport.triggerCategories` list to restrict grouping to groups containing
+one of those categories; other numbered groups are reported as skipped.
 
 Use `--outfit ID:CATEGORY=ITEM,...` to add existing shared items to a triggered
 group, override configured defaults or create a standalone numeric preset. For
@@ -221,15 +225,16 @@ rejected. Automatic grouping alone never modifies an existing preset.
    without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py .\.tmp --update-catalog
+python scripts/prepare-sprites.py .\.tmp
 ```
 
 The importer adds bodies to `bases` with shared placement and backgrounds to
 `backgrounds`; neither creates presets or thumbnails, and background WebPs
 retain the full canvas. It also generates wearable catalog entries, eligible
-presets, wearable thumbnails, optimized images and the manifest. Without
-`--update-catalog` or `--outfit`, it prints snippets without updating the
-catalog. Review the labels and preset mappings in
+presets, wearable thumbnails, optimized images and the manifest. For a source
+folder other than project-root `.tmp`, add `--update-catalog` to update the
+catalog; without it or `--outfit`, only snippets and assets are generated.
+Review the labels and preset mappings in
 `src/data/sprite-catalog.ts`. New item records are inserted in category
 declaration order and sorted by item ID; existing records must already follow
 that order. If publication fails, preserve any reported `.prepare-sprites-*`

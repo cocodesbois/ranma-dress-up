@@ -136,6 +136,65 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_incremental_tmp_import_creates_outfits_from_export_suffixes_without_flags(self):
+        for triggers in ([], None):
+            with self.subTest(triggers=triggers), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                incoming = create_project(root)
+                for name in ("character_top001.png", "character_shoes001.png"):
+                    write_png(incoming / name)
+                IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+                config_path = root / "src" / "data" / "project-config.json"
+                config = json.loads(config_path.read_text(encoding="utf-8"))
+                if triggers is None:
+                    config.pop("numberedImport")
+                config_path.write_text(json.dumps(config), encoding="utf-8")
+                names = (
+                    "xxx_top005.png", "xxx_shoes0005.png", "xxx_top006.png",
+                    "top__unnumbered.png", "body007.png",
+                )
+                for name in names:
+                    write_png(incoming / name)
+                (incoming / "notes.txt").write_text("keep", encoding="utf-8")
+                before = active_files(root)
+                prepare = IMPORT_PROJECT._load_prepare_parser()
+                with (
+                    patch.multiple(
+                        prepare, ROOT=root, SPRITES_DIR=root / "assets" / "sprites",
+                        CATALOG_PATH=root / "src" / "data" / "sprite-catalog.ts",
+                        PROJECT_CONFIG_PATH=config_path,
+                        OPTIMIZED_DIR=root / "public" / "images" / "optimized",
+                        MANIFEST_PATH=root / "src" / "data" / "sprite-manifest.ts",
+                        THUMBNAILS_DIR=root / "public" / "images" / "thumbnails",
+                    ),
+                    patch.object(sys, "argv", ["prepare-sprites.py", str(incoming), "--dry-run"]),
+                    contextlib.redirect_stdout(StringIO()) as output,
+                    contextlib.redirect_stderr(StringIO()) as errors,
+                ):
+                    self.assertEqual(prepare.main(), 0, errors.getvalue())
+                    self.assertEqual(active_files(root), before)
+                    self.assertIn("numbered group -> preset 005", output.getvalue())
+                    self.assertIn("numbered group -> preset 006", output.getvalue())
+                    sys.argv.remove("--dry-run")
+                    self.assertEqual(prepare.main(), 0, errors.getvalue())
+
+                catalog = (root / "src" / "data" / "sprite-catalog.ts").read_text(encoding="utf-8")
+                items, outfits = prepare._catalog_arrays(catalog)
+                self.assertEqual(prepare._parse_existing_outfit_ids(catalog, outfits),
+                                 ["001", "005", "006"])
+                self.assertEqual(prepare._read_outfit_items(catalog, outfits.records[1]),
+                                 {"shoes": "shoes005", "top": "top005"})
+                self.assertEqual(prepare._read_outfit_items(catalog, outfits.records[2]),
+                                 {"top": "top006"})
+                self.assertIn("unnumbered", [item.id for item in prepare._parse_existing_items(catalog, items)])
+                for name in names:
+                    self.assertFalse((incoming / name).exists())
+                for name in ("top005", "shoes005", "top006", "unnumbered"):
+                    self.assertTrue((root / "public" / "images" / "thumbnails" / f"{name}.png").is_file())
+                    self.assertTrue((root / "public" / "images" / "optimized" / f"{name}.webp").is_file())
+                self.assertEqual((incoming / "notes.txt").read_text(encoding="utf-8"), "keep")
+                self.assertEqual(json.loads(config_path.read_text(encoding="utf-8")), config)
+
     def test_incremental_scene_and_wearable_import_preserves_ownership(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

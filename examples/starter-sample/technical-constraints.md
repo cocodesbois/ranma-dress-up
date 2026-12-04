@@ -36,10 +36,15 @@
 - For additions that should not replace the complete artwork set,
   `scripts/prepare-sprites.py` remains the advanced incremental alternative.
   Wearables require configured categories and use `numberedImport` filename
-  aliases, trigger categories and defaults. Scene variants use `body` or
+  aliases, optional trigger categories and defaults. Project-root `.tmp` imports
+  update the catalog and group wearables with matching numeric suffixes into
+  presets automatically. An empty or omitted trigger list groups all numbered
+  wearables; a nonempty list requires a matching category. Other source folders
+  need `--update-catalog` or `--outfit` for catalog updates.
+  Scene variants use `body` or
   `background` followed by optional ASCII digits, such as `body002.png` and
-  `background002.png`; they need no wardrobe categories. With
-  `--update-catalog`, bodies enter `bases` using shared placement and
+  `background002.png`; they need no wardrobe categories. When updating the
+  catalog, bodies enter `bases` using shared placement and
   backgrounds enter `backgrounds`. They produce no presets or thumbnails, and
   background WebPs retain the full canvas. Incremental imports do not remove
   existing items. Successfully imported PNGs are removed only from project-root

@@ -269,12 +269,15 @@ prefix.
 `<category-id>__<item-id>.png` exports and historical aliases declared by the
 project in `project-config.json`. Explicit names retain the exact ID; aliases
 are compared case-insensitively and normalize their numeric suffix. With
-`--update-catalog` or `--outfit`, numbered items form a preset only if a
-configured trigger category is present. Project defaults fill missing categories
+catalog updates enabled, numbered items form a preset by matching numeric suffixes.
+Imports from project-root `.tmp` enable catalog updates automatically; other
+source folders require `--update-catalog` or `--outfit`. An empty or omitted
+trigger-category list groups all numbered wearables; a nonempty list requires
+a configured trigger category to be present. Project defaults fill missing categories
 if their items exist in those categories; explicit selections can supplement or
 replace those defaults, but cannot contradict a newly imported item. Incomplete
-or incompatible groups fail the same rule checks as the TypeScript catalog. A
-group without a trigger is skipped; a corresponding explicit specification
+or incompatible groups fail the same rule checks as the TypeScript catalog. With
+a nonempty trigger list, a group without a matching category is skipped; a corresponding explicit specification
 remains a standalone preset. Without a catalog update, no preset is created.
 
 Preset IDs contain ASCII digits only; the runtime model and importer reject

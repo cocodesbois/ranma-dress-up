@@ -5,10 +5,11 @@ Usage: python scripts/prepare-sprites.py <source-folder> [--dry-run] [--update-c
 
 Files use "<prefix>_<category><number>.png", "<category-id>__<item-id>.png",
 project-configured historical aliases, or "body[digits].png" and
-"background[digits].png" for scene sprites. When catalog updates are requested,
-numbered imports are grouped into presets only when a configured trigger category
-is present. --outfit supplements
-numbered groups or creates standalone presets. Project categories, aliases,
+"background[digits].png" for scene sprites. Imports from project-root .tmp update
+the catalog automatically; use --update-catalog for other source folders.
+Numbered imports are grouped into presets by suffix. A nonempty triggerCategories
+list restricts grouping to groups containing one of those categories. --outfit
+supplements numbered groups or creates standalone presets. Project categories, aliases,
 triggers, defaults and wardrobe rules are read from project-config.json.
 Successful imports consume PNGs from the project-root .tmp folder only; other
 source folders remain untouched. Dry-run prints the plan without writing files.
@@ -882,7 +883,7 @@ def _numbered_outfit_specs(
     known_items: dict[str, str],
     existing_presets: dict[str, dict[str, str]] | None = None,
 ) -> tuple[list[tuple[str, dict[str, str]]], list[str], list[str]]:
-    """Merge triggered numbered groups with explicit selections and project defaults."""
+    """Group numbered imports, applying optional triggers, explicit selections and defaults."""
     groups: dict[str, list[PlannedImport]] = {}
     for imported in imports:
         if imported.outfit_number is not None:
@@ -906,7 +907,7 @@ def _numbered_outfit_specs(
                     "keep one item per category in this numbered group or change its suffix."
                 )
             grouped_items[imported.category] = imported.item_id
-        if not trigger_categories.intersection(grouped_items):
+        if trigger_categories and not trigger_categories.intersection(grouped_items):
             skipped.append(number)
             continue
 
@@ -1297,7 +1298,7 @@ def _main():
     parser.add_argument(
         "--update-catalog",
         action="store_true",
-        help="Insert items and scene sprites and infer configured numbered presets in the catalog.",
+        help="Update the catalog and infer numbered presets (automatic for project-root .tmp).",
     )
     parser.add_argument(
         "--outfit",
@@ -1345,7 +1346,7 @@ def _main():
             for source_path in source_files:
                 checked_path(ROOT, f".tmp/{source_path.name}")
 
-        update_catalog = args.update_catalog or bool(outfit_specs)
+        update_catalog = temporary_source or args.update_catalog or bool(outfit_specs)
         catalog_text = _read_catalog(CATALOG_PATH)
         items_array, outfits_array = _catalog_arrays(catalog_text)
         existing_items = _parse_existing_items(catalog_text, items_array)

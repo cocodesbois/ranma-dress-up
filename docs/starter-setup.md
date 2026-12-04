@@ -165,7 +165,8 @@ before the first artwork import.
 The generated README contains the starter instructions; it is not duplicated in
 a `docs` folder. The command does not modify or delete user files.
 
-Copy the complete artwork set into the new project's root `.tmp` directory:
+The scaffold creates an empty `.tmp` directory in the new project's root.
+Copy the complete artwork set into it:
 `body.png`, `background.png`, optional numbered variants such as `body002.png`
 and `background002.png`, and optional wearables named
 `<prefix>_<category><number>.png`. Categories are discovered from filenames,
@@ -203,12 +204,16 @@ For additions to an existing catalog that should not replace the complete
 artwork set, use the advanced incremental alternative:
 
 ```powershell
-python scripts/prepare-sprites.py .\.tmp --dry-run --update-catalog
-python scripts/prepare-sprites.py .\.tmp --update-catalog
+python scripts/prepare-sprites.py .\.tmp --dry-run
+python scripts/prepare-sprites.py .\.tmp
 ```
 
 Incremental imports require configured categories and use filename aliases,
-triggers and defaults. They leave existing items in place and remove successfully
+optional triggers and defaults. Project-root `.tmp` imports update the catalog
+automatically and group wearables by numeric suffix: `xxx_top005.png` creates
+outfit `005` when `top` is a declared category. Empty or omitted trigger
+categories group all numbered wearables; a nonempty list restricts grouping to
+matching categories. They leave existing items in place and remove successfully
 imported PNGs only when the source is project-root `.tmp`. An explicit
 `--outfit` can add selections to an existing preset without replacing existing
 selections; automatic grouping alone cannot change it. The scaffold's

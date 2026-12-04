@@ -175,6 +175,7 @@ def create_starter(destination: Path) -> Path:
     try:
         _copy_shared_files(staging)
         _copy_sample(staging)
+        (staging / ".tmp").mkdir()
         _generate_starter_assets(staging)
         _rename_package(staging)
         staging.rename(destination)

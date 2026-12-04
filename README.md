@@ -110,7 +110,7 @@ Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 
 When you receive new Photoshop exports, follow this sequence from the repository root.
 
-1. Copy the new PNG exports to a staging folder and keep a separate backup.
+1. Copy the new PNG exports to project-root `.tmp` and keep a separate backup.
    Successfully imported PNGs are removed only when the folder is the
    project-root `.tmp`; other source folders are left untouched. Name files
    `<category-id>__<item-id>.png`, using a declared category and a unique
@@ -126,13 +126,20 @@ When you receive new Photoshop exports, follow this sequence from the repository
 2. Run a dry run first:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
+python scripts/prepare-sprites.py .\.tmp --dry-run
 ```
 
-      - With catalog updates enabled, trailing ASCII digits on an item ID group
-        new items by outfit number (`top028` and `pants28` both map to `028`).
+      - Imports from project-root `.tmp` update the catalog automatically.
+        For another source folder, add `--update-catalog` to enable this behavior.
+        Trailing ASCII digits group new items by outfit number
+        (`top028` and `pants28` both map to `028`).
         Numbers are zero-normalized and padded to at least three digits; large
-        values have no integer-size limit. Ranma creates groups only when a new
+        values have no integer-size limit. With no configured trigger categories,
+        every numbered wearable group creates a preset: `xxx_top005.png` and
+        `xxx_shoes005.png` create outfit `005` in a project declaring `top`
+        and `shoes` categories. A nonempty `numberedImport.triggerCategories`
+        list restricts grouping to groups containing one of those categories.
+        Ranma creates groups only when a new
         clothing item is present and fills missing hair with the configured
         existing `hair001` item. A new item takes precedence over that default.
       - Projects own their filename aliases, trigger categories and defaults in
@@ -151,8 +158,8 @@ python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
         eligible numbered presets. Bodies enter `bases` with shared placement;
         backgrounds enter `backgrounds`. Scene variants do not create presets
         or thumbnails. Background WebPs retain the full document canvas.
-        Without either option, the importer prints snippets but does not update
-        the catalog or create presets.
+        For source folders other than project-root `.tmp`, omitting both options
+        prints snippets without updating the catalog or creating presets.
       - The dry run lists item, preset, default/shared selection, skipped-group
         and generated-output plans without writing files. It rejects invalid
         names and aliases, case-insensitive path collisions, invalid or
@@ -162,7 +169,7 @@ python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
 3. If the dry run looks correct, run the same command without `--dry-run`:
 
 ```powershell
-python scripts/prepare-sprites.py <folder> --update-catalog
+python scripts/prepare-sprites.py .\.tmp
 ```
 
       The importer stages catalog, thumbnail, optimized sprite and manifest

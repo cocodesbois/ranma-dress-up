@@ -69,15 +69,18 @@ Use this file as the source of truth for data and behavior constraints when chan
    case-insensitive, select the longest alias, and normalize trailing ASCII
    digits to at least three digits without integer conversion. Project-owned
    `numberedImport.filenameAliases`, `triggerCategories` and `defaults` control
-   grouping; only newly imported numbered groups containing a trigger category
-   become presets. New selections override defaults; `--outfit` selections may
+   grouping. An empty or omitted trigger list groups every newly imported numbered
+   wearable group into a preset; a nonempty list requires a matching category.
+   Project-root `.tmp` imports update the catalog automatically; other source
+   folders require `--update-catalog` or `--outfit`.
+   New selections override defaults; `--outfit` selections may
    replace defaults or add shared existing items, but cannot conflict with a
    new item or existing preset selection in the same category. Explicit
    `--outfit` can add selections to an existing preset; automatic grouping
    alone cannot modify one. Skipped groups stay separate from standalone
    explicit presets. Both paths validate item categories, required categories
-   and groups, and incompatible categories. The no-catalog-update mode prints
-   item snippets and creates no presets.
+   and groups, and incompatible categories. For other source folders,
+   the no-catalog-update mode prints item snippets and creates no presets.
 
    The importer preserves source pixels and removes successfully imported PNGs
    only when the source is project-root `.tmp`; other inputs remain untouched. It
