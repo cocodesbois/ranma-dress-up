@@ -35,9 +35,15 @@
   recovery or verification is complete.
 - For additions that should not replace the complete artwork set,
   `scripts/prepare-sprites.py` remains the advanced incremental alternative.
-  It requires configured categories and uses `numberedImport` filename
-  aliases, trigger categories and defaults; it does not remove existing items.
-  Successfully imported PNGs are removed only from project-root `.tmp`.
+  Wearables require configured categories and use `numberedImport` filename
+  aliases, trigger categories and defaults. Scene variants use `body` or
+  `background` followed by optional ASCII digits, such as `body002.png` and
+  `background002.png`; they need no wardrobe categories. With
+  `--update-catalog`, bodies enter `bases` using shared placement and
+  backgrounds enter `backgrounds`. They produce no presets or thumbnails, and
+  background WebPs retain the full canvas. Incremental imports do not remove
+  existing items. Successfully imported PNGs are removed only from project-root
+  `.tmp`.
 - Choose a built-in palette with `appearance.paletteId`; its colors are
   compiled into the page and are not changed by visitors at runtime.
 - Keep PWA metadata in `pwa`, separately from the page palette.

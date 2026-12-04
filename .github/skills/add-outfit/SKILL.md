@@ -45,7 +45,7 @@ Successfully imported PNGs are removed from `.tmp`; other source folders are
 left untouched. Dry runs and successfully rolled-back imports retain the inputs.
 Use `<prefix>_<category><number>.png` for the same canonical naming as full
 replacement, or `<category-id>__<item-id>.png` to specify an exact item ID.
-Categories must exist in
+Wearable categories must exist in
 `src/data/project-config.json`. Projects may also declare case-insensitive
 historical filename aliases there; the longest alias wins and its trailing
 number is normalized. Explicit names and configured aliases take precedence

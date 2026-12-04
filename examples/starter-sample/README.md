@@ -167,30 +167,33 @@ There are two ways to add artwork:
   [Replace the starter artwork](#replace-the-starter-artwork). Files omitted
   from `.tmp` are removed from the active artwork set.
 - **Add incrementally:** use the steps below to add new items to an existing
-  catalog without removing its current items. This requires categories already
-  declared in `src/data/project-config.json`.
+  catalog without removing its current items. Wearables require categories
+  already declared in `src/data/project-config.json`; scene variants do not.
 
 ### Add a new outfit manually (end-to-end)
 
-1. Export each new wearable as a separate nontransparent PNG on the same canvas
+1. Export each new layer as a separate nontransparent PNG on the same canvas
    and pose as the existing artwork. Copy the exports to project-root `.tmp`
    and keep a separate backup. Successfully imported `.tmp` PNGs are removed;
    dry runs and imports rolled back successfully leave them in place. If you
    use another staging folder instead, the importer leaves its files untouched.
-2. Name each file `<prefix>_<category><number>.png`, using a declared
+2. Name each wearable `<prefix>_<category><number>.png`, using a declared
    category. For example, `anything_dress002.png` becomes `dress002.png`.
    Incremental imports do not discover new categories. Alternatively, use
    `<category-id>__<item-id>.png`, such as `dress__dress002.png`, to specify an
-   exact, unique lowercase item ID.
+   exact, unique lowercase item ID. Name scene variants `body002.png` or
+   `background002.png`: use lowercase `body` or `background` followed by
+   optional ASCII digits. Their filenames and IDs remain exact. Scene variants
+   can be imported alone, even with an empty wardrobe, or with wearables.
 3. From the project root, run a dry run:
 
 ```powershell
 python scripts/prepare-sprites.py .\.tmp --dry-run --update-catalog
 ```
 
-Review the listed items, presets, skipped groups and generated files. Item IDs
-ending in the same ASCII number are grouped into a preset only if the group
-contains a category in `numberedImport.triggerCategories`. The project config
+Review the listed items, scene collections, presets, skipped groups and
+generated files. Item IDs ending in the same ASCII number are grouped into a
+preset only if the group contains a category in `numberedImport.triggerCategories`. The project config
 also defines optional filename aliases and default items. Presets must satisfy
 the project's required and incompatible category rules; preset IDs and all
 selected item IDs must use ASCII digits: preset IDs contain digits only, while
@@ -221,8 +224,12 @@ rejected. Automatic grouping alone never modifies an existing preset.
 python scripts/prepare-sprites.py .\.tmp --update-catalog
 ```
 
-The importer generates catalog entries, presets, thumbnails, optimized images
-and the manifest. Review the labels and preset mappings in
+The importer adds bodies to `bases` with shared placement and backgrounds to
+`backgrounds`; neither creates presets or thumbnails, and background WebPs
+retain the full canvas. It also generates wearable catalog entries, eligible
+presets, wearable thumbnails, optimized images and the manifest. Without
+`--update-catalog` or `--outfit`, it prints snippets without updating the
+catalog. Review the labels and preset mappings in
 `src/data/sprite-catalog.ts`. New item records are inserted in category
 declaration order and sorted by item ID; existing records must already follow
 that order. If publication fails, preserve any reported `.prepare-sprites-*`
