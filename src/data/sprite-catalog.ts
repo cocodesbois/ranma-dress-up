@@ -19,15 +19,26 @@ import type { Catalog } from "../types";
 import projectConfig from "./project-config.json";
 
 const catalog: Catalog = {
-  background: {
-    source: "assets/sprites/background.png",
-  },
-  base: {
-    id: "body",
-    label: "Ranma",
-    source: "assets/sprites/body.png",
-    placement: sharedSpritePlacement,
-  },
+  backgrounds: [
+    {
+      id: "background",
+      label: "Background",
+      source: "assets/sprites/background.png",
+    },
+    {
+      id: "background002",
+      label: "Background 2",
+      source: "assets/sprites/background002.png",
+    },
+  ],
+  bases: [
+    {
+      id: "body",
+      label: "Ranma",
+      source: "assets/sprites/body.png",
+      placement: sharedSpritePlacement,
+    },
+  ],
   categories: projectConfig.categories,
   requiredCategories: projectConfig.requiredCategories,
   requiredCategoryGroups: projectConfig.requiredCategoryGroups,

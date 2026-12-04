@@ -90,7 +90,8 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 8. For starter projects, `npm run import:project -- --dry-run` is the primary
    artwork workflow and plans a complete replacement:
-   it reads `.tmp/body.png`, `.tmp/background.png` and optional
+   it reads `.tmp/body.png`, `.tmp/background.png`, optional numbered scene
+   variants such as `.tmp/body002.png` and `.tmp/background002.png`, and optional
    `<prefix>_<category><number>.png` or `<category-id>__<item-id>.png`
    wearable files, discovers categories and
    groups from filenames, and prints a read-only replacement plan.
@@ -122,7 +123,7 @@ Use this file as the source of truth for data and behavior constraints when chan
 
 ## Preview geometry (`src/render/canvas-renderer.ts`)
 
-1. The canvas shows the whole Photoshop document. Its drawing units are `catalog.base.placement.scale` times document pixels, with the document's top-left corner at (0, 0); the aspect ratio comes from `manifest.document`.
+1. The canvas shows the whole Photoshop document. Its drawing units are `catalog.bases[0].placement.scale` times document pixels, with the document's top-left corner at (0, 0); the aspect ratio comes from `manifest.document`.
 2. An item is drawn at `placement.x - placement.regX * scale + sprite.x * scale - origin`, where `sprite.x` is the crop offset from the manifest and `origin` derives from the base placement. Items are expected to use the shared placement; a different placement shifts only that item.
 3. Project composition in `src/data/project-config.json` may define a floor shadow in
    document pixels or omit it. The scene configuration validates finite
@@ -146,6 +147,9 @@ Use this file as the source of truth for data and behavior constraints when chan
    - `gloves` and `bracelets` clear each other
    - `aprons` has no exclusions and can be selected or removed independently
 3. A category whose images only partly load still shows the loaded items, plus an alert with a "Try again" button for the others. Items whose sprite is not loaded are never offered, because they could not be drawn. Only the scene, the base character and the current look are required at startup.
+   The first body and background are the defaults. Selecting another waits for
+   its image to load; a failure leaves the current selection intact. Presets
+   preserve these selections and Reset restores the defaults.
 4. `catalog.categories` defines wardrobe display order. The ordered composition
    in `src/data/project-config.json` defines the Ranma draw order:
    `bras → slips → tights → bodysuits → pants → tops → gloves → jumpsuits → shoes → dresses → aprons → hair → hats → glasses → necklace → bracelets → accessories`.

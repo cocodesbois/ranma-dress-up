@@ -26,6 +26,7 @@ export function createCanvasRenderer({
   composition,
   getSprite,
   getOutfit,
+  getScene,
   isPreviewReady,
 }: {
   preview: HTMLCanvasElement;
@@ -34,6 +35,7 @@ export function createCanvasRenderer({
   composition: ProjectData["composition"];
   getSprite: (item: { source: string }) => Sprite | undefined;
   getOutfit: () => Readonly<Look>;
+  getScene: () => Readonly<{ base: string; background: string }>;
   isPreviewReady: () => boolean;
 }) {
   // Width in pixels of the image saved by the download button, whatever the screen.
@@ -53,11 +55,13 @@ export function createCanvasRenderer({
   const rootStyle = preview.ownerDocument.documentElement.style;
   rootStyle.setProperty("--document-ratio", String(documentWidth / documentHeight));
   rootStyle.setProperty("--document-aspect-ratio", `${documentWidth} / ${documentHeight}`);
-  const stageScale = catalog.base.placement.scale;
+  const defaultBase = catalog.bases[0];
+  if (!defaultBase) throw new Error("The catalog must contain at least one body.");
+  const stageScale = defaultBase.placement.scale;
   const previewWidth = documentWidth * stageScale;
   const previewHeight = documentHeight * stageScale;
-  const originX = catalog.base.placement.x - catalog.base.placement.regX * stageScale;
-  const originY = catalog.base.placement.y - catalog.base.placement.regY * stageScale;
+  const originX = defaultBase.placement.x - defaultBase.placement.regX * stageScale;
+  const originY = defaultBase.placement.y - defaultBase.placement.regY * stageScale;
   const itemsById = new Map(catalog.items.map((item) => [item.id, item]));
   let lastPreviewSize: { width: number; height: number; pixelRatio: number } | undefined;
   let watchingDevicePixelRatio = false;
@@ -82,7 +86,10 @@ export function createCanvasRenderer({
   }
 
   function drawBackground(context: CanvasRenderingContext2D) {
-    context.drawImage(requireSprite(catalog.background).image, 0, 0, previewWidth, previewHeight);
+    const id = getScene().background;
+    const background = catalog.backgrounds.find((entry) => entry.id === id);
+    if (!background) throw new Error(`Unknown background: ${id}.`);
+    context.drawImage(requireSprite(background).image, 0, 0, previewWidth, previewHeight);
   }
 
   function drawCategory(
@@ -138,7 +145,10 @@ export function createCanvasRenderer({
     const hairPosition = hair?.hairPosition ?? "back";
     for (const layer of composition.layers) {
       if (layer.type === "base") {
-        drawItem(context, catalog.base);
+        const id = getScene().base;
+        const base = catalog.bases.find((entry) => entry.id === id);
+        if (!base) throw new Error(`Unknown body: ${id}.`);
+        drawItem(context, base);
         if (hairPosition === "back") {
           drawCategory(context, outfit, "hair");
         }

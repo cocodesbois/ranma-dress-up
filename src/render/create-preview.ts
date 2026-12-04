@@ -54,6 +54,7 @@ export function createPreview({
     composition,
     getSprite,
     getOutfit: () => appState.getOutfit(),
+    getScene: () => appState.state.scene,
     isPreviewReady: () => appState.isPreviewReady(),
   });
   const controller = createOutfitController({

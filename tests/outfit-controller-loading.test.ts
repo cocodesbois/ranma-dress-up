@@ -4,7 +4,7 @@ import catalog from "../src/data/sprite-catalog";
 import * as catalogModel from "../src/core/catalog-model";
 import { createStore } from "../src/core/state-store";
 import { createOutfitController } from "../src/ui/outfit-controller";
-import type { OutfitPreset } from "../src/types";
+import type { Catalog, OutfitPreset } from "../src/types";
 import { required } from "./fixtures";
 
 const outfitPresets = catalogModel.createOutfitPresets(catalog);
@@ -28,9 +28,11 @@ function deferred() {
 function setup({
   failing = new Set<string>(),
   presets = outfitPresets,
+  sceneCatalog = catalog,
 }: {
   failing?: Set<string>;
   presets?: OutfitPreset[];
+  sceneCatalog?: Catalog;
 } = {}) {
   const loaded = new Set<string>();
   const sprite = {
@@ -69,7 +71,7 @@ function setup({
   };
   const onError = vi.fn<(error: unknown) => void>();
   const controller = createOutfitController({
-    catalog,
+    catalog: sceneCatalog,
     catalogModel,
     outfitPresets: presets,
     defaultOutfit,
@@ -229,6 +231,63 @@ describe("starting the app", () => {
     expect(console.error).toHaveBeenCalledOnce();
   });
 
+  describe("scene selection", () => {
+    const sceneCatalog: Catalog = {
+      ...catalog,
+      bases: [
+        ...catalog.bases,
+        { ...catalog.bases[0], id: "body2", label: "Body 2", source: "body2.png" },
+      ],
+      backgrounds: [
+        ...catalog.backgrounds,
+        { id: "background2", label: "Background 2", source: "background2.png" },
+      ],
+    };
+
+    it("loads each selection, preserves it across presets and restores defaults on Reset", async () => {
+      const { controller, appState, canvasRenderer } = setup({ sceneCatalog });
+      await controller.selectSceneItem("base", "body2");
+      await controller.selectSceneItem("background", "background2");
+      expect(appState.state.scene).toEqual({ base: "body2", background: "background2" });
+      controller.selectOutfitById(required(outfitPresets[1]).id);
+      await Promise.resolve();
+      expect(appState.state.scene).toEqual({ base: "body2", background: "background2" });
+      controller.resetOutfit();
+      expect(appState.state.scene).toEqual({
+        base: catalog.bases[0].id,
+        background: catalog.backgrounds[0].id,
+      });
+      expect(canvasRenderer.drawOutfit).toHaveBeenCalled();
+    });
+
+    it("retains the current scene on failure and ignores a pending load after Reset", async () => {
+      const failing = new Set(["body2.png"]);
+      const { controller, appState, imageLoader, onError } = setup({ sceneCatalog, failing });
+      await controller.selectSceneItem("base", "body2");
+      expect(appState.state.scene.base).toBe(catalog.bases[0].id);
+      expect(onError).toHaveBeenCalledOnce();
+
+      const slow = deferred();
+      imageLoader.loadImage.mockImplementation(() => slow.promise);
+      const pending = controller.selectSceneItem("background", "background2");
+      controller.resetOutfit();
+      slow.resolve(document.createElement("img"));
+      await pending;
+      expect(appState.state.scene.background).toBe(catalog.backgrounds[0].id);
+    });
+
+    it("ignores an older selection that resolves after a newer selection", async () => {
+      const { controller, appState, imageLoader } = setup({ sceneCatalog });
+      const slow = deferred();
+      imageLoader.loadImage.mockImplementation(() => slow.promise);
+      const pending = controller.selectSceneItem("base", "body2");
+      await controller.selectSceneItem("base", catalog.bases[0].id);
+      slow.resolve(document.createElement("img"));
+      await pending;
+      expect(appState.state.scene.base).toBe(catalog.bases[0].id);
+    });
+  });
+
   it("loads the scene, the base and the current look before showing anything", async () => {
     const { controller, imageLoader } = setup();
     await controller.startApp();
@@ -237,7 +296,11 @@ describe("starting the app", () => {
       .filter(({ category, id }) => defaultOutfit[category] === id)
       .map(({ source }) => source);
     expect(loaded).toEqual(
-      expect.arrayContaining([catalog.background.source, catalog.base.source, ...currentLook]),
+      expect.arrayContaining([
+        catalog.backgrounds[0].source,
+        catalog.bases[0].source,
+        ...currentLook,
+      ]),
     );
     expect(new Set(loaded).size).toBe(loaded.length);
   });

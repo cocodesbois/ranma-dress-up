@@ -88,6 +88,15 @@ python scripts/generate-icons.py
 
 The Photoshop exports live in `assets/sprites/` as PNGs, all with the same canvas size (the Photoshop document, currently 6643 x 6507 px). They are the source of truth and are never modified by the tooling. The app does not load them directly: it loads the optimized WebP equivalents from `images/optimized/` at runtime (generated under `public/images/optimized/`, see [Optimized sprites](#optimized-sprites-webp)), loading each wardrobe category only when it is opened. The preview shows the whole `background.png` scene, uncropped, with every sprite at its original position on it. Item cards use pre-generated thumbnail images from `images/thumbnails/` at runtime (generated under `public/images/thumbnails/`) and fall back to runtime crop rendering only when a thumbnail file is missing.
 
+The catalog's `bases` and `backgrounds` arrays may contain multiple scene
+variants; the first of each is the default. Add source PNGs on the same document
+canvas, add their IDs, labels and sources to those arrays (and placement for
+bodies), then regenerate optimized sprites and the manifest. Background
+filenames start with `background` so they remain full-frame. The wardrobe
+offers selectors when multiple variants exist; presets preserve the selection
+and Reset returns to the defaults. For complete starter imports, name numbered
+variants `body002.png`, `background002.png`, etc.
+
 Project identity, deployment metadata, categories, wardrobe rules and startup
 defaults live in `src/data/project-config.json`, which is shared by the app,
 Vite and sprite tooling.

@@ -29,7 +29,9 @@ using the sections below.
 
 Copy the **complete** artwork set into the project-root `.tmp` directory:
 
-- Exactly one `body.png` and one `background.png`.
+- `body.png` and `background.png` are required defaults. Add optional numbered
+  variants such as `body002.png` and `background002.png`; the wardrobe offers
+  a selector when more than one exists.
 - Zero or more wearables named `<prefix>_<category><number>.png`, such as
   `character_top001.png`, `character_pants001.png`, and
   `character_cape001.png`. Category IDs are discovered from the names, so

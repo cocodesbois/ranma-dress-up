@@ -22,6 +22,7 @@ const {
   removeActiveCategoryItem,
   selectOutfitById,
   selectAdjacentOutfit,
+  selectSceneItem,
 } = useAppPreview(props.services);
 const faviconUrl = `${import.meta.env.BASE_URL}favicon.svg`;
 
@@ -39,7 +40,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="page-shell">
+  <div
+    class="page-shell"
+    :class="{ 'has-scene-selectors': catalog.bases.length > 1 || catalog.backgrounds.length > 1 }"
+  >
     <header class="site-header">
       <a
         class="brand"
@@ -132,6 +136,7 @@ onUnmounted(() => {
         @none-select="removeActiveCategoryItem"
         @preset-select="selectOutfitById"
         @adjacent-select="selectAdjacentOutfit"
+        @scene-select="selectSceneItem"
       />
     </main>
   </div>

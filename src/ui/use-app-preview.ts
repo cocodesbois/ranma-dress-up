@@ -110,5 +110,7 @@ export function useAppPreview(services: AppServices) {
       withController((controller) => controller.selectOutfitById(id)),
     selectAdjacentOutfit: (step: number) =>
       withController((controller) => controller.selectAdjacentOutfit(step)),
+    selectSceneItem: (kind: "base" | "background", id: string) =>
+      withController((controller) => void controller.selectSceneItem(kind, id)),
   };
 }

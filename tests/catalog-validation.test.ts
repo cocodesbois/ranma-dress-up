@@ -32,8 +32,10 @@ function createFixture() {
   const hair = sourceItem("hair001", "hair");
   const top = sourceItem("top001", "tops");
   const testCatalog: Catalog = {
-    background: { source: "assets/sprites/background.png" },
-    base: { ...layer("body"), source: "assets/sprites/body.png" },
+    backgrounds: [
+      { id: "background", label: "Background", source: "assets/sprites/background.png" },
+    ],
+    bases: [{ ...layer("body"), source: "assets/sprites/body.png" }],
     categories: [
       { id: "tops", label: "Tops" },
       { id: "hair", label: "Hair" },
@@ -81,6 +83,18 @@ function validate(fixture = createFixture()) {
 }
 
 describe("catalog validation", () => {
+  it("rejects missing and duplicate scene options", () => {
+    const fixture = createFixture();
+    fixture.catalog.bases = [];
+    fixture.catalog.backgrounds.push(fixture.catalog.backgrounds[0]);
+    expect(validate(fixture).errors).toEqual(
+      expect.arrayContaining([
+        "The catalog must contain at least one body.",
+        "Background ID is missing or duplicated: background",
+      ]),
+    );
+  });
+
   it("uses the shared project configuration for category and wardrobe rules", () => {
     expect(catalog.categories).toEqual(projectConfig.categories);
     expect(catalog.requiredCategories).toEqual(projectConfig.requiredCategories);

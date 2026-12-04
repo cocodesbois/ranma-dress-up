@@ -1232,7 +1232,7 @@ def _read_ownership_state():
             raise RuntimeError(f"{state_path}: invalid ownership hash for {relative}.")
         if digest(checked_path(ROOT, relative)) != expected:
             raise RuntimeError(f"{relative}: workflow-owned artwork changed externally; restore it before importing.")
-    _, _, _, _, active_assets, _, _ = project_import._read_previous_state(ROOT)
+    _, _, _, _, active_assets, _, _, _ = project_import._read_previous_state(ROOT)
     if not set(active_assets).issubset(owned):
         raise RuntimeError(
             "Active assets differ from recorded workflow ownership; restore the pre-incremental "

@@ -41,7 +41,7 @@ describe("independent starter sample", () => {
           .map((layer) => layer.category)
           .sort(),
       ).toEqual(["dress", "hair", "shoes"]);
-      expect(catalog.base.id).toBe("body");
+      expect(catalog.bases[0].id).toBe("body");
       expect(spriteManifest.document).toEqual({ width: 1024, height: 1536 });
       const itemIds = catalog.items.map(({ id }) => id);
       expect(itemIds).toEqual(expect.arrayContaining(["dress001", "hair001", "shoes001"]));

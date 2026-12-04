@@ -303,6 +303,24 @@ button {
   margin-bottom: var(--space-4);
 }
 
+.scene-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.scene-selectors label {
+  display: grid;
+  flex: 1 1 8rem;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.scene-selectors select {
+  width: 100%;
+}
+
 .outfit-select-row .outfit-select {
   flex: 1 1 auto;
   min-width: 0;
@@ -510,6 +528,10 @@ button {
     contain: size;
   }
 
+  .wardrobe-panel.has-scene-selectors {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  }
+
   .item-grid {
     grid-auto-rows: max-content;
     align-content: start;
@@ -601,6 +623,14 @@ button {
     --wardrobe-height: min(390px, 55dvh);
   }
 
+  .page-shell.has-scene-selectors {
+    --wardrobe-height: min(330px, 55dvh);
+  }
+
+  body.wardrobe-expanded .page-shell.has-scene-selectors {
+    --wardrobe-height: min(460px, 65dvh);
+  }
+
   .wardrobe-trigger {
     position: fixed;
     z-index: var(--layer-trigger);
@@ -618,6 +648,10 @@ button {
 
   body.wardrobe-open .wardrobe-trigger {
     visibility: hidden;
+  }
+
+  .wardrobe-panel.has-scene-selectors {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
   }
 
   .wardrobe-close {
@@ -741,6 +775,10 @@ button {
     font-size: var(--text-sm);
   }
 
+  .category-tab.has-equipped-item {
+    padding-left: calc(var(--space-2) + var(--text-base) + var(--space-2));
+  }
+
   .item-grid {
     display: flex;
     min-height: 0;
@@ -821,10 +859,22 @@ button {
     --wardrobe-height: min(390px, 60dvh);
   }
 
+  .page-shell.has-scene-selectors {
+    --wardrobe-height: min(310px, 70dvh);
+  }
+
+  body.wardrobe-expanded .page-shell.has-scene-selectors {
+    --wardrobe-height: min(390px, 75dvh);
+  }
+
   .wardrobe-panel {
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     grid-template-rows: auto auto minmax(0, 1fr);
     column-gap: var(--space-4);
+  }
+
+  .wardrobe-panel.has-scene-selectors {
+    grid-template-rows: auto auto auto minmax(0, 1fr);
   }
 
   .wardrobe-heading {
@@ -836,6 +886,7 @@ button {
   }
 
   .category-tabs,
+  .scene-selectors,
   .item-grid {
     grid-column: 1 / -1;
   }

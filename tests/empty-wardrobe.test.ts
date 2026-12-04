@@ -11,8 +11,8 @@ import { layer, manifest } from "./fixtures";
 function emptyProject(): ProjectData {
   return {
     catalog: {
-      background: { source: "background.png" },
-      base: { ...layer("body"), source: "body.png" },
+      backgrounds: [{ id: "background", label: "Background", source: "background.png" }],
+      bases: [{ ...layer("body"), source: "body.png" }],
       categories: [],
       items: [],
       outfits: [],
