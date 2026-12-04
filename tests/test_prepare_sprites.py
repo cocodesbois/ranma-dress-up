@@ -867,9 +867,11 @@ class PrepareSpritesTest(unittest.TestCase):
                 original.write_bytes(b"original sprite pixels")
                 (source / "notes.txt").write_text("keep", encoding="utf-8")
                 config = root / "project-config.json"
-                write_project_config(config, {
+                project_config = write_project_config(config, {
                     "filenameAliases": [], "triggerCategories": ["capes"], "defaults": {},
                 })
+                project_config["requiredCategories"] = []
+                config.write_text(json.dumps(project_config), encoding="utf-8")
                 catalog = root / "sprite-catalog.ts"
                 catalog.write_text(
                     "const catalog: Catalog = { items: [], outfits: [] };", encoding="utf-8"

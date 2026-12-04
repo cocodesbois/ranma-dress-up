@@ -222,7 +222,7 @@ class CreateStarterTests(unittest.TestCase):
             self.assertIn("Artwork replacement does not rename the app", readme)
             self.assertIn("### Add a new outfit manually (end-to-end)", readme)
             self.assertIn("dress__dress002.png", readme)
-            self.assertIn("python scripts/prepare-sprites.py .\\.tmp --dry-run --update-catalog", readme)
+            self.assertIn("python scripts/prepare-sprites.py .\\.tmp --dry-run", readme)
             self.assertIn("refill `.tmp`", readme)
             self.assertIn("starter has no trigger categories", readme)
             self.assertIn("--reconcile-ownership", readme)
