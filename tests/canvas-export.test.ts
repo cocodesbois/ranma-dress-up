@@ -80,11 +80,18 @@ function setup({
       hairPosition: "front" as HairPosition,
     },
   ];
+  const scene = { base: "body", background: "background" };
   const renderer = createCanvasRenderer({
     preview,
     catalog: {
-      background: { source: "background.png" },
-      base: { ...layer("body"), source: "body.png", placement },
+      backgrounds: [
+        { id: "background", label: "Background", source: "background.png" },
+        { id: "background2", label: "Background 2", source: "background2.png" },
+      ],
+      bases: [
+        { ...layer("body"), source: "body.png", placement },
+        { ...layer("body2"), source: "body2.png", placement },
+      ],
       categories: [],
       outfits: [],
       items,
@@ -113,6 +120,7 @@ function setup({
       scale,
     }),
     getOutfit: () => ({ tops: "top-item", hair: "hair-item" }),
+    getScene: () => scene,
     isPreviewReady: () => true,
   });
   return {
@@ -121,6 +129,7 @@ function setup({
     previewContext,
     exports,
     createElement,
+    scene,
     setHairPosition: (position: HairPosition) => {
       items[1].hairPosition = position;
     },
@@ -135,6 +144,19 @@ afterEach(() => {
 });
 
 describe("fixed-size export", () => {
+  it("uses the selected scene in both preview and exported image", async () => {
+    const { renderer, previewContext, exports, scene } = setup();
+    scene.base = "body2";
+    scene.background = "background2";
+    renderer.drawOutfit();
+    await renderer.exportPreview();
+    for (const context of [previewContext, exports[0].context]) {
+      expect(
+        context.drawImage.mock.calls.slice(0, 2).map(([image]) => (image as HTMLImageElement).src),
+      ).toEqual(["background2.png", "body2.png"]);
+    }
+  });
+
   it("does not redraw when a resize notification leaves the backing size unchanged", () => {
     const { renderer, preview, previewContext } = setup();
     vi.spyOn(preview, "getBoundingClientRect").mockReturnValue({

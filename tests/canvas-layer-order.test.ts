@@ -62,8 +62,8 @@ function setup() {
   const renderer = createCanvasRenderer({
     preview,
     catalog: {
-      background: { source: "background.png" },
-      base: { ...layer("body"), source: "body.png", placement },
+      backgrounds: [{ id: "background", label: "Background", source: "background.png" }],
+      bases: [{ ...layer("body"), source: "body.png", placement }],
       items,
       categories: [],
       outfits: [],
@@ -79,6 +79,7 @@ function setup() {
       scale: 0.5,
     }),
     getOutfit: () => outfit,
+    getScene: () => ({ base: "body", background: "background" }),
     isPreviewReady: () => true,
   });
   const drawnImages = () =>

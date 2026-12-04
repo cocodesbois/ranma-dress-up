@@ -83,13 +83,13 @@ def create_project(root):
     (data / "sprite-catalog.ts").write_text(
         """const sharedSpritePlacement = { x: 0, y: 0, scale: 1, regX: 0, regY: 0 };
 const catalog: Catalog = {
-  background: { source: "assets/sprites/background.png" },
-  base: {
+  backgrounds: [{ id: "background", label: "Background", source: "assets/sprites/background.png" }],
+  bases: [{
     id: "body",
     label: "Sample",
     source: "assets/sprites/body.png",
     placement: sharedSpritePlacement
-  },
+  }],
   items: [
     {
       id: "sample001",
@@ -136,6 +136,25 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_multiple_scene_variants_are_published_and_preserved_on_replacement(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            for name in ("body002.png", "background002.png"):
+                write_png(incoming / name)
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual([entry["id"] for entry in plan["catalog"]["bases"]], ["body", "body002"])
+            self.assertEqual([entry["id"] for entry in plan["catalog"]["backgrounds"]],
+                             ["background", "background002"])
+            IMPORT_PROJECT.apply_plan(plan, root)
+            self.assertTrue((root / "public" / "images" / "optimized" / "body002.webp").exists())
+            self.assertTrue((root / "public" / "images" / "optimized" / "background002.webp").exists())
+            for name in ("body.png", "background.png", "body002.png", "background002.png"):
+                write_png(incoming / name)
+            replacement = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(len(replacement["catalog"]["bases"]), 2)
+            self.assertEqual(len(replacement["catalog"]["backgrounds"]), 2)
+
     def test_replacement_preserves_shared_placement_and_explicit_overrides(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -156,7 +175,7 @@ class ImportProjectTests(unittest.TestCase):
             fields, _ = parser._parse_catalog_object(
                 source, parser._skip_catalog_trivia(source, declaration)
             )
-            base_fields, _ = parser._parse_catalog_object(source, fields["base"][0])
+            base_fields = parser._parse_catalog_array(source, fields["bases"][0]).records[0][2]
             self.assertEqual(base_fields["placement"][2], "sharedSpritePlacement")
 
             record = next(
@@ -217,7 +236,7 @@ class ImportProjectTests(unittest.TestCase):
             root = Path(temporary)
             create_project(root)
             plan = IMPORT_PROJECT.build_plan(root)
-            plan["sharedPlacement"]["base"] = False
+            plan["sharedPlacement"]["bases"] = []
             catalog_path = root / "src" / "data" / "sprite-catalog.ts"
             catalog_path.write_text(IMPORT_PROJECT._catalog_text(plan), encoding="utf-8")
             (root / "src" / "types.ts").write_text(

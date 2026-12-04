@@ -167,9 +167,15 @@ cannot replace breakpoints in media-query conditions.
    publishes the loading result to the store, marks the preview ready, then
    draws and preloads neighboring presets and other pieces. Vue displays options
    and cards from the reactive state.
+   The first entries of `catalog.backgrounds` and `catalog.bases` are the
+   startup and Reset defaults; both collections must be nonempty.
 
 ### Selections and concurrency
 
+- Body and background are independently selected scene layers, not clothing
+  categories. A scene selection loads its image before changing state. Separate
+  request tokens prevent stale loads from replacing a newer choice or Reset;
+  failures leave the current image selected. Presets preserve both selections.
 - Selecting a category publishes its loading state, then loads its images before
   displaying cards. A failure does not empty the grid: cards whose sprites are
   decoded are displayed, a notice with a "Try again" button replaces the

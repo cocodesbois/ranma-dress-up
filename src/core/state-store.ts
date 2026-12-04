@@ -20,6 +20,7 @@ export function createStore({
 }) {
   const state = reactive({
     outfit: { ...defaultOutfit },
+    scene: { base: "", background: "" },
     activeCategory: initialActiveCategory,
     categoryLoad: {
       categoryId: initialActiveCategory,
@@ -47,6 +48,10 @@ export function createStore({
     /** @returns A readonly reactive view of the current look. Re-read after replacement. */
     getOutfit(): Readonly<Look> {
       return readonlyState.outfit;
+    },
+    /** Select one decoded scene layer by its catalog ID. */
+    setSceneItem(kind: "base" | "background", id: string) {
+      state.scene[kind] = id;
     },
     /** @param nextOutfit - Replace the live map with a shallow copy. */
     setOutfit(nextOutfit: Look) {

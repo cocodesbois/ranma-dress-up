@@ -14,8 +14,8 @@ describe("preview construction", () => {
     const frontHair = { ...item("hair002", "hair"), hairPosition: "front" as const };
     const project: ProjectData = {
       catalog: {
-        background: { source: "background.png" },
-        base: layer("body"),
+        backgrounds: [{ id: "background", label: "Background", source: "background.png" }],
+        bases: [layer("body")],
         categories: [
           { id: "tops", label: "Tops" },
           { id: "hair", label: "Hair" },
@@ -84,8 +84,8 @@ describe("preview construction", () => {
 
     await controller.startApp();
     expect(drawnSources()).toEqual([
-      project.catalog.background.source,
-      project.catalog.base.source,
+      project.catalog.backgrounds[0].source,
+      project.catalog.bases[0].source,
       hair.source,
       top.source,
     ]);
@@ -93,8 +93,8 @@ describe("preview construction", () => {
     context.drawImage.mockClear();
     controller.selectOutfitById("002");
     expect(drawnSources()).toEqual([
-      project.catalog.background.source,
-      project.catalog.base.source,
+      project.catalog.backgrounds[0].source,
+      project.catalog.bases[0].source,
       top.source,
       frontHair.source,
     ]);
@@ -103,8 +103,8 @@ describe("preview construction", () => {
     controller.selectCategory({ id: "hair", label: "Hair" });
     controller.selectItem(hair);
     expect(drawnSources()).toEqual([
-      project.catalog.background.source,
-      project.catalog.base.source,
+      project.catalog.backgrounds[0].source,
+      project.catalog.bases[0].source,
       hair.source,
       top.source,
     ]);
@@ -112,8 +112,8 @@ describe("preview construction", () => {
     context.drawImage.mockClear();
     controller.selectItem(frontHair);
     expect(drawnSources()).toEqual([
-      project.catalog.background.source,
-      project.catalog.base.source,
+      project.catalog.backgrounds[0].source,
+      project.catalog.bases[0].source,
       top.source,
       frontHair.source,
     ]);
@@ -121,16 +121,16 @@ describe("preview construction", () => {
     context.drawImage.mockClear();
     controller.removeActiveCategoryItem();
     expect(drawnSources()).toEqual([
-      project.catalog.background.source,
-      project.catalog.base.source,
+      project.catalog.backgrounds[0].source,
+      project.catalog.bases[0].source,
       top.source,
     ]);
 
     context.drawImage.mockClear();
     controller.resetOutfit();
     expect(drawnSources()).toEqual([
-      project.catalog.background.source,
-      project.catalog.base.source,
+      project.catalog.backgrounds[0].source,
+      project.catalog.bases[0].source,
       hair.source,
       top.source,
     ]);
@@ -139,8 +139,8 @@ describe("preview construction", () => {
   it("connects controller selections to the shared store and canvas renderer", () => {
     const top = item("top", "tops");
     const catalog = {
-      background: { source: "background.png" },
-      base: layer("body"),
+      backgrounds: [{ id: "background", label: "Background", source: "background.png" }],
+      bases: [layer("body")],
       categories: [{ id: "tops" as const, label: "Tops" }],
       items: [top],
       outfits: [],

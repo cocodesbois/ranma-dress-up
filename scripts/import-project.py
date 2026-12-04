@@ -259,36 +259,41 @@ def _read_previous_state(project_root, preserve_item_data=False):
         for record in item_array.records + outfit_array.records
     )
     placement = _read_shared_placement(catalog_text)
-    previous_base = None
+    previous_bases = {}
+    previous_backgrounds = {}
     old_scene_sources = set()
-    for field in ("base", "background"):
+    for field in ("bases", "backgrounds"):
         value = catalog_fields.get(field)
         if value is None:
-            continue
+            raise RuntimeError(f'Catalog must contain "{field}".')
         value_start, value_end, _ = value
-        if catalog_text[value_start] != "{":
+        if catalog_text[value_start] != "[":
             raise RuntimeError(
-                f'Could not safely parse sprite-catalog.ts: "{field}" must be an object.'
+                f'Could not safely parse sprite-catalog.ts: "{field}" must be an array.'
             )
-        nested_fields, nested_end = parser._parse_catalog_object(catalog_text, value_start)
-        if catalog_text[nested_end:value_end].strip():
-            raise RuntimeError(
-                f'Could not safely parse sprite-catalog.ts: "{field}" must be an object.'
-            )
-        record = (value_start, nested_end, nested_fields)
-        source = parser._record_string_field(catalog_text, record, "source")
-        old_scene_sources.add(_safe_project_path(source, "assets"))
-        if preserve_item_data and field == "base":
-            if set(nested_fields) != {"id", "label", "source", "placement"}:
-                raise RuntimeError("Cannot safely preserve unsupported base artwork fields.")
-            previous_base = {
-                "id": parser._record_string_field(catalog_text, record, "id"),
-                "label": parser._record_string_field(catalog_text, record, "label"),
-                "placement": _read_item_placement(parser, catalog_text, record, placement),
-                "sharedPlacement": nested_fields["placement"][2] == "sharedSpritePlacement",
-            }
-            if any("\\" in previous_base[key] for key in ("id", "label")):
-                raise RuntimeError("Cannot safely preserve escaped base artwork strings.")
+        array = parser._parse_catalog_array(catalog_text, value_start)
+        if catalog_text[array.closing + 1:value_end].strip():
+            raise RuntimeError(f'Could not safely parse "{field}".')
+        for record in array.records:
+            nested_fields = record[2]
+            source = parser._record_string_field(catalog_text, record, "source")
+            old_scene_sources.add(_safe_project_path(source, "assets"))
+            if preserve_item_data:
+                expected = {"id", "label", "source"} | ({"placement"} if field == "bases" else set())
+                if set(nested_fields) != expected:
+                    raise RuntimeError(f"Cannot safely preserve unsupported {field} artwork fields.")
+                entry = {
+                    "id": parser._record_string_field(catalog_text, record, "id"),
+                    "label": parser._record_string_field(catalog_text, record, "label"),
+                }
+                if any("\\" in entry[key] for key in ("id", "label")):
+                    raise RuntimeError(f"Cannot safely preserve escaped {field} artwork strings.")
+                if field == "bases":
+                    entry["placement"] = _read_item_placement(parser, catalog_text, record, placement)
+                    entry["sharedPlacement"] = nested_fields["placement"][2] == "sharedSpritePlacement"
+                    previous_bases[entry["id"]] = entry
+                else:
+                    previous_backgrounds[entry["id"]] = entry
 
     catalog_text = parser.migrate_legacy_hair_positions(catalog_text)
     item_array, outfit_array = parser._catalog_arrays(catalog_text)
@@ -355,7 +360,7 @@ def _read_previous_state(project_root, preserve_item_data=False):
         if not isinstance(category, dict) or not isinstance(category.get("id"), str):
             raise RuntimeError(f"{config_path}: each category must have a string ID.")
 
-    return config, old_items, old_outfits, manifest, sorted(old_assets), placement, previous_base
+    return config, old_items, old_outfits, manifest, sorted(old_assets), placement, previous_bases, previous_backgrounds
 
 
 def build_plan(project_root=ROOT, reconcile_ownership=False):
@@ -432,7 +437,8 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
         manifest,
         old_asset_files,
         placement,
-        previous_base,
+        previous_bases,
+        previous_backgrounds,
     ) = _read_previous_state(project_root, preserve_item_data=state is not None)
     preserve_existing = (
         state is not None
@@ -442,12 +448,16 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
     for relative in old_asset_files:
         _check_asset_scope(relative)
     original_assets = snapshot(project_root, old_asset_files)
+    scene_names = {
+        path.name for path in input_entries
+        if re.fullmatch(r"(?:body|background)[0-9]*\.png", path.name)
+    }
     incoming = {}
     dimensions = set()
     for path in input_entries:
         if path.is_symlink() or not path.is_file():
             continue
-        if path.name.casefold() in ("body.png", "background.png"):
+        if path.name in scene_names:
             continue
         try:
             explicit = _load_prepare_parser().IMPORT_NAME_PATTERN.fullmatch(path.name)
@@ -470,16 +480,14 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
             "crop": crop,
         }
 
-    for required_name in ("body.png", "background.png"):
-        path = by_name.get(required_name)
+    for scene_name in sorted(scene_names):
+        path = by_name.get(scene_name)
         if path is None or path.is_symlink() or not path.is_file():
-            continue
-        if path.name != required_name:
             continue
         try:
             size, crop = inspect_png_artwork(path)
             dimensions.add(size)
-            incoming[required_name] = {
+            incoming[scene_name] = {
                 "path": path,
                 "dimensions": size,
                 "crop": crop,
@@ -494,17 +502,17 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
         )
     wearable_entries = [
         (filename, entry) for filename, entry in incoming.items()
-        if filename not in ("body.png", "background.png")
+        if filename not in scene_names
     ]
     item_ids = {}
     group_categories = {}
     presets_by_number = {}
     for filename, entry in sorted(incoming.items()):
-        if filename in ("body.png", "background.png"):
+        if filename in scene_names:
             continue
         category = entry["category"]
         item_id = entry["id"]
-        if item_id in ("body", "background"):
+        if item_id in {Path(name).stem for name in scene_names}:
             errors.append(
                 f'{filename}: item ID "{item_id}" is reserved for the scene; choose another ID.'
             )
@@ -633,8 +641,8 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
         )
 
     source_inputs = [
-        ("body.png", "assets/sprites/body.png", "base"),
-        ("background.png", "assets/sprites/background.png", "background"),
+        (name, f"assets/sprites/{name}", "base" if name.startswith("body") else "background")
+        for name in sorted(scene_names)
     ]
     source_inputs.extend(
         (filename, f"assets/sprites/{entry['id']}.png", "wearable")
@@ -645,9 +653,7 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
     for filename, destination, kind in source_inputs:
         entry = incoming[filename]
         source_key = destination
-        optimized_id = "body" if kind == "base" else (
-            "background" if kind == "background" else Path(destination).stem
-        )
+        optimized_id = Path(destination).stem
         if optimized_id.startswith("background"):
             crop = (0, 0, width, height)
         else:
@@ -771,14 +777,24 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
         },
         "sprites": dict(sorted(sprites.items())),
     }
+    body_names = sorted((name for name in scene_names if name.startswith("body")),
+                        key=lambda name: (name != "body.png", name))
+    background_names = sorted((name for name in scene_names if name.startswith("background")),
+                              key=lambda name: (name != "background.png", name))
     catalog = {
-        "background": {"source": "assets/sprites/background.png"},
-        "base": {
-            "id": previous_base["id"] if previous_base else "body",
-            "label": previous_base["label"] if previous_base else "Body",
-            "source": "assets/sprites/body.png",
-            "placement": copy.deepcopy(previous_base["placement"] if previous_base else placement),
-        },
+        "backgrounds": [
+            {"id": Path(name).stem,
+             "label": previous_backgrounds.get(Path(name).stem, {}).get("label", _label_from_identifier(Path(name).stem)),
+             "source": f"assets/sprites/{name}"}
+            for name in background_names
+        ],
+        "bases": [
+            {"id": Path(name).stem,
+             "label": previous_bases.get(Path(name).stem, {}).get("label", _label_from_identifier(Path(name).stem)),
+             "source": f"assets/sprites/{name}",
+             "placement": copy.deepcopy(previous_bases.get(Path(name).stem, {}).get("placement", placement))}
+            for name in body_names
+        ],
         "items": planned_items,
         "outfits": presets,
     }
@@ -836,7 +852,8 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
         "document": {"width": width, "height": height},
         "placement": copy.deepcopy(placement),
         "sharedPlacement": {
-            "base": previous_base is None or previous_base["sharedPlacement"],
+            "bases": [Path(name).stem for name in body_names
+                      if previous_bases.get(Path(name).stem, {}).get("sharedPlacement", True)],
             "items": shared_placement_items,
         },
         "identity": {
@@ -923,14 +940,9 @@ def _catalog_text(plan):
                 "incompatibleCategories: projectConfig.incompatibleCategories.map("
                 "(pair: string[]): [string, string] => [pair[0], pair[1]])",
             ])
-        if key == "base" and plan["sharedPlacement"]["base"]:
-            value["placement"] = None
-            rendered = json.dumps(value, indent=2).replace(
-                '"placement": null', '"placement": sharedSpritePlacement'
-            )
-        elif key == "items":
+        if key in ("bases", "items"):
             rendered_items = []
-            shared_items = set(plan["sharedPlacement"]["items"])
+            shared_items = set(plan["sharedPlacement"][key])
             for item in value:
                 if item["id"] in shared_items:
                     item["placement"] = None

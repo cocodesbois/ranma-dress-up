@@ -22,6 +22,7 @@ const {
   removeActiveCategoryItem,
   selectOutfitById,
   selectAdjacentOutfit,
+  selectSceneItem,
 } = useAppPreview(props.services);
 const faviconUrl = `${import.meta.env.BASE_URL}favicon.svg`;
 
@@ -132,6 +133,7 @@ onUnmounted(() => {
         @none-select="removeActiveCategoryItem"
         @preset-select="selectOutfitById"
         @adjacent-select="selectAdjacentOutfit"
+        @scene-select="selectSceneItem"
       />
     </main>
   </div>

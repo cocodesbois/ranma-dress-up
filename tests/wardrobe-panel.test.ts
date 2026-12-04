@@ -9,11 +9,12 @@ import StatusView from "../src/ui/status-view.vue";
 import ResetView from "../src/ui/reset-view.vue";
 import { createErrorReporter, createStatusController } from "../src/ui/status-controller";
 import { required } from "./fixtures";
+import type { Catalog } from "../src/types";
 
 const presets = catalogModel.createOutfitPresets(catalog);
 const defaultOutfit = required(catalogModel.getDefaultOutfitLook(presets, "001"));
 
-function setup(mobile = true) {
+function setup(mobile = true, sceneCatalog: Catalog = catalog) {
   document.body.innerHTML = '<div id="view"></div><div id="status"></div><div id="reset"></div>';
   const store = createStore({ defaultOutfit, initialActiveCategory: "tops" });
   const media = new EventTarget();
@@ -21,8 +22,9 @@ function setup(mobile = true) {
   const onPresetSelect = vi.fn();
   const onAdjacentSelect = vi.fn();
   const onReset = vi.fn();
+  const onSceneSelect = vi.fn();
   const app = createApp(WardrobePanel, {
-    catalog,
+    catalog: sceneCatalog,
     presets,
     store,
     mobileWardrobe,
@@ -32,6 +34,7 @@ function setup(mobile = true) {
     onNoneSelect: vi.fn(),
     onPresetSelect,
     onAdjacentSelect,
+    onSceneSelect,
   });
   app.mount("#view");
   const statusApp = createApp(StatusView, { store });
@@ -46,6 +49,7 @@ function setup(mobile = true) {
     onPresetSelect,
     onAdjacentSelect,
     onReset,
+    onSceneSelect,
     element,
     unmount: () => {
       app.unmount();
@@ -61,6 +65,31 @@ afterEach(() => {
 });
 
 describe("Vue wardrobe controls", () => {
+  it("shows accessible scene selectors only for multiple options and retains the current value while loading", async () => {
+    const sceneCatalog: Catalog = {
+      ...catalog,
+      bases: [...catalog.bases, { ...catalog.bases[0], id: "body2", label: "Body 2" }],
+      backgrounds: [
+        ...catalog.backgrounds,
+        { ...catalog.backgrounds[0], id: "background2", label: "Background 2" },
+      ],
+    };
+    const view = setup(false, sceneCatalog);
+    view.store.setSceneItem("base", catalog.bases[0].id);
+    view.store.setSceneItem("background", catalog.backgrounds[0].id);
+    view.store.setPreviewReady(true);
+    await nextTick();
+    const select = view.element<HTMLSelectElement>(".scene-selectors select");
+    select.value = "body2";
+    select.dispatchEvent(new Event("change"));
+    expect(view.onSceneSelect).toHaveBeenCalledWith("base", "body2");
+    expect(select.value).toBe(catalog.bases[0].id);
+    view.store.setSceneItem("base", "body2");
+    await nextTick();
+    expect(select.value).toBe("body2");
+    view.unmount();
+  });
+
   it("preserves mobile dialog semantics, focus, expansion and Escape", async () => {
     const view = setup();
     await nextTick();

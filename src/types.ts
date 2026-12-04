@@ -58,8 +58,8 @@ export interface Outfit {
 export type HairPosition = "front" | "back";
 
 export interface Catalog {
-  background: { source: string };
-  base: Layer;
+  backgrounds: { id: string; label: string; source: string }[];
+  bases: Layer[];
   categories: Category[];
   requiredCategories?: CategoryId[];
   requiredCategoryGroups?: CategoryId[][];

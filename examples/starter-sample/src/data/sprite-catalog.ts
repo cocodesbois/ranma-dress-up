@@ -16,13 +16,15 @@ const sharedSpritePlacement = {
 };
 
 const catalog: Catalog = {
-  background: { source: "assets/sprites/background.png" },
-  base: {
-    id: "body",
-    label: "Sunny",
-    source: "assets/sprites/body.png",
-    placement: sharedSpritePlacement,
-  },
+  backgrounds: [{ id: "background", label: "Background", source: "assets/sprites/background.png" }],
+  bases: [
+    {
+      id: "body",
+      label: "Sunny",
+      source: "assets/sprites/body.png",
+      placement: sharedSpritePlacement,
+    },
+  ],
   categories: projectConfig.categories,
   requiredCategories: projectConfig.requiredCategories,
   requiredCategoryGroups: projectConfig.requiredCategoryGroups,

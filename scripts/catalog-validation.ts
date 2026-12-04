@@ -72,6 +72,10 @@ export function validateCatalog({
   checkUniqueIds(catalog.categories, "Category");
   checkUniqueIds(catalog.items, "Item");
   checkUniqueIds(catalog.outfits, "Outfit");
+  checkUniqueIds(catalog.bases, "Body");
+  checkUniqueIds(catalog.backgrounds, "Background");
+  if (!catalog.bases.length) errors.push("The catalog must contain at least one body.");
+  if (!catalog.backgrounds.length) errors.push("The catalog must contain at least one background.");
 
   const categoryIds = new Set<string>(catalog.categories.map(({ id }) => id));
 
@@ -109,7 +113,7 @@ export function validateCatalog({
     errors.push(error instanceof Error ? error.message : String(error));
   }
 
-  const layers = [catalog.background, catalog.base, ...catalog.items];
+  const layers = [...catalog.backgrounds, ...catalog.bases, ...catalog.items];
   for (const layer of layers) {
     reportMissingFile(`Missing source image for "${layer.source}"`, layer.source);
 

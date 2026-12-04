@@ -1,7 +1,8 @@
 # Starting an independent dress-up app
 
 The starter's primary artwork workflow replaces the sample completely. Copy
-exactly one `body.png`, one `background.png` and any wearable PNGs into the
+`body.png`, `background.png`, optional numbered variants such as `body002.png`
+and `background002.png`, and any wearable PNGs into the
 project-root `.tmp` folder. Name wearables
 `<prefix>_<category><number>.png`, for example `character_top001.png`;
 categories are discovered from those names, so unfamiliar categories and
@@ -165,7 +166,8 @@ The generated README contains the starter instructions; it is not duplicated in
 a `docs` folder. The command does not modify or delete user files.
 
 Copy the complete artwork set into the new project's root `.tmp` directory:
-exactly one `body.png`, one `background.png` and optional wearables named
+`body.png`, `background.png`, optional numbered variants such as `body002.png`
+and `background002.png`, and optional wearables named
 `<prefix>_<category><number>.png`. Categories are discovered from filenames,
 so no catalog or category edits are needed first. All images must be valid,
 nontransparent PNGs with the same canvas size and pose. The optional

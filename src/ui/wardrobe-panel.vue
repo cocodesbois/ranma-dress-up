@@ -23,6 +23,7 @@ const emit = defineEmits<{
   noneSelect: [];
   presetSelect: [id: string];
   adjacentSelect: [step: number];
+  sceneSelect: [kind: "base" | "background", id: string];
 }>();
 
 const panel = ref<HTMLElement | null>(null);
@@ -35,6 +36,13 @@ const selectedPreset = computed({
     "",
   set: (id: string) => emit("presetSelect", id),
 });
+
+function selectScene(kind: "base" | "background", event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const id = select.value;
+  select.value = props.store.state.scene[kind];
+  emit("sceneSelect", kind, id);
+}
 
 function syncMode() {
   props.store.setMobileWardrobe(props.mobileWardrobe.matches);
@@ -177,6 +185,51 @@ onUnmounted(() => {
       >
         Next
       </button>
+    </div>
+    <div
+      v-if="catalog.bases.length > 1 || catalog.backgrounds.length > 1"
+      class="scene-selectors"
+    >
+      <label
+        v-if="catalog.bases.length > 1"
+        class="outfit-label"
+      >
+        Body
+        <select
+          class="outfit-select"
+          :value="store.state.scene.base"
+          :disabled="!store.state.previewReady"
+          @change="selectScene('base', $event)"
+        >
+          <option
+            v-for="base in catalog.bases"
+            :key="base.id"
+            :value="base.id"
+          >
+            {{ base.label }}
+          </option>
+        </select>
+      </label>
+      <label
+        v-if="catalog.backgrounds.length > 1"
+        class="outfit-label"
+      >
+        Background
+        <select
+          class="outfit-select"
+          :value="store.state.scene.background"
+          :disabled="!store.state.previewReady"
+          @change="selectScene('background', $event)"
+        >
+          <option
+            v-for="background in catalog.backgrounds"
+            :key="background.id"
+            :value="background.id"
+          >
+            {{ background.label }}
+          </option>
+        </select>
+      </label>
     </div>
     <div
       id="wardrobe-island"

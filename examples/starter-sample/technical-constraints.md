@@ -6,8 +6,8 @@
   replacement does not change application identity, branding, deployment
   settings or icons.
 - The primary artwork workflow copies a complete set to project-root `.tmp`
-  and runs `npm run import:project`. Include exactly one `body.png` and one
-  `background.png`; wearables use
+  and runs `npm run import:project`. Include `body.png` and `background.png`;
+  optional numbered variants use `body002.png` and `background002.png`. Wearables use
   `<prefix>_<category><number>.png`. Categories are discovered from filenames,
   so no catalog edits or category declarations are needed first.
 - Prefixes are discarded: generated item IDs and filenames use the category

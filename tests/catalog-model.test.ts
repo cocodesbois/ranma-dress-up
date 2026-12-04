@@ -27,8 +27,8 @@ const clothingCategories: CategoryId[] = [
 
 function createCatalog(): Catalog {
   return {
-    background: { source: "background.png" },
-    base: layer("body"),
+    backgrounds: [{ id: "background", label: "Background", source: "background.png" }],
+    bases: [layer("body")],
     categories: (
       ["hair", ...clothingCategories, "hats", "aprons", "gloves", "bracelets"] as CategoryId[]
     ).map((id) => ({

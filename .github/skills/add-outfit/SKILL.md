@@ -8,7 +8,8 @@ description: Add new outfit sprites to Ranma Dress Up. Use when the user adds PN
 For a starter project, prefer complete replacement over incremental imports:
 
 1. Copy the full artwork set into the project-root `.tmp` directory. Include
-   exactly one `body.png` and one `background.png`; wearables are optional and
+   `body.png` and `background.png`, plus optional variants such as
+   `body002.png` and `background002.png`; wearables are optional and
    use `<prefix>_<category><number>.png` or `<category-id>__<item-id>.png`.
    Categories are discovered from names,
    so no catalog or category edits are needed first. Keep a separate backup;

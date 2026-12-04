@@ -35,6 +35,52 @@ export function createOutfitController({
   canvasRenderer: ReturnType<typeof createCanvasRenderer>;
   onError: (error: unknown) => void;
 }) {
+  const defaultBase = catalog.bases[0];
+  const defaultBackground = catalog.backgrounds[0];
+  if (!defaultBase || !defaultBackground) {
+    throw new Error("The catalog must contain at least one body and one background.");
+  }
+  for (const [kind, entries] of [
+    ["body", catalog.bases],
+    ["background", catalog.backgrounds],
+  ] as const) {
+    const ids = new Set<string>();
+    for (const entry of entries) {
+      if (!entry.id || ids.has(entry.id)) {
+        throw new Error(`Missing or duplicate ${kind} ID: ${entry.id}.`);
+      }
+      ids.add(entry.id);
+    }
+  }
+  const sceneRequests = { base: 0, background: 0 };
+  appState.setSceneItem("base", defaultBase.id);
+  appState.setSceneItem("background", defaultBackground.id);
+
+  /** Load a scene variant before selecting it; ignore superseded requests. */
+  async function selectSceneItem(kind: "base" | "background", id: string) {
+    const entries = kind === "base" ? catalog.bases : catalog.backgrounds;
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (!entry) {
+      onError(new Error(`Unknown ${kind === "base" ? "body" : "background"}: ${id}.`));
+      return;
+    }
+    const request = ++sceneRequests[kind];
+    if (appState.state.scene[kind] === id) {
+      statusController.setStatusMessage(`${entry.label} selected.`);
+      return;
+    }
+    statusController.setStatusMessage(`Loading ${entry.label}...`, { loading: true });
+    try {
+      await imageLoader.loadImage(entry.source);
+      if (request !== sceneRequests[kind]) return;
+      appState.setSceneItem(kind, id);
+      canvasRenderer.drawOutfit();
+      statusController.setStatusMessage(`${entry.label} selected.`);
+    } catch (error) {
+      if (request === sceneRequests[kind]) onError(error);
+    }
+  }
+
   /** Select a loaded item while preserving required categories and clearing exclusions. */
   function selectItem(item: Item) {
     const category = appState.getActiveCategory();
@@ -222,6 +268,10 @@ export function createOutfitController({
 
   /** Restore the project defaults, invalidating pending selections. */
   function resetOutfit() {
+    sceneRequests.base++;
+    sceneRequests.background++;
+    appState.setSceneItem("base", defaultBase.id);
+    appState.setSceneItem("background", defaultBackground.id);
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
     appState.setOutfit(defaultOutfit);
@@ -247,8 +297,8 @@ export function createOutfitController({
     const categoryRequest =
       initialCategory === null ? null : appState.startCategoryLoad(initialCategory);
     const requiredSources = new Set([
-      catalog.background.source,
-      catalog.base.source,
+      defaultBackground.source,
+      defaultBase.source,
       ...catalog.items
         .filter((item) => appState.getOutfit()[item.category] === item.id)
         .map((item) => item.source),
@@ -305,5 +355,6 @@ export function createOutfitController({
     selectOutfitById,
     resetOutfit,
     startApp,
+    selectSceneItem,
   };
 }
