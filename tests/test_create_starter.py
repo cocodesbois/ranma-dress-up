@@ -134,6 +134,9 @@ class CreateStarterTests(unittest.TestCase):
                 text=True,
             )
 
+            artwork_input = destination / ".tmp"
+            self.assertTrue(artwork_input.is_dir())
+            self.assertEqual(list(artwork_input.iterdir()), [])
             self.assertTrue((destination / "assets" / "sprites" / "body.png").is_file())
             self.assertTrue((destination / "assets" / "sprites" / "background.png").is_file())
             fixture = destination / "replacement-artwork"
@@ -242,8 +245,6 @@ class CreateStarterTests(unittest.TestCase):
             self.assertIn("trigger categories", constraints)
             self.assertIn("Never copy Ranma artwork", constraints)
 
-            artwork_input = destination / ".tmp"
-            artwork_input.mkdir()
             for name in ("body", "background"):
                 shutil.copy2(
                     destination / "assets" / "sprites" / f"{name}.png",

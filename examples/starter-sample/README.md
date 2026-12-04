@@ -27,7 +27,8 @@ using the sections below.
 
 ## Replace the starter artwork
 
-Copy the **complete** artwork set into the project-root `.tmp` directory:
+Copy the **complete** artwork set into the project-root `.tmp` directory,
+created empty when this project was generated:
 
 - `body.png` and `background.png` are required defaults. Add optional numbered
   variants such as `body002.png` and `background002.png`; the wardrobe offers

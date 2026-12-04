@@ -165,7 +165,8 @@ before the first artwork import.
 The generated README contains the starter instructions; it is not duplicated in
 a `docs` folder. The command does not modify or delete user files.
 
-Copy the complete artwork set into the new project's root `.tmp` directory:
+The scaffold creates an empty `.tmp` directory in the new project's root.
+Copy the complete artwork set into it:
 `body.png`, `background.png`, optional numbered variants such as `body002.png`
 and `background002.png`, and optional wearables named
 `<prefix>_<category><number>.png`. Categories are discovered from filenames,
