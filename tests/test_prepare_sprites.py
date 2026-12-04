@@ -87,6 +87,112 @@ def write_project_config(path, numbered_import=None):
 
 
 class PrepareSpritesTest(unittest.TestCase):
+    def test_legacy_hair_position_migrates_to_item_and_removes_preset_field(self):
+        module, _, _ = load_module()
+        source = """const catalog: Catalog = {
+  items: [{ id: "hair001", category: "hair" }],
+  outfits: [{ id: "1", label: "Front", items: { hair: "hair001" }, hairPosition: "front" }]
+};"""
+        updated = module.migrate_legacy_hair_positions(source)
+        items, outfits = module._catalog_arrays(updated)
+        self.assertEqual(
+            module._record_string_field(updated, items.records[0], "hairPosition"),
+            "front",
+        )
+        self.assertNotIn("hairPosition", outfits.records[0][2])
+
+    def test_legacy_hair_position_rejects_shared_item_implicit_back_conflict(self):
+        module, _, _ = load_module()
+        source = """const catalog: Catalog = {
+  items: [{ id: "hair001", category: "hair" }],
+  outfits: [
+    { id: "1", label: "Front", items: { hair: "hair001" }, hairPosition: "front" },
+    { id: "2", label: "Default back", items: { hair: "hair001" } }
+  ]
+};"""
+        with self.assertRaisesRegex(RuntimeError, 'shared hair item "hair001".*conflicting'):
+            module.migrate_legacy_hair_positions(source)
+
+    def test_legacy_hair_position_rejects_invalid_value(self):
+        module, _, _ = load_module()
+        source = """const catalog: Catalog = {
+  items: [{ id: "hair001", category: "hair" }],
+  outfits: [{ id: "1", label: "Bad", items: { hair: "hair001" }, hairPosition: "middle" }]
+};"""
+        with self.assertRaisesRegex(RuntimeError, 'outfit "1": invalid hairPosition'):
+            module.migrate_legacy_hair_positions(source)
+
+    def test_incremental_hair_item_defaults_to_back(self):
+        module, _, _ = load_module()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "sprite-catalog.ts"
+            path.write_text(
+                "const catalog: Catalog = { items: [], outfits: [] };",
+                encoding="utf-8",
+            )
+            category = {"id": "hair", "label": "Hair"}
+            module.update_catalog_items(
+                path,
+                [
+                    module.CatalogItemEntry(
+                        id="hair001",
+                        category="hair",
+                        label="Hair 001",
+                        source="assets/sprites/hair001.png",
+                        thumbnail_source="images/thumbnails/hair001.png",
+                        thumbnail=(4, 8, 20, 30),
+                    )
+                ],
+                [category],
+                {"categories": [category]},
+                [],
+            )
+            updated = path.read_text(encoding="utf-8")
+            items, _ = module._catalog_arrays(updated)
+            self.assertEqual(
+                module._record_string_field(updated, items.records[0], "hairPosition"),
+                "back",
+            )
+
+    def test_incremental_import_preserves_migrated_hair_position(self):
+        module, _, _ = load_module()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "sprite-catalog.ts"
+            path.write_text(
+                """const catalog: Catalog = {
+  items: [{ id: "hair001", category: "hair" }],
+  outfits: [{ id: "1", label: "Front", items: { hair: "hair001" }, hairPosition: "front" }]
+};""",
+                encoding="utf-8",
+            )
+            category = {"id": "hair", "label": "Hair"}
+            updated = module.update_catalog_items(
+                path,
+                [
+                    module.CatalogItemEntry(
+                        id="hair002",
+                        category="hair",
+                        label="Hair 002",
+                        source="assets/sprites/hair002.png",
+                        thumbnail_source="images/thumbnails/hair002.png",
+                        thumbnail=(4, 8, 20, 30),
+                    )
+                ],
+                [category],
+                {"categories": [category]},
+                [],
+                write=False,
+            )
+            items, outfits = module._catalog_arrays(updated)
+            positions = {
+                module._record_string_field(updated, record, "id"):
+                module._record_string_field(updated, record, "hairPosition")
+                for record in items.records
+                if "hairPosition" in record[2]
+            }
+            self.assertEqual(positions, {"hair001": "front", "hair002": "back"})
+            self.assertNotIn("hairPosition", outfits.records[0][2])
+
     def test_explicit_addition_to_existing_preset_preserves_text_and_rejects_replacement(self):
         module, _, _ = load_module()
         with tempfile.TemporaryDirectory() as temporary:

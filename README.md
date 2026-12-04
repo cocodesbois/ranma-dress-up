@@ -164,9 +164,10 @@ python scripts/prepare-sprites.py <folder> --update-catalog
 every inferred and explicit preset against existing item categories and the
 project's `requiredCategories`, `requiredCategoryGroups` and
 `incompatibleCategories`. Preset IDs are compared after numeric normalization;
-existing catalog IDs and mappings are never rewritten. New presets default to
-`hairPosition: "back"`; set `hairPosition: "front"` on an outfit in
+existing catalog IDs and mappings are never rewritten. Hair items default to
+`hairPosition: "back"`; set `hairPosition: "front"` on a hair item in
 `src/data/sprite-catalog.ts` to use hair's configured composition position.
+Place hair after the clothing it should cover in `composition.layers`.
 
 - Keep `source` as `assets/sprites/<name>.png`.
 - Keep `thumbnailSource` as `images/thumbnails/<item-id>.png` (no `public/` prefix).

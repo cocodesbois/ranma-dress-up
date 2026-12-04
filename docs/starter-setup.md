@@ -38,6 +38,12 @@ retained layer order and append new categories. Body/background-only input
 produces an empty look on the first replacement; later remove dependent
 settings and presets first.
 
+Hair items may set `hairPosition: "front"` in `src/data/sprite-catalog.ts`;
+otherwise they default to `"back"`. Front uses the hair entry's position in
+`composition.layers`, so place it after the clothes it should cover. Back
+draws immediately after the body. The position follows the selected hair item,
+including when it is chosen independently of a preset.
+
 Artwork replacement does not change application identity, branding, deployment
 settings or icons. Configure those separately in
 `src/data/project-config.json`. Choose one of the eleven built-in themes by setting

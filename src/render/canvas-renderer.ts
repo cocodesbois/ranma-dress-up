@@ -8,7 +8,6 @@
 import type {
   Catalog,
   CategoryId,
-  HairPosition,
   Layer,
   Look,
   ProjectData,
@@ -27,7 +26,6 @@ export function createCanvasRenderer({
   composition,
   getSprite,
   getOutfit,
-  getHairPosition,
   isPreviewReady,
 }: {
   preview: HTMLCanvasElement;
@@ -36,7 +34,6 @@ export function createCanvasRenderer({
   composition: ProjectData["composition"];
   getSprite: (item: { source: string }) => Sprite | undefined;
   getOutfit: () => Readonly<Look>;
-  getHairPosition: () => HairPosition;
   isPreviewReady: () => boolean;
 }) {
   // Width in pixels of the image saved by the download button, whatever the screen.
@@ -133,7 +130,12 @@ export function createCanvasRenderer({
       context.fill();
     }
     const outfit = getOutfit();
-    const hairPosition = getHairPosition();
+    const hairId = outfit.hair;
+    const hair = hairId ? itemsById.get(hairId) : undefined;
+    if (hairId && !hair) {
+      throw new Error(`Unknown outfit item: ${hairId}.`);
+    }
+    const hairPosition = hair?.hairPosition ?? "back";
     for (const layer of composition.layers) {
       if (layer.type === "base") {
         drawItem(context, catalog.base);

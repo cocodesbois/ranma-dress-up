@@ -69,12 +69,16 @@ Factories receive their collaborators, and tests inject doubles for browser APIs
 images, or the canvas context without launching a browser; presentation tests
 run in jsdom.
 
-Outfit records in `src/data/sprite-catalog.ts` may set `hairPosition` to
+Hair items in `src/data/sprite-catalog.ts` may set `hairPosition` to
 `"front"` or `"back"`; omitted values default to `"back"`. `"back"` draws the
 single hair sprite directly above the body and below subsequent wardrobe layers;
 `"front"` uses hair's position in the configured composition.
-The position follows preset selection, remains in effect while individual items
-are changed, and resets with the preferred preset.
+The renderer derives the position from the currently selected hair item, whether
+selected manually, by a preset, or by Reset. Each hair item has one fixed position.
+Legacy outfit-level positions must be moved to their hair items; if outfits sharing
+one hair item disagree, resolve the conflict explicitly. The importers migrate
+unambiguous legacy values during catalog updates, treating an omitted outfit
+position as `"back"` and rejecting conflicts.
 
 Project identity is injected into the Vue shell and the HTML delivered before
 Vue runs. PWA metadata remains separate and supplies browser tags, the manifest,

@@ -85,7 +85,7 @@ def _read_presets(source, parser, outfits):
     for record in outfits.records:
         fields = set(record[2])
         if not {"id", "label", "items"}.issubset(fields) or not fields.issubset(
-            {"id", "label", "items", "hairPosition"}
+            {"id", "label", "items"}
         ):
             raise RuntimeError("Cannot preserve preset with unsupported fields in sprite-catalog.ts.")
         values = {}
@@ -102,13 +102,6 @@ def _read_presets(source, parser, outfits):
             "label": parser._record_string_field(source, record, "label"),
             "items": values,
         }
-        if "hairPosition" in record[2]:
-            hair_position = parser._record_string_field(source, record, "hairPosition")
-            if hair_position not in ("front", "back"):
-                raise RuntimeError(
-                    f'Cannot preserve preset "{preset["id"]}": invalid hairPosition.'
-                )
-            preset["hairPosition"] = hair_position
         if any("\\" in value for value in [preset["id"], preset["label"], *values.values()]):
             raise RuntimeError("Cannot safely preserve escaped preset strings in sprite-catalog.ts.")
         result.append(preset)
@@ -261,6 +254,10 @@ def _read_previous_state(project_root, preserve_item_data=False):
     catalog_opening = parser._skip_catalog_trivia(catalog_text, catalog_declaration.end())
     catalog_fields, _ = parser._parse_catalog_object(catalog_text, catalog_opening)
     item_array, outfit_array = parser._catalog_arrays(catalog_text)
+    preserve_item_data = preserve_item_data or any(
+        "hairPosition" in record[2]
+        for record in item_array.records + outfit_array.records
+    )
     placement = _read_shared_placement(catalog_text)
     previous_base = None
     old_scene_sources = set()
@@ -292,6 +289,8 @@ def _read_previous_state(project_root, preserve_item_data=False):
             if any("\\" in previous_base[key] for key in ("id", "label")):
                 raise RuntimeError("Cannot safely preserve escaped base artwork strings.")
 
+    catalog_text = parser.migrate_legacy_hair_positions(catalog_text)
+    item_array, outfit_array = parser._catalog_arrays(catalog_text)
     old_items = []
     for record in item_array.records:
         item_id = parser._record_string_field(catalog_text, record, "id")
@@ -310,9 +309,23 @@ def _read_previous_state(project_root, preserve_item_data=False):
                 "source": _safe_project_path(source, "assets"),
                 "thumbnail": _safe_project_path(thumbnail_source, "images"),
             }
+        if "hairPosition" in record[2]:
+            if category != "hair":
+                raise RuntimeError(
+                    f'Cannot preserve hairPosition for non-hair item "{item_id}".'
+                )
+            hair_position = parser._record_string_field(
+                catalog_text, record, "hairPosition"
+            )
+            if hair_position not in ("front", "back"):
+                raise RuntimeError(
+                    f'Cannot preserve item "{item_id}": invalid hairPosition.'
+                )
+            item["hairPosition"] = hair_position
         if preserve_item_data:
             if set(record[2]) - {
                 "id", "category", "label", "source", "thumbnailSource", "thumbnail", "placement",
+                "hairPosition",
             }:
                 raise RuntimeError(f'Cannot safely preserve unsupported fields for item "{item_id}".')
             item["label"] = parser._record_string_field(catalog_text, record, "label")
@@ -419,7 +432,11 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
         placement,
         previous_base,
     ) = _read_previous_state(project_root, preserve_item_data=state is not None)
-    preserve_existing = state is not None or _has_user_settings(config)
+    preserve_existing = (
+        state is not None
+        or _has_user_settings(config)
+        or any("hairPosition" in item for item in old_items)
+    )
     for relative in old_asset_files:
         _check_asset_scope(relative)
     original_assets = snapshot(project_root, old_asset_files)
@@ -598,6 +615,15 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
                 },
                 "input": f".tmp/{filename}",
                 "placement": copy.deepcopy(previous["placement"] if previous else placement),
+                **(
+                    {
+                        "hairPosition": (
+                            previous.get("hairPosition", "back") if previous else "back"
+                        )
+                    }
+                    if entry["category"] == "hair"
+                    else {}
+                ),
             }
         )
 
@@ -886,7 +912,7 @@ def _catalog_text(plan):
                 "requiredCategories: projectConfig.requiredCategories",
                 "requiredCategoryGroups: projectConfig.requiredCategoryGroups",
                 "incompatibleCategories: projectConfig.incompatibleCategories.map("
-                "([first, second]): [string, string] => [first, second])",
+                "(pair: string[]): [string, string] => [pair[0], pair[1]])",
             ])
         fields.append(f"{json.dumps(key)}: {json.dumps(value, indent=2)}")
     text = "{\n" + ",\n".join(fields) + "\n}"

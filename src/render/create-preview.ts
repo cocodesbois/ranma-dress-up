@@ -27,7 +27,6 @@ export function createPreview({
   composition,
   outfitPresets,
   defaultOutfit,
-  defaultHairPosition = "back",
   initialCategory,
   appState,
   statusController,
@@ -41,7 +40,6 @@ export function createPreview({
   composition: ProjectData["composition"];
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
-  defaultHairPosition?: OutfitPreset["hairPosition"];
   initialCategory: CategoryId | null;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
@@ -56,7 +54,6 @@ export function createPreview({
     composition,
     getSprite,
     getOutfit: () => appState.getOutfit(),
-    getHairPosition: () => appState.getHairPosition(),
     isPreviewReady: () => appState.isPreviewReady(),
   });
   const controller = createOutfitController({
@@ -64,7 +61,6 @@ export function createPreview({
     catalogModel,
     outfitPresets,
     defaultOutfit,
-    defaultHairPosition,
     initialCategory,
     appState,
     statusController,

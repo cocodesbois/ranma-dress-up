@@ -32,7 +32,6 @@ function setup({
 } = {}) {
   vi.unstubAllGlobals();
   const previewContext = createContext();
-  let hairPosition: HairPosition = "front";
   const preview = document.createElement("canvas");
   preview.width = 390;
   preview.height = 382;
@@ -74,7 +73,12 @@ function setup({
 
   const items = [
     { ...item("top-item", "tops"), source: "top.png", placement },
-    { ...item("hair-item", "hair"), source: "hair.png", placement },
+    {
+      ...item("hair-item", "hair"),
+      source: "hair.png",
+      placement,
+      hairPosition: "front" as HairPosition,
+    },
   ];
   const renderer = createCanvasRenderer({
     preview,
@@ -109,7 +113,6 @@ function setup({
       scale,
     }),
     getOutfit: () => ({ tops: "top-item", hair: "hair-item" }),
-    getHairPosition: () => hairPosition,
     isPreviewReady: () => true,
   });
   return {
@@ -119,7 +122,7 @@ function setup({
     exports,
     createElement,
     setHairPosition: (position: HairPosition) => {
-      hairPosition = position;
+      items[1].hairPosition = position;
     },
   };
 }

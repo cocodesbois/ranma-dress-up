@@ -34,7 +34,8 @@ function setup() {
     placement,
   }));
   const outfit: Look = Object.fromEntries(items.map((item) => [item.category, item.id]));
-  let hairPosition: HairPosition = "front";
+  const hair = items.find((entry) => entry.category === "hair")!;
+  hair.hairPosition = "front" as HairPosition;
   const composition: ProjectData["composition"] = {
     layers: [
       { type: "base" as const },
@@ -78,7 +79,6 @@ function setup() {
       scale: 0.5,
     }),
     getOutfit: () => outfit,
-    getHairPosition: () => hairPosition,
     isPreviewReady: () => true,
   });
   const drawnImages = () =>
@@ -90,7 +90,7 @@ function setup() {
     composition,
     drawnImages,
     setHairPosition: (position: HairPosition) => {
-      hairPosition = position;
+      hair.hairPosition = position;
     },
   };
 }

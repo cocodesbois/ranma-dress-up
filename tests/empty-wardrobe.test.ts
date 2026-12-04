@@ -28,7 +28,6 @@ describe("body-only project", () => {
     const presets = catalogModel.createOutfitPresets(project.catalog);
     expect(catalogModel.resolveProjectDefaults(project, presets)).toEqual({
       defaultOutfit: {},
-      defaultHairPosition: "back",
       initialCategory: null,
     });
     project.defaults.initialCategory = "missing";
@@ -44,16 +43,14 @@ describe("body-only project", () => {
     project.defaults.initialCategory = "tops";
     expect(catalogModel.resolveProjectDefaults(project, presets)).toEqual({
       defaultOutfit: {},
-      defaultHairPosition: "back",
       initialCategory: "tops",
     });
     expect(
       catalogModel.resolveProjectDefaults(project, [
-        { id: "001", label: "One", items: [], look: {}, hairPosition: "front" },
+        { id: "001", label: "One", items: [], look: {} },
       ]),
     ).toEqual({
       defaultOutfit: {},
-      defaultHairPosition: "back",
       initialCategory: "tops",
     });
   });
@@ -61,11 +58,12 @@ describe("body-only project", () => {
   it("loads and draws the scene, presents no selection controls, and resets", async () => {
     const project = emptyProject();
     const presets = catalogModel.createOutfitPresets(project.catalog);
-    const { defaultOutfit, defaultHairPosition, initialCategory } =
-      catalogModel.resolveProjectDefaults(project, presets);
+    const { defaultOutfit, initialCategory } = catalogModel.resolveProjectDefaults(
+      project,
+      presets,
+    );
     const store = createStore({
       defaultOutfit,
-      defaultHairPosition,
       initialActiveCategory: initialCategory,
     });
     const canvas = document.createElement("canvas");
@@ -94,7 +92,6 @@ describe("body-only project", () => {
       composition: project.composition,
       outfitPresets: presets,
       defaultOutfit,
-      defaultHairPosition,
       initialCategory,
       appState: store,
       statusController,
