@@ -119,7 +119,10 @@ When you receive new Photoshop exports, follow this sequence from the repository
    names keep their item IDs exactly as supplied. Projects may also configure
    historical filename aliases; Ranma accepts recognized garment aliases with
    an optional non-letter-delimited prefix, case-insensitively. Export every
-   sprite on the project's shared document canvas.
+   sprite on the project's shared document canvas. To add scene variants,
+   use `body002.png` or `background002.png` (lowercase `body` or
+   `background` followed by optional ASCII digits); names and IDs are kept
+   exactly. These may be imported alongside wearables.
 2. Run a dry run first:
 
 ```powershell
@@ -144,9 +147,12 @@ python scripts/prepare-sprites.py <folder> --dry-run --update-catalog
         number creates a separate preset and does not absorb the skipped items.
         An explicit mapping with no matching triggered group remains standalone.
         `--outfit` implies `--update-catalog`.
-      - `--update-catalog` without `--outfit` adds items and eligible numbered
-        presets. Without either option, the importer prints item snippets but
-        does not update the catalog or create presets.
+      - `--update-catalog` without `--outfit` adds items, scene variants and
+        eligible numbered presets. Bodies enter `bases` with shared placement;
+        backgrounds enter `backgrounds`. Scene variants do not create presets
+        or thumbnails. Background WebPs retain the full document canvas.
+        Without either option, the importer prints snippets but does not update
+        the catalog or create presets.
       - The dry run lists item, preset, default/shared selection, skipped-group
         and generated-output plans without writing files. It rejects invalid
         names and aliases, case-insensitive path collisions, invalid or

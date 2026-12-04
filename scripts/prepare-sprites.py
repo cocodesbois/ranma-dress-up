@@ -4,7 +4,8 @@ Usage: python scripts/prepare-sprites.py <source-folder> [--dry-run] [--update-c
        [--outfit ID:CATEGORY=ITEM,...]
 
 Files use "<prefix>_<category><number>.png", "<category-id>__<item-id>.png",
-or project-configured historical aliases. When catalog updates are requested,
+project-configured historical aliases, or "body[digits].png" and
+"background[digits].png" for scene sprites. When catalog updates are requested,
 numbered imports are grouped into presets only when a configured trigger category
 is present. --outfit supplements
 numbered groups or creates standalone presets. Project categories, aliases,
@@ -41,6 +42,7 @@ IMPORT_NAME_PATTERN = re.compile(
     r"^(?P<category>[a-z][a-z0-9_-]*)__"
     r"(?P<item>[a-z][a-z0-9_-]*)\.png$"
 )
+SCENE_NAME_PATTERN = re.compile(r"^(body|background)[0-9]*\.png$")
 
 
 @dataclass(frozen=True)
@@ -256,6 +258,43 @@ def _catalog_arrays(source: str) -> tuple[CatalogArray, CatalogArray]:
             )
         arrays[name] = _parse_catalog_array(source, value_start)
     return arrays["items"], arrays["outfits"]
+
+
+def _scene_arrays(source: str) -> dict[str, CatalogArray]:
+    """Locate scene arrays when present, preserving their source text."""
+    declaration = re.search(r"\bconst\s+catalog\s*:\s*Catalog\s*=", source)
+    if not declaration:
+        raise RuntimeError("Could not find the catalog object in sprite-catalog.ts.")
+    opening = _skip_catalog_trivia(source, declaration.end())
+    if opening >= len(source) or source[opening] != "{":
+        raise RuntimeError("Could not safely parse sprite-catalog.ts: expected catalog object.")
+    fields, _ = _parse_catalog_object(source, opening)
+    arrays = {}
+    for name in ("backgrounds", "bases"):
+        if name not in fields:
+            continue
+        start, end, _ = fields[name]
+        array = _parse_catalog_array(source, start)
+        if _skip_catalog_trivia(source, array.closing + 1) != end:
+            raise RuntimeError(f'Could not safely parse "{name}" array.')
+        arrays[name] = array
+    return arrays
+
+
+def _format_scene_item(imported: PlannedImport) -> str:
+    """Format a scene record using the shared placement for body sprites."""
+    placement = (
+        "      placement: sharedSpritePlacement,\n"
+        if imported.category == "bases" else ""
+    )
+    return (
+        "    {\n"
+        f'      id: "{imported.item_id}",\n'
+        f'      label: "{_item_label(imported.item_id)}",\n'
+        f'      source: "assets/sprites/{imported.target.name}",\n'
+        f"{placement}"
+        "    }"
+    )
 
 
 def _record_string_field(
@@ -691,8 +730,8 @@ def read_project_config(path: Path | None = None) -> dict:
     if not isinstance(config, dict):
         raise RuntimeError(f"{path}: project configuration must be an object.")
     categories = config.get("categories")
-    if not isinstance(categories, list) or not categories:
-        raise RuntimeError(f"{path}: categories must be a non-empty array.")
+    if not isinstance(categories, list):
+        raise RuntimeError(f"{path}: categories must be an array.")
     if any(
         not isinstance(category, dict)
         or not isinstance(category.get("label"), str)
@@ -1258,7 +1297,7 @@ def _main():
     parser.add_argument(
         "--update-catalog",
         action="store_true",
-        help="Insert items and infer configured numbered presets in the catalog.",
+        help="Insert items and scene sprites and infer configured numbered presets in the catalog.",
     )
     parser.add_argument(
         "--outfit",
@@ -1314,6 +1353,11 @@ def _main():
         if len(known_items) != len(existing_items):
             raise RuntimeError("sprite-catalog.ts contains duplicate global item IDs.")
         _parse_existing_outfit_ids(catalog_text, outfits_array)
+        scene_arrays = _scene_arrays(catalog_text)
+        scene_ids = {
+            _record_string_field(catalog_text, record, "id").casefold()
+            for array in scene_arrays.values() for record in array.records
+        }
         manifest = load_manifest(MANIFEST_PATH)
         if not isinstance(manifest, dict) or not isinstance(manifest.get("sprites"), dict):
             raise RuntimeError(
@@ -1347,8 +1391,13 @@ def _main():
             if temporary_source and source_path.is_symlink():
                 errors.append(f"{source_path.name}: symbolic links are not allowed in .tmp.")
                 continue
+            scene_match = SCENE_NAME_PATTERN.fullmatch(source_path.name)
             try:
-                parsed_name = _parse_import_name(source_path.name, config)
+                parsed_name = (
+                    ("bases" if scene_match.group(1) == "body" else "backgrounds",
+                     source_path.stem, None)
+                    if scene_match else _parse_import_name(source_path.name, config)
+                )
             except RuntimeError as error:
                 errors.append(str(error))
                 continue
@@ -1356,15 +1405,19 @@ def _main():
                 errors.append(
                     f"Invalid import name {source_path.name}; use "
                     "<prefix>_<category><number>.png, <category-id>__<item-id>.png, "
-                    "or a configured historical alias ending in digits."
+                    "a configured historical alias ending in digits, or "
+                    "body[digits].png / background[digits].png."
                 )
                 continue
             category, item_id, outfit_number = parsed_name
-            if category not in category_ids:
+            if not scene_match and category not in category_ids:
                 errors.append(
                     f'Unknown project category "{category}" in {source_path.name}; '
                     "declare it in project-config.json."
                 )
+                continue
+            if scene_match and category not in scene_arrays:
+                errors.append(f'Catalog must contain a "{category}" array for scene imports.')
                 continue
             target = SPRITES_DIR / f"{item_id}.png"
             item_key = item_id.casefold()
@@ -1391,7 +1444,7 @@ def _main():
                     f'"{existing_optimized.name}" already exists (case-insensitive).'
                 )
                 continue
-            if item_key in {existing_id.casefold() for existing_id in known_items}:
+            if item_key in {existing_id.casefold() for existing_id in known_items} | scene_ids:
                 errors.append(
                     f'Catalog item "{item_id}" already exists; choose a different item ID.'
                 )
@@ -1412,7 +1465,9 @@ def _main():
                 )
                 continue
             thumbnail_name = f"{item_id}.png"
-            existing_thumbnail = _casefold_path(THUMBNAILS_DIR, thumbnail_name)
+            existing_thumbnail = (
+                _casefold_path(THUMBNAILS_DIR, thumbnail_name) if not scene_match else None
+            )
             if existing_thumbnail:
                 errors.append(
                     f'Thumbnail output collision for {source_path.name}: '
@@ -1471,7 +1526,10 @@ def _main():
             raise RuntimeError("\n".join(errors))
 
         new_catalog_items = []
-        for imported in plan:
+        wearable_plan = [imported for imported in plan
+                         if not SCENE_NAME_PATTERN.fullmatch(imported.source.name)]
+        scene_plan = [imported for imported in plan if SCENE_NAME_PATTERN.fullmatch(imported.source.name)]
+        for imported in wearable_plan:
             entry = CatalogItemEntry(
                 id=imported.item_id,
                 category=imported.category,
@@ -1493,7 +1551,7 @@ def _main():
                     raise RuntimeError(f'Catalog item "{entry.id}" already exists.')
                 all_known_items[entry.id] = entry.category
             planned_outfits, created_groups, skipped_groups = _numbered_outfit_specs(
-                plan, outfit_specs, config, all_known_items,
+                wearable_plan, outfit_specs, config, all_known_items,
                 {
                     _normalize_outfit_id(_record_string_field(catalog_text, record, "id")):
                     _read_outfit_items(catalog_text, record)
@@ -1510,12 +1568,24 @@ def _main():
                 write=False,
                 explicit_outfit_ids=set(explicit_ids),
             )
+            for collection in ("backgrounds", "bases"):
+                additions = [_format_scene_item(item) for item in scene_plan
+                             if item.category == collection]
+                if additions:
+                    updated_catalog = _append_array_records(
+                        updated_catalog, _scene_arrays(updated_catalog)[collection], additions
+                    )
 
-        for imported, entry in zip(plan, new_catalog_items):
+        for imported, entry in zip(wearable_plan, new_catalog_items):
             print(f"{imported.source.name} -> assets/sprites/{imported.target.name}")
             print(_format_catalog_item(entry) + ",")
             print(f"  thumbnail -> public/images/thumbnails/{entry.id}.png")
             print(f"  optimized -> public/images/optimized/{entry.id}.webp")
+        for imported in scene_plan:
+            print(f"{imported.source.name} -> assets/sprites/{imported.target.name}")
+            print(f"  catalog collection -> {imported.category}")
+            print(_format_scene_item(imported) + ",")
+            print(f"  optimized -> public/images/optimized/{imported.item_id}.webp")
         for outfit_id, outfit_items in planned_outfits:
             print(f"  preset -> {outfit_id}: {outfit_items}")
         for number in created_groups:
@@ -1536,7 +1606,7 @@ def _main():
         staged_optimized.mkdir()
         staged_sources = []
         staged_files = []
-        for imported, entry in zip(plan, new_catalog_items):
+        for imported in plan:
             staged_source = staged_sprites / imported.target.name
             shutil.copy2(imported.source, staged_source)
             staged_size, staged_crop = inspect_png_artwork(staged_source)
@@ -1548,16 +1618,13 @@ def _main():
                 raise RuntimeError(
                     f"{imported.source.name} changed after preflight; run the dry run again."
                 )
-            staged_thumbnail = write_thumbnail(
-                staged_source, entry.id, entry.thumbnail, staged_thumbnails
-            )
-            staged_sources.append((staged_source, entry.id))
-            staged_files.extend(
-                [
-                    (staged_source, imported.target),
-                    (staged_thumbnail, THUMBNAILS_DIR / staged_thumbnail.name),
-                ]
-            )
+            staged_sources.append((staged_source, imported.item_id))
+            staged_files.append((staged_source, imported.target))
+            if not SCENE_NAME_PATTERN.fullmatch(imported.source.name):
+                staged_thumbnail = write_thumbnail(
+                    staged_source, imported.item_id, imported.crop, staged_thumbnails
+                )
+                staged_files.append((staged_thumbnail, THUMBNAILS_DIR / staged_thumbnail.name))
 
         updated_manifest = stage_new_sprites(
             staged_sources, staged_optimized, MANIFEST_PATH
@@ -1565,8 +1632,8 @@ def _main():
         staged_manifest = staging_root / "sprite-manifest.ts"
         write_manifest(updated_manifest, staged_manifest, staged_optimized)
         staged_files.extend(
-            (staged_optimized / f"{entry.id}.webp", OPTIMIZED_DIR / f"{entry.id}.webp")
-            for entry in new_catalog_items
+            (staged_optimized / f"{imported.item_id}.webp", OPTIMIZED_DIR / f"{imported.item_id}.webp")
+            for imported in plan
         )
         replacements = []
         if updated_catalog is not None:

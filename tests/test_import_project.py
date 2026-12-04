@@ -136,6 +136,108 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_incremental_scene_and_wearable_import_preserves_ownership(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_top001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            for name in ("body002.png", "background002.png", "top__extra002.png"):
+                write_png(incoming / name)
+            # Backgrounds retain the full canvas even with transparent margins.
+            image = Image.new("RGBA", (20, 30))
+            image.putpixel((5, 6), (255, 0, 0, 255))
+            image.save(incoming / "background002.png")
+            before = active_files(root)
+            prepare = IMPORT_PROJECT._load_prepare_parser()
+            with (
+                patch.multiple(
+                    prepare, ROOT=root, SPRITES_DIR=root / "assets" / "sprites",
+                    CATALOG_PATH=root / "src" / "data" / "sprite-catalog.ts",
+                    PROJECT_CONFIG_PATH=root / "src" / "data" / "project-config.json",
+                    OPTIMIZED_DIR=root / "public" / "images" / "optimized",
+                    MANIFEST_PATH=root / "src" / "data" / "sprite-manifest.ts",
+                    THUMBNAILS_DIR=root / "public" / "images" / "thumbnails",
+                ),
+                patch.object(sys, "argv", ["prepare-sprites.py", str(incoming),
+                                          "--update-catalog", "--dry-run"]),
+                contextlib.redirect_stdout(StringIO()) as output,
+                contextlib.redirect_stderr(StringIO()) as errors,
+            ):
+                self.assertEqual(prepare.main(), 0, errors.getvalue())
+                self.assertEqual(active_files(root), before)
+                self.assertIn('id: "body002"', output.getvalue())
+                sys.argv.remove("--dry-run")
+                self.assertEqual(prepare.main(), 0, errors.getvalue())
+
+            catalog = (root / "src" / "data" / "sprite-catalog.ts").read_text(encoding="utf-8")
+            arrays = prepare._scene_arrays(catalog)
+            for collection, item in (("bases", "body002"), ("backgrounds", "background002")):
+                record = arrays[collection].records[-1]
+                self.assertEqual(prepare._record_string_field(catalog, record, "id"), item)
+                if collection == "bases":
+                    self.assertEqual(record[2]["placement"][2], "sharedSpritePlacement")
+                self.assertFalse((incoming / f"{item}.png").exists())
+                self.assertTrue((root / "public" / "images" / "optimized" / f"{item}.webp").exists())
+                self.assertFalse((root / "public" / "images" / "thumbnails" / f"{item}.png").exists())
+            self.assertTrue((root / "public" / "images" / "thumbnails" / "extra002.png").exists())
+            manifest = prepare.load_manifest(root / "src" / "data" / "sprite-manifest.ts")
+            background = manifest["sprites"]["assets/sprites/background002.png"]
+            self.assertEqual((background["x"], background["y"], background["width"], background["height"]),
+                             (0, 0, 20, 30))
+            state = json.loads((root / "src" / "data" / "project-import-state.json").read_text(encoding="utf-8"))
+            for name in ("body002", "background002"):
+                self.assertIn(f"assets/sprites/{name}.png", state["assets"])
+                self.assertIn(f"public/images/optimized/{name}.webp", state["assets"])
+            for name in ("body.png", "background.png", "character_top001.png"):
+                write_png(incoming / name)
+            for name in ("body002.png", "background002.png"):
+                (incoming / name).write_bytes((root / "assets" / "sprites" / name).read_bytes())
+            (incoming / "top__extra002.png").write_bytes(
+                (root / "assets" / "sprites" / "extra002.png").read_bytes()
+            )
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual([entry["id"] for entry in plan["catalog"]["bases"]], ["body", "body002"])
+            self.assertEqual([entry["id"] for entry in plan["catalog"]["backgrounds"]],
+                             ["background", "background002"])
+
+    def test_incremental_scene_failure_preserves_inputs_and_project(self):
+        for scenario in ("collision", "size", "publication"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                incoming = create_project(root)
+                IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+                name = "body.png" if scenario == "collision" else "body002.png"
+                write_png(incoming / name, size=(21, 30) if scenario == "size" else (20, 30))
+                before = active_files(root)
+                prepare = IMPORT_PROJECT._load_prepare_parser()
+                state_path = root / "src" / "data" / "project-import-state.json"
+                original_replace = prepare.os.replace
+
+                def fail_state(staged, target):
+                    if scenario == "publication" and Path(target) == state_path:
+                        raise OSError("injected state failure")
+                    original_replace(staged, target)
+
+                with (
+                    patch.multiple(
+                        prepare, ROOT=root, SPRITES_DIR=root / "assets" / "sprites",
+                        CATALOG_PATH=root / "src" / "data" / "sprite-catalog.ts",
+                        PROJECT_CONFIG_PATH=root / "src" / "data" / "project-config.json",
+                        OPTIMIZED_DIR=root / "public" / "images" / "optimized",
+                        MANIFEST_PATH=root / "src" / "data" / "sprite-manifest.ts",
+                        THUMBNAILS_DIR=root / "public" / "images" / "thumbnails",
+                    ),
+                    patch.object(prepare.os, "replace", side_effect=fail_state),
+                    patch.object(sys, "argv", ["prepare-sprites.py", str(incoming), "--update-catalog"]),
+                    contextlib.redirect_stdout(StringIO()),
+                    contextlib.redirect_stderr(StringIO()) as errors,
+                ):
+                    self.assertEqual(prepare.main(), 1)
+                self.assertEqual(active_files(root), before)
+                self.assertIn({"collision": "collision", "size": "canvas size",
+                               "publication": "rolled back"}[scenario], errors.getvalue())
+
     def test_multiple_scene_variants_are_published_and_preserved_on_replacement(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
