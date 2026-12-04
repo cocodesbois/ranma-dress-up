@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -135,6 +136,62 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_replacement_preserves_shared_placement_and_explicit_overrides(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            for name in ("character_top001.png", "character_shoes001.png"):
+                write_png(incoming / name)
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            source = catalog_path.read_text(encoding="utf-8")
+            parser = IMPORT_PROJECT._load_prepare_parser()
+            items, _ = parser._catalog_arrays(source)
+            self.assertTrue(all(
+                record[2]["placement"][2] == "sharedSpritePlacement"
+                for record in items.records
+            ))
+            declaration = source.index("const catalog: Catalog =") + len("const catalog: Catalog =")
+            fields, _ = parser._parse_catalog_object(
+                source, parser._skip_catalog_trivia(source, declaration)
+            )
+            base_fields, _ = parser._parse_catalog_object(source, fields["base"][0])
+            self.assertEqual(base_fields["placement"][2], "sharedSpritePlacement")
+
+            record = next(
+                record for record in items.records
+                if parser._record_string_field(source, record, "id") == "top001"
+            )
+            start, end, _ = record[2]["placement"]
+            source = source[:start] + "{ x: 7, y: 0, scale: 1, regX: 0, regY: 0 }" + source[end:]
+            source, replacements = re.subn(
+                r"(const sharedSpritePlacement\s*=\s*\{\s*x:\s*)0(?:\.0+)?",
+                r"\g<1>4", source, count=1,
+            )
+            self.assertEqual(replacements, 1)
+            catalog_path.write_text(source, encoding="utf-8")
+            for name in ("body.png", "background.png", "character_top001.png",
+                         "character_shoes001.png", "character_hat002.png"):
+                write_png(incoming / name)
+            plan = IMPORT_PROJECT.build_plan(root)
+            by_id = {item["id"]: item for item in plan["catalog"]["items"]}
+            self.assertEqual(by_id["top001"]["placement"]["x"], 7)
+            self.assertEqual(by_id["shoes001"]["placement"]["x"], 4)
+            IMPORT_PROJECT.apply_plan(plan, root)
+            source = catalog_path.read_text(encoding="utf-8")
+            items, _ = parser._catalog_arrays(source)
+            placements = {
+                parser._record_string_field(source, record, "id"): record[2]["placement"][2]
+                for record in items.records
+            }
+            self.assertEqual(placements["shoes001"], "sharedSpritePlacement")
+            self.assertEqual(placements["hat002"], "sharedSpritePlacement")
+            self.assertNotEqual(placements["top001"], "sharedSpritePlacement")
+            self.assertEqual(
+                IMPORT_PROJECT._read_shared_placement(source)["x"], 4
+            )
+
     def test_imported_catalog_typechecks_with_empty_incompatible_categories(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -151,6 +208,28 @@ class ImportProjectTests(unittest.TestCase):
                     "--strict", "--noEmit", "--resolveJsonModule", "--esModuleInterop",
                     "--moduleResolution", "bundler", "--module", "esnext", "--skipLibCheck",
                     "--target", "es2022", str(root / "src" / "data" / "sprite-catalog.ts"),
+                ],
+                check=True, capture_output=True, text=True,
+            )
+
+    def test_explicit_only_placements_typecheck_without_unused_locals(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            create_project(root)
+            plan = IMPORT_PROJECT.build_plan(root)
+            plan["sharedPlacement"]["base"] = False
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            catalog_path.write_text(IMPORT_PROJECT._catalog_text(plan), encoding="utf-8")
+            (root / "src" / "types.ts").write_text(
+                (ROOT / "src" / "types.ts").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    "node", str(ROOT / "node_modules" / "typescript" / "lib" / "tsc.js"),
+                    "--strict", "--noEmit", "--noUnusedLocals", "--resolveJsonModule",
+                    "--esModuleInterop", "--moduleResolution", "bundler", "--module", "esnext",
+                    "--skipLibCheck", "--target", "es2022", str(catalog_path),
                 ],
                 check=True, capture_output=True, text=True,
             )
