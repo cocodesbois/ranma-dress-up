@@ -75,6 +75,7 @@ describe("Vue wardrobe controls", () => {
       ],
     };
     const view = setup(false, sceneCatalog);
+    expect(view.element("#wardrobe-panel").classList.contains("has-scene-selectors")).toBe(true);
     view.store.setSceneItem("base", catalog.bases[0].id);
     view.store.setSceneItem("background", catalog.backgrounds[0].id);
     view.store.setPreviewReady(true);
@@ -87,6 +88,17 @@ describe("Vue wardrobe controls", () => {
     view.store.setSceneItem("base", "body2");
     await nextTick();
     expect(select.value).toBe("body2");
+    view.unmount();
+  });
+
+  it("uses the compact layout when only one body and background exist", () => {
+    const view = setup(false, {
+      ...catalog,
+      bases: [catalog.bases[0]],
+      backgrounds: [catalog.backgrounds[0]],
+    });
+    expect(view.element("#wardrobe-panel").classList.contains("has-scene-selectors")).toBe(false);
+    expect(document.querySelector(".scene-selectors")).toBeNull();
     view.unmount();
   });
 

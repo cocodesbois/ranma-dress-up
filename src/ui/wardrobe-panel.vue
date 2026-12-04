@@ -112,6 +112,7 @@ onUnmounted(() => {
     id="wardrobe-panel"
     ref="panel"
     class="wardrobe-panel"
+    :class="{ 'has-scene-selectors': catalog.bases.length > 1 || catalog.backgrounds.length > 1 }"
     aria-label="Wardrobe"
     :inert.attr="store.state.mobileWardrobe && !store.state.wardrobeOpen ? true : undefined"
     :aria-hidden="store.state.mobileWardrobe ? !store.state.wardrobeOpen : undefined"

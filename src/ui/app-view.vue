@@ -40,7 +40,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="page-shell">
+  <div
+    class="page-shell"
+    :class="{ 'has-scene-selectors': catalog.bases.length > 1 || catalog.backgrounds.length > 1 }"
+  >
     <header class="site-header">
       <a
         class="brand"
