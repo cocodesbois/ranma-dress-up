@@ -105,7 +105,6 @@ describe("published catalog constraints", () => {
       initialCategory: "tops",
     });
     expect(resolved.defaultOutfit).toBe(required(findPresetById(presets, "001")).look);
-    expect(resolved.defaultHairPosition).toBe("back");
     expect(resolved.initialCategory).toBe("tops");
   });
 
@@ -139,7 +138,6 @@ describe("createOutfitPresets", () => {
           id === "hair" ? "shared-hair001" : id === "tops" ? "tops-item001" : null,
         ]),
       ),
-      hairPosition: "back",
     });
     expect(presets[0].items[0]).toBe(presets[1].items[0]);
     expect(presets[0].look).not.toBe(presets[1].look);
@@ -160,23 +158,32 @@ describe("createOutfitPresets", () => {
     expect(() => createOutfitPresets(input)).toThrow('Unknown category "unknown" in outfit "005".');
   });
 
-  it("uses each outfit's hairPosition and defaults omitted values to back", () => {
+  it("accepts a position on a hair item shared by outfits", () => {
     const input = createCatalog();
-    input.outfits[1].hairPosition = "front";
+    input.items[0].hairPosition = "front";
 
-    expect(createOutfitPresets(input).map(({ hairPosition }) => hairPosition)).toEqual([
-      "back",
+    expect(createOutfitPresets(input).map(({ items }) => items[0].hairPosition)).toEqual([
+      "front",
       "front",
     ]);
   });
 
   it("rejects unsupported hair positions", () => {
     const input = createCatalog();
-    Object.assign(input.outfits[0], { hairPosition: "side" });
+    Object.assign(input.items[0], { hairPosition: "side" });
 
     expect(() => createOutfitPresets(input)).toThrow(
-      'Outfit "005" has invalid hairPosition "side".',
+      'Item "shared-hair001" has invalid hairPosition "side".',
     );
+  });
+
+  it("rejects positions on other items and legacy outfit positions", () => {
+    const input = createCatalog();
+    input.items[1].hairPosition = "front";
+    expect(() => createOutfitPresets(input)).toThrow("is not in the hair category");
+    delete input.items[1].hairPosition;
+    Object.assign(input.outfits[0], { hairPosition: "front" });
+    expect(() => createOutfitPresets(input)).toThrow('Outfit "005" has a legacy hairPosition');
   });
 
   it("rejects unknown item IDs", () => {
@@ -387,7 +394,6 @@ describe("preset lookup", () => {
   });
 
   it("resolves declared project defaults and rejects missing references", () => {
-    const defaultBackPreset = { ...presets[1], hairPosition: "back" as const };
     const project: ProjectData = {
       catalog: input,
       defaults: { preferredPresetId: "006", initialCategory: "pants" },
@@ -398,9 +404,8 @@ describe("preset lookup", () => {
         ],
       },
     };
-    expect(resolveProjectDefaults(project, [presets[0], defaultBackPreset])).toEqual({
+    expect(resolveProjectDefaults(project, presets)).toEqual({
       defaultOutfit: presets[1].look,
-      defaultHairPosition: "back",
       initialCategory: "pants",
     });
 

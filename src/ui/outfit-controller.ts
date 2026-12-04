@@ -17,7 +17,6 @@ export function createOutfitController({
   catalogModel,
   outfitPresets,
   defaultOutfit,
-  defaultHairPosition = "back",
   initialCategory,
   appState,
   statusController,
@@ -29,7 +28,6 @@ export function createOutfitController({
   catalogModel: typeof CatalogModel;
   outfitPresets: OutfitPreset[];
   defaultOutfit: Look;
-  defaultHairPosition?: OutfitPreset["hairPosition"];
   initialCategory: CategoryId | null;
   appState: Store;
   statusController: ReturnType<typeof createStatusController>;
@@ -156,7 +154,6 @@ export function createOutfitController({
       }
 
       appState.setOutfit(preset.look);
-      appState.setHairPosition(preset.hairPosition);
       const activeCategory = appState.getActiveCategory();
       const availableItemIds = getAvailableItemIds(activeCategory);
       appState.setCategoryLoadResult(
@@ -228,7 +225,6 @@ export function createOutfitController({
     appState.nextOutfitSelectionRequest();
     appState.setPendingPreset(null);
     appState.setOutfit(defaultOutfit);
-    appState.setHairPosition(defaultHairPosition);
     const availableItemIds = getAvailableItemIds(initialCategory);
     appState.setCategoryLoadResult(
       initialCategory,

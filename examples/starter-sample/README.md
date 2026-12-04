@@ -77,6 +77,17 @@ deterministic starting point.
 Open `src/data/project-config.json` and edit `composition.layers` to fix garment
 overlap before running the app:
 
+Hair items in `src/data/sprite-catalog.ts` default to `hairPosition: "back"`,
+which draws them immediately after the body. Set `hairPosition: "front"` on a
+hair item to use its position in `composition.layers`; place hair after the
+clothes it should cover. The position follows the selected hair, whether chosen
+manually or as part of an outfit.
+
+For an older catalog, move outfit-level `hairPosition` values to the
+corresponding hair items. Importers migrate unambiguous values when updating
+the catalog; if outfits sharing a hair item have different positions (including
+the default `"back"`), choose one position before retrying.
+
 ```powershell
 npm run dev
 ```

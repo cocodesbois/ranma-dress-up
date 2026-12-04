@@ -135,6 +135,26 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_imported_catalog_typechecks_with_empty_incompatible_categories(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_hair001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+            (root / "src" / "types.ts").write_text(
+                (ROOT / "src" / "types.ts").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    "node", str(ROOT / "node_modules" / "typescript" / "lib" / "tsc.js"),
+                    "--strict", "--noEmit", "--resolveJsonModule", "--esModuleInterop",
+                    "--moduleResolution", "bundler", "--module", "esnext", "--skipLibCheck",
+                    "--target", "es2022", str(root / "src" / "data" / "sprite-catalog.ts"),
+                ],
+                check=True, capture_output=True, text=True,
+            )
+
     def test_imported_catalog_uses_project_config_as_the_only_rule_source(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -248,21 +268,17 @@ class ImportProjectTests(unittest.TestCase):
             config_path.write_text(json.dumps(config), encoding="utf-8")
             catalog_path = root / "src" / "data" / "sprite-catalog.ts"
             catalog_path.write_text(
-                catalog_path.read_text(encoding="utf-8")
-                .replace("Outfit 001", "My favorite")
-                .replace(
-                    '"label": "My favorite",',
-                    '"label": "My favorite", "hairPosition": "back",',
+                catalog_path.read_text(encoding="utf-8").replace(
+                    "Outfit 001", "My favorite"
                 ),
                 encoding="utf-8",
             )
             source = catalog_path.read_text(encoding="utf-8")
-            self.assertIn('"hairPosition": "back"', source)
             parser = IMPORT_PROJECT._load_prepare_parser()
             _, outfits = parser._catalog_arrays(source)
-            self.assertEqual(
-                IMPORT_PROJECT._read_presets(source, parser, outfits)[0]["hairPosition"],
-                "back",
+            self.assertNotIn(
+                "hairPosition",
+                IMPORT_PROJECT._read_presets(source, parser, outfits)[0],
             )
             for name in ("body.png", "background.png", "character_top001.png"):
                 write_png(incoming / name)
@@ -271,12 +287,84 @@ class ImportProjectTests(unittest.TestCase):
             self.assertEqual(plan["projectConfig"]["requiredCategories"], ["top"])
             self.assertEqual(plan["categories"][0]["label"], "Custom tops")
             self.assertEqual(plan["presets"][0]["label"], "My favorite")
-            self.assertEqual(plan["presets"][0]["hairPosition"], "back")
+            self.assertNotIn("hairPosition", plan["presets"][0])
             (incoming / "character_top001.png").unlink()
             before = active_files(root)
             with self.assertRaisesRegex(RuntimeError, 'Cannot preserve preset "001"'):
                 IMPORT_PROJECT.build_plan(root)
             self.assertEqual(active_files(root), before)
+
+    def test_complete_replacement_migrates_legacy_hair_position_to_hair_item(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_hair001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            source = catalog_path.read_text(encoding="utf-8")
+            source = source.replace('hairPosition: "back",', "")
+            source = source.replace('"hairPosition": "back",', "")
+            source = source.replace('"hairPosition": "back"', "")
+            self.assertNotIn("hairPosition", source)
+            parser = IMPORT_PROJECT._load_prepare_parser()
+            _, outfits = parser._catalog_arrays(source)
+            source = source[:outfits.opening] + "[]" + source[outfits.closing + 1:]
+            _, outfits = parser._catalog_arrays(source)
+            source = parser._append_array_records(
+                source,
+                outfits,
+                [
+                    '{ id: "001", label: "Front hairstyle", '
+                    'items: { hair: "hair001" }, hairPosition: "front" }'
+                ],
+            )
+            _, outfits = parser._catalog_arrays(source)
+            self.assertEqual(len(outfits.records), 1)
+            catalog_path.write_text(source, encoding="utf-8")
+            for name in ("body.png", "background.png", "character_hair001.png"):
+                write_png(incoming / name)
+
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(
+                next(item for item in plan["items"] if item["id"] == "hair001")[
+                    "hairPosition"
+                ],
+                "front",
+            )
+            self.assertNotIn("hairPosition", plan["presets"][0])
+            updated = IMPORT_PROJECT._catalog_text(plan)
+            items, outfits = parser._catalog_arrays(updated)
+            hair = next(
+                record for record in items.records
+                if parser._record_string_field(updated, record, "id") == "hair001"
+            )
+            self.assertEqual(
+                parser._record_string_field(updated, hair, "hairPosition"), "front"
+            )
+            self.assertNotIn("hairPosition", outfits.records[0][2])
+
+    def test_complete_replacement_preserves_existing_item_hair_position(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            write_png(incoming / "character_hair001.png")
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            source = catalog_path.read_text(encoding="utf-8")
+            self.assertIn('"hairPosition": "back"', source)
+            source = source.replace('"hairPosition": "back"', '"hairPosition": "front"')
+            catalog_path.write_text(source, encoding="utf-8")
+            for name in ("body.png", "background.png", "character_hair001.png"):
+                write_png(incoming / name)
+            plan = IMPORT_PROJECT.build_plan(root)
+            self.assertEqual(
+                next(item for item in plan["items"] if item["id"] == "hair001")[
+                    "hairPosition"
+                ],
+                "front",
+            )
 
     def test_explicit_ids_and_lexical_item_order_in_replacement(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -27,14 +27,13 @@ if (!spriteManifest) {
 
 const { catalog } = projectData;
 const outfitPresets = catalogModel.createOutfitPresets(catalog);
-const { defaultOutfit, defaultHairPosition, initialCategory } = catalogModel.resolveProjectDefaults(
+const { defaultOutfit, initialCategory } = catalogModel.resolveProjectDefaults(
   projectData,
   outfitPresets,
 );
 
 const appState = createStore({
   defaultOutfit,
-  defaultHairPosition,
   initialActiveCategory: initialCategory,
 });
 const mobileWardrobe = window.matchMedia("(max-width: 720px)");
@@ -60,7 +59,6 @@ const app = createApp(AppView, {
       composition: projectData.composition,
       outfitPresets,
       defaultOutfit,
-      defaultHairPosition,
       initialCategory,
       appState,
       statusController,

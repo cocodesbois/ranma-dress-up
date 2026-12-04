@@ -8,9 +8,10 @@ import type { ProjectData } from "../src/types";
 import { item, layer, manifest } from "./fixtures";
 
 describe("preview construction", () => {
-  it("draws omitted hairPosition behind clothes at startup and Reset, while honoring front", async () => {
+  it("follows the selected hair item across presets, manual changes, removal and Reset", async () => {
     const top = item("top001", "tops");
     const hair = item("hair001", "hair");
+    const frontHair = { ...item("hair002", "hair"), hairPosition: "front" as const };
     const project: ProjectData = {
       catalog: {
         background: { source: "background.png" },
@@ -19,14 +20,13 @@ describe("preview construction", () => {
           { id: "tops", label: "Tops" },
           { id: "hair", label: "Hair" },
         ],
-        items: [top, hair],
+        items: [top, hair, frontHair],
         outfits: [
           { id: "001", label: "Back", items: { tops: top.id, hair: hair.id } },
           {
             id: "002",
             label: "Front",
-            items: { tops: top.id, hair: hair.id },
-            hairPosition: "front",
+            items: { tops: top.id, hair: frontHair.id },
           },
         ],
       },
@@ -40,11 +40,12 @@ describe("preview construction", () => {
       },
     };
     const presets = catalogModel.createOutfitPresets(project.catalog);
-    const { defaultOutfit, defaultHairPosition, initialCategory } =
-      catalogModel.resolveProjectDefaults(project, presets);
+    const { defaultOutfit, initialCategory } = catalogModel.resolveProjectDefaults(
+      project,
+      presets,
+    );
     const appState = createStore({
       defaultOutfit,
-      defaultHairPosition,
       initialActiveCategory: initialCategory,
     });
     const preview = document.createElement("canvas");
@@ -63,7 +64,6 @@ describe("preview construction", () => {
       composition: project.composition,
       outfitPresets: presets,
       defaultOutfit,
-      defaultHairPosition,
       initialCategory,
       appState,
       statusController: createStatusController(appState),
@@ -96,7 +96,34 @@ describe("preview construction", () => {
       project.catalog.background.source,
       project.catalog.base.source,
       top.source,
+      frontHair.source,
+    ]);
+
+    context.drawImage.mockClear();
+    controller.selectCategory({ id: "hair", label: "Hair" });
+    controller.selectItem(hair);
+    expect(drawnSources()).toEqual([
+      project.catalog.background.source,
+      project.catalog.base.source,
       hair.source,
+      top.source,
+    ]);
+
+    context.drawImage.mockClear();
+    controller.selectItem(frontHair);
+    expect(drawnSources()).toEqual([
+      project.catalog.background.source,
+      project.catalog.base.source,
+      top.source,
+      frontHair.source,
+    ]);
+
+    context.drawImage.mockClear();
+    controller.removeActiveCategoryItem();
+    expect(drawnSources()).toEqual([
+      project.catalog.background.source,
+      project.catalog.base.source,
+      top.source,
     ]);
 
     context.drawImage.mockClear();
@@ -151,7 +178,6 @@ describe("preview construction", () => {
       },
       outfitPresets: [],
       defaultOutfit: {},
-      defaultHairPosition: "front",
       initialCategory: "tops",
       appState,
       statusController: createStatusController(appState),

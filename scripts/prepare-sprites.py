@@ -337,6 +337,166 @@ def _read_outfit_items(source: str, record) -> dict[str, str]:
     }
 
 
+def _catalog_property_spans(source: str, opening: int):
+    """Return top-level object property keys and comma offsets for safe edits."""
+    properties = []
+    offset = opening + 1
+    while True:
+        offset = _skip_catalog_trivia(source, offset)
+        if offset >= len(source):
+            raise RuntimeError("Could not safely parse sprite-catalog.ts: unclosed object.")
+        if source[offset] == "}":
+            return properties
+        key_start = offset
+        if source[offset] in ('"', "'"):
+            key, offset = _read_catalog_string(source, offset)
+        else:
+            match = re.match(r"[A-Za-z_$][A-Za-z0-9_$]*", source[offset:])
+            if not match:
+                raise RuntimeError(
+                    "Could not safely parse sprite-catalog.ts: unrecognized object property."
+                )
+            key = match.group(0)
+            offset += len(key)
+        offset = _skip_catalog_trivia(source, offset)
+        value_start = _skip_catalog_trivia(source, offset + 1)
+        value_end = _scan_catalog_value(source, value_start)
+        separator = _skip_catalog_trivia(source, value_end)
+        comma = separator if separator < len(source) and source[separator] == "," else None
+        properties.append((key, key_start, value_end, comma))
+        offset = comma + 1 if comma is not None else value_end
+
+
+def _insert_item_hair_positions(source: str, positions: dict[str, str]) -> str:
+    """Add migrated item-level hair positions without rewriting other catalog text."""
+    if not positions:
+        return source
+    items, _ = _catalog_arrays(source)
+    insertions = []
+    for record in items.records:
+        item_id = _record_string_field(source, record, "id")
+        position = positions.get(item_id)
+        if position is None or "hairPosition" in record[2]:
+            continue
+        properties = _catalog_property_spans(source, record[0])
+        last = properties[-1]
+        _, _, value_end, comma = last
+        value = f'hairPosition: "{position}"'
+        if comma is not None:
+            insertions.append((comma + 1, f"\n      {value},"))
+        else:
+            same_line = "\n" not in source[last[1]:record[1] - 1]
+            insertions.append((value_end, f", {value}" if same_line else f",\n      {value}"))
+    for offset, text in sorted(insertions, reverse=True):
+        source = source[:offset] + text + source[offset:]
+    return source
+
+
+def _remove_outfit_hair_positions(source: str) -> str:
+    """Remove migrated legacy preset fields while preserving surrounding source."""
+    _, outfits = _catalog_arrays(source)
+    removals = []
+    for record in outfits.records:
+        if "hairPosition" not in record[2]:
+            continue
+        properties = _catalog_property_spans(source, record[0])
+        target_index = next(
+            index for index, prop in enumerate(properties) if prop[0] == "hairPosition"
+        )
+        _, key_start, value_end, comma = properties[target_index]
+        if comma is not None:
+            removals.append((key_start, comma + 1))
+        elif target_index:
+            previous_comma = properties[target_index - 1][3]
+            if previous_comma is None:
+                raise RuntimeError("Could not safely remove legacy hairPosition from outfit.")
+            removals.append((previous_comma, value_end))
+        else:
+            removals.append((key_start, value_end))
+    for start, end in sorted(removals, reverse=True):
+        source = source[:start] + source[end:]
+    return source
+
+
+def migrate_legacy_hair_positions(source: str) -> str:
+    """Move legacy outfit positions onto hair items, rejecting ambiguous mappings."""
+    items, outfits = _catalog_arrays(source)
+    item_categories = {}
+    item_positions = {}
+    for record in items.records:
+        item_id = _record_string_field(source, record, "id")
+        category = _record_string_field(source, record, "category")
+        if item_id in item_categories:
+            raise RuntimeError(f'Cannot migrate hair positions: duplicate item ID "{item_id}".')
+        item_categories[item_id] = category
+        if "hairPosition" in record[2]:
+            if category != "hair":
+                raise RuntimeError(
+                    f'Cannot preserve hairPosition for non-hair item "{item_id}".'
+                )
+            position = _record_string_field(source, record, "hairPosition")
+            if position not in ("front", "back"):
+                raise RuntimeError(
+                    f'Cannot preserve item "{item_id}": invalid hairPosition.'
+                )
+            item_positions[item_id] = position
+
+    legacy_present = False
+    outfit_data = []
+    for record in outfits.records:
+        outfit_id = _record_string_field(source, record, "id")
+        position = None
+        if "hairPosition" in record[2]:
+            legacy_present = True
+            position = _record_string_field(source, record, "hairPosition")
+            if position not in ("front", "back"):
+                raise RuntimeError(
+                    f'Cannot preserve outfit "{outfit_id}": invalid hairPosition.'
+                )
+        selections = _read_outfit_items(source, record)
+        outfit_data.append((outfit_id, position, selections))
+
+    if not legacy_present:
+        return source
+
+    migrated = {}
+    for outfit_id, position, selections in outfit_data:
+        hair_id = selections.get("hair")
+        if hair_id is None:
+            if position is not None:
+                raise RuntimeError(
+                    f'Cannot migrate outfit "{outfit_id}": hairPosition has no selected hair item.'
+                )
+            continue
+        if item_categories.get(hair_id) != "hair":
+            raise RuntimeError(
+                f'Cannot migrate outfit "{outfit_id}": hair item "{hair_id}" is missing or invalid.'
+            )
+        effective_position = position or "back"
+        previous = migrated.get(hair_id)
+        if previous is not None and previous != effective_position:
+            raise RuntimeError(
+                f'Cannot migrate shared hair item "{hair_id}": outfits select conflicting '
+                f'positions "{previous}" and "{effective_position}".'
+            )
+        migrated[hair_id] = effective_position
+
+    for item_id, position in migrated.items():
+        existing_position = item_positions.get(item_id)
+        if existing_position is not None and existing_position != position:
+            raise RuntimeError(
+                f'Cannot migrate shared hair item "{item_id}": item-level position '
+                f'"{existing_position}" conflicts with legacy outfit position "{position}".'
+            )
+
+    source = _insert_item_hair_positions(
+        source,
+        {item_id: position for item_id, position in migrated.items()
+         if item_id not in item_positions},
+    )
+    return _remove_outfit_hair_positions(source)
+
+
 def _append_array_records(source: str, array: CatalogArray, additions: list[str]) -> str:
     """Append generated records while leaving all existing array text untouched."""
     if not additions:
@@ -499,8 +659,9 @@ def _format_catalog_item(item: CatalogItemEntry) -> str:
         f'      source: "{item.source}",\n'
         f'      thumbnailSource: "{item.thumbnail_source}",\n'
         f"      thumbnail: {{ x: {x}, y: {y}, width: {width}, height: {height} }},\n"
-        "      placement: sharedSpritePlacement\n"
-        "    }"
+        "      placement: sharedSpritePlacement,\n"
+        + ('      hairPosition: "back",\n' if item.category == "hair" else "")
+        + "    }"
     )
 
 
@@ -866,7 +1027,7 @@ def update_catalog_items(
     explicit_outfit_ids: set[str] | None = None,
 ) -> str:
     """Validate and optionally apply catalog additions while preserving existing source."""
-    catalog_text = _read_catalog(catalog_path)
+    catalog_text = migrate_legacy_hair_positions(_read_catalog(catalog_path))
     items_array, outfits_array = _catalog_arrays(catalog_text)
 
     category_order = [category["id"] for category in categories]

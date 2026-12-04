@@ -254,6 +254,14 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
     if (!outfitCategories.has(item.category)) {
       throw new Error(`Item "${item.id}" uses unknown category "${item.category}".`);
     }
+    if (item.hairPosition !== undefined) {
+      if (item.category !== "hair") {
+        throw new Error(`Item "${item.id}" has hairPosition but is not in the hair category.`);
+      }
+      if (item.hairPosition !== "front" && item.hairPosition !== "back") {
+        throw new Error(`Item "${item.id}" has invalid hairPosition "${item.hairPosition}".`);
+      }
+    }
   }
   if (!Array.isArray(catalog.outfits)) {
     throw new Error("Catalog outfits must be an array.");
@@ -262,6 +270,9 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
   for (const outfit of catalog.outfits) {
     if (!outfit || typeof outfit !== "object") {
       throw new Error("Catalog outfits must contain outfit objects.");
+    }
+    if ("hairPosition" in outfit) {
+      throw new Error(`Outfit "${outfit.id}" has a legacy hairPosition; move it to its hair item.`);
     }
     if (typeof outfit.id !== "string" || !NUMERIC_PRESET_ID_PATTERN.test(outfit.id)) {
       throw new Error(
@@ -279,11 +290,6 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
     if (!outfit.items || typeof outfit.items !== "object" || Array.isArray(outfit.items)) {
       throw new Error(`Outfit "${outfit.id}" must define items by category.`);
     }
-    const hairPosition = outfit.hairPosition ?? "back";
-    if (hairPosition !== "front" && hairPosition !== "back") {
-      throw new Error(`Outfit "${outfit.id}" has invalid hairPosition "${hairPosition}".`);
-    }
-
     const look: Look = Object.fromEntries(
       [...outfitCategories].map((category) => [category, null]),
     );
@@ -332,7 +338,7 @@ export function createOutfitPresets(catalog: Catalog): OutfitPreset[] {
       );
     }
 
-    return { id: outfit.id, label: outfit.label, items, look, hairPosition };
+    return { id: outfit.id, label: outfit.label, items, look };
   });
 }
 
@@ -389,7 +395,6 @@ export function resolveProjectDefaults(project: ProjectData, outfitPresets: Outf
   if (defaults.preferredPresetId === null) {
     return {
       defaultOutfit: {},
-      defaultHairPosition: "back" as const,
       initialCategory: defaults.initialCategory,
     };
   }
@@ -403,7 +408,6 @@ export function resolveProjectDefaults(project: ProjectData, outfitPresets: Outf
 
   return {
     defaultOutfit: preset.look,
-    defaultHairPosition: preset.hairPosition,
     initialCategory: defaults.initialCategory,
   };
 }

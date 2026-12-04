@@ -39,6 +39,7 @@ export interface Item extends Layer {
   category: CategoryId;
   thumbnail: Crop;
   thumbnailSource?: string;
+  hairPosition?: HairPosition;
 }
 
 export interface Category {
@@ -51,7 +52,6 @@ export interface Outfit {
   id: string;
   label: string;
   items: Partial<Record<CategoryId, string>>;
-  hairPosition?: HairPosition;
 }
 
 /** Whether the selected hair sprite renders over or under the outfit layers. */
@@ -99,7 +99,6 @@ export interface OutfitPreset {
   label: string;
   items: Item[];
   look: Look;
-  hairPosition: HairPosition;
 }
 
 /** Generated manifest; file URLs are relative to the Vite public root. */

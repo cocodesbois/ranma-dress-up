@@ -28,11 +28,9 @@ function deferred() {
 function setup({
   failing = new Set<string>(),
   presets = outfitPresets,
-  defaultHairPosition = "back",
 }: {
   failing?: Set<string>;
   presets?: OutfitPreset[];
-  defaultHairPosition?: OutfitPreset["hairPosition"];
 } = {}) {
   const loaded = new Set<string>();
   const sprite = {
@@ -56,7 +54,6 @@ function setup({
   };
   const appState = createStore({
     defaultOutfit,
-    defaultHairPosition,
     initialActiveCategory: "tops",
   });
   const statusController = {
@@ -76,7 +73,6 @@ function setup({
     catalogModel,
     outfitPresets: presets,
     defaultOutfit,
-    defaultHairPosition,
     initialCategory: "tops",
     appState,
     statusController,
@@ -291,23 +287,6 @@ describe("preset selection and redraws", () => {
 
     expect(appState.getOutfit()).toEqual(preset.look);
     expect(canvasRenderer.drawOutfit).toHaveBeenCalledOnce();
-  });
-
-  it("applies each preset hair position, keeps it for manual edits, and restores it on Reset", async () => {
-    const presets = outfitPresets.map((preset) =>
-      preset.id === "002" ? { ...preset, hairPosition: "front" as const } : preset,
-    );
-    const { controller, appState } = setup({ presets });
-
-    controller.selectOutfitById("002");
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    expect(appState.getHairPosition()).toBe("front");
-
-    controller.selectItem(required(otherTops[0]));
-    expect(appState.getHairPosition()).toBe("front");
-
-    controller.resetOutfit();
-    expect(appState.getHairPosition()).toBe("back");
   });
 
   it("does not apply or redraw a preset load invalidated by Reset", async () => {
