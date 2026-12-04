@@ -70,6 +70,8 @@ npm run import:project
 The first import replaces the sample body and background and creates
 categories, items, presets, thumbnails, optimized images and the manifest from
 the filenames and artwork; do not edit the catalog or declare categories first.
+Categories and wardrobe rules live in `src/data/project-config.json`; the
+catalog reads them directly from that file.
 On an untouched starter, the initial body/category layer order is only a
 deterministic starting point.
 Open `src/data/project-config.json` and edit `composition.layers` to fix garment

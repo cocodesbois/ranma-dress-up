@@ -26,7 +26,9 @@ const catalog: Catalog = {
   categories: projectConfig.categories,
   requiredCategories: projectConfig.requiredCategories,
   requiredCategoryGroups: projectConfig.requiredCategoryGroups,
-  incompatibleCategories: [],
+  incompatibleCategories: projectConfig.incompatibleCategories.map(
+    ([first, second]): [string, string] => [first, second],
+  ),
   items: [],
   outfits: [],
 };
