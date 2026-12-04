@@ -105,7 +105,7 @@ const spriteManifest: Types.SpriteManifest = {
       "y": 0,
       "width": 6643,
       "height": 6507,
-      "sourceHash": "680b0e2619a601b21778b394e43216a992cb0efe"
+      "sourceHash": "34a2b63888aefbd65afa4f18d8a905fa6a5ab227"
     },
     "assets/sprites/body.png": {
       "file": "images/optimized/body.webp",
