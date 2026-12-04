@@ -38,6 +38,12 @@ retained layer order and append new categories. Body/background-only input
 produces an empty look on the first replacement; later remove dependent
 settings and presets first.
 
+New body and wearable entries use `sharedSpritePlacement` in
+`src/data/sprite-catalog.ts`. Editing it moves all entries that reference it
+together. Explicit per-item or body placement objects remain independent and
+are preserved on replacement; older generated catalogs may contain such
+objects and can be changed to reference `sharedSpritePlacement` manually.
+
 Hair items may set `hairPosition: "front"` in `src/data/sprite-catalog.ts`;
 otherwise they default to `"back"`. Front uses the hair entry's position in
 `composition.layers`, so place it after the clothes it should cover. Back
