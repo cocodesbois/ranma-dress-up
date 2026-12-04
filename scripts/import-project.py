@@ -748,10 +748,6 @@ def build_plan(project_root=ROOT, reconcile_ownership=False):
             "source": "assets/sprites/body.png",
             "placement": copy.deepcopy(previous_base["placement"] if previous_base else placement),
         },
-        "categories": categories,
-        "requiredCategories": copy.deepcopy(project_config["requiredCategories"]),
-        "requiredCategoryGroups": copy.deepcopy(project_config["requiredCategoryGroups"]),
-        "incompatibleCategories": copy.deepcopy(project_config["incompatibleCategories"]),
         "items": planned_items,
         "outfits": presets,
     }
@@ -882,7 +878,18 @@ def _catalog_text(plan):
     catalog = copy.deepcopy(plan["catalog"])
     for item in catalog["items"]:
         item.pop("input")
-    text = json.dumps(catalog, indent=2)
+    fields = []
+    for key, value in catalog.items():
+        if key == "items":
+            fields.extend([
+                "categories: projectConfig.categories",
+                "requiredCategories: projectConfig.requiredCategories",
+                "requiredCategoryGroups: projectConfig.requiredCategoryGroups",
+                "incompatibleCategories: projectConfig.incompatibleCategories.map("
+                "([first, second]): [string, string] => [first, second])",
+            ])
+        fields.append(f"{json.dumps(key)}: {json.dumps(value, indent=2)}")
+    text = "{\n" + ",\n".join(fields) + "\n}"
     placement = ", ".join(f"{key}: {value}" for key, value in plan["placement"].items())
     # Keep the incremental importer's established shared transform boundary.
     return (
@@ -894,14 +901,6 @@ def _catalog_text(plan):
         f"const sharedSpritePlacement = {{ {placement} }};\n"
         f"const catalog: Catalog = {text};\n"
         "catalog.base.placement = { ...sharedSpritePlacement, ...catalog.base.placement };\n"
-        "catalog.categories = projectConfig.categories;\n"
-        "catalog.requiredCategories = projectConfig.requiredCategories;\n"
-        "catalog.requiredCategoryGroups = projectConfig.requiredCategoryGroups;\n"
-        "function copyIncompatiblePair(pair: readonly string[]): [string, string] {\n"
-        "  return [pair[0], pair[1]];\n"
-        "}\n"
-        "catalog.incompatibleCategories = "
-        "projectConfig.incompatibleCategories.map(copyIncompatiblePair);\n"
         "export default catalog;\n"
     )
 

@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -134,6 +135,55 @@ def active_files(root):
 
 
 class ImportProjectTests(unittest.TestCase):
+    def test_imported_catalog_uses_project_config_as_the_only_rule_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            incoming = create_project(root)
+            for name in ("character_top001.png", "character_shoes001.png"):
+                write_png(incoming / name)
+            IMPORT_PROJECT.apply_plan(IMPORT_PROJECT.build_plan(root), root)
+
+            catalog_path = root / "src" / "data" / "sprite-catalog.ts"
+            source = catalog_path.read_text(encoding="utf-8")
+            parser = IMPORT_PROJECT._load_prepare_parser()
+            declaration = source.index("const catalog: Catalog =") + len("const catalog: Catalog =")
+            fields, _ = parser._parse_catalog_object(
+                source, parser._skip_catalog_trivia(source, declaration)
+            )
+            for field in ("categories", "requiredCategories", "requiredCategoryGroups"):
+                self.assertEqual(fields[field][2], f"projectConfig.{field}")
+            self.assertTrue(
+                fields["incompatibleCategories"][2].startswith(
+                    "projectConfig.incompatibleCategories.map("
+                )
+            )
+            for field in ("categories", "requiredCategories", "requiredCategoryGroups",
+                          "incompatibleCategories"):
+                self.assertNotIn(f"catalog.{field} =", source)
+
+            config_path = root / "src" / "data" / "project-config.json"
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["categories"][0]["label"] = "Updated after import"
+            config["requiredCategories"] = ["top"]
+            config["requiredCategoryGroups"] = [["top", "shoes"]]
+            config["incompatibleCategories"] = [["top", "shoes"]]
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            check = root / "check-catalog.ts"
+            check.write_text(
+                'import assert from "node:assert/strict";\n'
+                'import catalog from "./src/data/sprite-catalog";\n'
+                'import config from "./src/data/project-config.json";\n'
+                'assert.deepEqual(catalog.categories, config.categories);\n'
+                'assert.deepEqual(catalog.requiredCategories, config.requiredCategories);\n'
+                'assert.deepEqual(catalog.requiredCategoryGroups, config.requiredCategoryGroups);\n'
+                'assert.deepEqual(catalog.incompatibleCategories, config.incompatibleCategories);\n',
+                encoding="utf-8",
+            )
+            subprocess.run(
+                ["node", str(ROOT / "node_modules" / "tsx" / "dist" / "cli.mjs"), str(check)],
+                check=True, capture_output=True, text=True,
+            )
+
     def test_first_replacement_preserves_preconfigured_settings(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
