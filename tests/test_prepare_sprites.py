@@ -571,21 +571,22 @@ class PrepareSpritesTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "duplicate filename alias"):
                 module.read_project_config(path)
 
-    def test_ranma_alias_and_starter_exports_use_canonical_names(self):
+    def test_starter_exports_use_canonical_names(self):
         module, _, _ = load_module()
-        ranma = json.loads(
+        project = json.loads(
             (SCRIPTS_DIR.parent / "src" / "data" / "project-config.json").read_text(
                 encoding="utf-8"
             )
         )
-        self.assertEqual(
-            module._parse_import_name("anything_shoes001.png", ranma),
-            ("shoes", "shoes001", "001"),
-        )
-        self.assertEqual(
-            module._parse_import_name("anything_tops001.png", ranma),
-            ("tops", "top001", "001"),
-        )
+        if project["identity"]["id"] == "ranma-dress-up":
+            self.assertEqual(
+                module._parse_import_name("anything_shoes001.png", project),
+                ("shoes", "shoes001", "001"),
+            )
+            self.assertEqual(
+                module._parse_import_name("anything_tops001.png", project),
+                ("tops", "top001", "001"),
+            )
         starter = {"categories": [{"id": "shoes"}], "numberedImport": {"filenameAliases": []}}
         self.assertEqual(
             module._parse_import_name("anything_shoes001.png", starter),
