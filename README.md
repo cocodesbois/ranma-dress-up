@@ -74,13 +74,18 @@ The proposed one-command replacement workflow is planned in
 The identity section in `src/data/project-config.json` names the icon artwork
 and background color. Browser icons, the header logo, the 180px Apple touch
 icon, and the 192px/512px install icons use that artwork, centered without
-cropping or stretching. The SVG embeds the original raster artwork; it is not a
-vector trace. The same section configures the app's HTML title, accessible
-branding, download filename, web manifest and deployment base path.
+cropping, stretching or added padding. Non-square artwork is contained against
+the configured background. The source can be a raster image or a self-contained
+SVG with a viewBox; raster artwork is embedded in the SVG, not vector traced.
+Each ICO frame is rendered at its own size. The same section configures the
+app's HTML title, accessible branding, download filename, web manifest and
+deployment base path.
 
-After replacing the source, regenerate the committed icons with Pillow installed:
+After replacing the source or changing the background, regenerate the committed
+icons:
 
 ```powershell
+python -m pip install -r scripts/requirements-icons.txt
 python scripts/generate-icons.py
 ```
 

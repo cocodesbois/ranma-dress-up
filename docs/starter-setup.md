@@ -152,7 +152,7 @@ Run from the repository root and choose a destination that does not exist:
 python scripts/create-starter.py ..\sunny-paper-doll
 Set-Location ..\sunny-paper-doll
 npm ci
-python -m pip install Pillow
+python -m pip install -r scripts/requirements-icons.txt
 ```
 
 The command refuses an existing destination and builds in a temporary sibling
