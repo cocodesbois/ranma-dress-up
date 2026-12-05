@@ -12,13 +12,13 @@ byte-for-byte; the starter does not draw, reconstruct or resize them.
 
 ## Install and run
 
-Use Node.js 22.18+ in the 22.x line, or 24.11+, and Python with Pillow for
-artwork tooling. From this app's root directory, install dependencies and start
-the development server:
+Use Node.js 22.18+ in the 22.x line, or 24.11+, and Python for artwork tooling.
+From this app's root directory, install dependencies and start the development
+server:
 
 ```powershell
 npm ci
-python -m pip install Pillow
+python -m pip install -r scripts/requirements-icons.txt
 npm run dev
 ```
 
@@ -157,7 +157,9 @@ Keep the PWA-only `pwa.themeColor` and `pwa.backgroundColor` separate from the
 page palette. Vite includes `themeColor` in browser metadata and the web
 manifest on build. After changing `backgroundColor` or `identity.iconSource`,
 regenerate icons with `python scripts/generate-icons.py`, then rebuild and
-deploy to publish the updated metadata and icons.
+deploy to publish the updated metadata and icons. `iconSource` can be a raster
+image or a self-contained SVG with a viewBox. Artwork is contained without
+cropping or added padding, and each ICO frame is rendered at its own size.
 
 ## Add a new outfit
 
