@@ -75,6 +75,14 @@ const spriteManifest: Types.SpriteManifest = {
       "height": 655,
       "sourceHash": "7f4fc3c670eb1bc51ed7593425907b1d507c9e6d"
     },
+    "assets/sprites/accessories037.png": {
+      "file": "images/optimized/accessories037.webp",
+      "x": 1206,
+      "y": 2237,
+      "width": 3173,
+      "height": 1401,
+      "sourceHash": "e3c41aa585071ac27b1d35c172919484f1e329f1"
+    },
     "assets/sprites/apron021.png": {
       "file": "images/optimized/apron021.webp",
       "x": 2762,
@@ -203,6 +211,14 @@ const spriteManifest: Types.SpriteManifest = {
       "height": 431,
       "sourceHash": "2aceeae6f2725ae3c8143b7800422a35744e9223"
     },
+    "assets/sprites/bracelets037.png": {
+      "file": "images/optimized/bracelets037.webp",
+      "x": 2401,
+      "y": 2725,
+      "width": 1653,
+      "height": 446,
+      "sourceHash": "a4b6b68a8cd18e70d86f81271fa014c8215ddbb4"
+    },
     "assets/sprites/bras032.png": {
       "file": "images/optimized/bras032.webp",
       "x": 2909,
@@ -258,6 +274,14 @@ const spriteManifest: Types.SpriteManifest = {
       "width": 1964,
       "height": 2850,
       "sourceHash": "13de9f552d02c382d7e3c9594585cd3e96cc253a"
+    },
+    "assets/sprites/dress037.png": {
+      "file": "images/optimized/dress037.webp",
+      "x": 2730,
+      "y": 1953,
+      "width": 926,
+      "height": 1411,
+      "sourceHash": "cce114f772bfc07994c9c430b9dca2b7d43ae2ab"
     },
     "assets/sprites/glasses023.png": {
       "file": "images/optimized/glasses023.webp",
@@ -723,6 +747,14 @@ const spriteManifest: Types.SpriteManifest = {
       "height": 691,
       "sourceHash": "d2b628cba6703b2fcbd399fa391d29849797b4c5"
     },
+    "assets/sprites/shoes037.png": {
+      "file": "images/optimized/shoes037.webp",
+      "x": 3127,
+      "y": 5053,
+      "width": 1207,
+      "height": 712,
+      "sourceHash": "ba3fdabac9156ad7b88af68b2830b6850cbb8b95"
+    },
     "assets/sprites/slip006.png": {
       "file": "images/optimized/slip006.webp",
       "x": 2861,
@@ -810,6 +842,14 @@ const spriteManifest: Types.SpriteManifest = {
       "width": 1224,
       "height": 1036,
       "sourceHash": "4164d9d74c8e987f1ae293c516b6143e33f00ce7"
+    },
+    "assets/sprites/tights037.png": {
+      "file": "images/optimized/tights037.webp",
+      "x": 3048,
+      "y": 4454,
+      "width": 1275,
+      "height": 1288,
+      "sourceHash": "17cf69f6191ee883a6f610efc654a565340570ad"
     },
     "assets/sprites/top001.png": {
       "file": "images/optimized/top001.webp",
