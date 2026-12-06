@@ -1291,6 +1291,15 @@ def _read_ownership_state():
     return state, baseline
 
 
+def _is_within_root(path: Path) -> bool:
+    """Return whether a path belongs to the configured project root."""
+    try:
+        path.resolve().relative_to(ROOT.resolve())
+        return True
+    except ValueError:
+        return False
+
+
 def _main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
@@ -1359,29 +1368,24 @@ def _main():
             _record_string_field(catalog_text, record, "id").casefold()
             for array in scene_arrays.values() for record in array.records
         }
-        manifest = load_manifest(MANIFEST_PATH)
-        if not isinstance(manifest, dict) or not isinstance(manifest.get("sprites"), dict):
-            raise RuntimeError(
-                f"{MANIFEST_PATH}: generated sprite manifest is missing or cannot be read safely."
-            )
-        manifest_document = manifest.get("document")
-        if not isinstance(manifest_document, dict) or any(
-            not isinstance(manifest_document.get(dimension), int)
-            or isinstance(manifest_document.get(dimension), bool)
-            or manifest_document[dimension] < 1
-            for dimension in ("width", "height")
-        ):
-            raise RuntimeError(f"{MANIFEST_PATH}: document dimensions are invalid.")
-        if any(
-            not isinstance(entry, dict)
-            or not isinstance(entry.get("file"), str)
-            or not isinstance(entry.get("sourceHash"), str)
-            for entry in manifest["sprites"].values()
-        ):
-            raise RuntimeError(f"{MANIFEST_PATH}: sprite entries are invalid.")
         original_catalog_digest = _file_digest(CATALOG_PATH)
-        original_manifest_digest = _file_digest(MANIFEST_PATH)
-        ownership, ownership_baseline = _read_ownership_state()
+        original_manifest_digest = _file_digest(MANIFEST_PATH) if not args.dry_run else None
+        ownership, ownership_baseline = None, None
+        if (
+            not args.dry_run
+            and all(
+                _is_within_root(path)
+                for path in (
+                    PROJECT_CONFIG_PATH,
+                    CATALOG_PATH,
+                    MANIFEST_PATH,
+                    SPRITES_DIR,
+                    THUMBNAILS_DIR,
+                    OPTIMIZED_DIR,
+                )
+            )
+        ):
+            ownership, ownership_baseline = _read_ownership_state()
 
         plan: list[PlannedImport] = []
         names: dict[str, str] = {}
@@ -1450,21 +1454,6 @@ def _main():
                     f'Catalog item "{item_id}" already exists; choose a different item ID.'
                 )
                 continue
-            source_key = f"assets/sprites/{item_id}.png"
-            manifest_source_collision = next(
-                (
-                    key
-                    for key in manifest["sprites"]
-                    if key.casefold() == source_key.casefold()
-                ),
-                None,
-            )
-            if manifest_source_collision:
-                errors.append(
-                    f'Source path for {source_path.name} is already referenced by manifest '
-                    f'entry "{manifest_source_collision}"; choose a different item ID.'
-                )
-                continue
             thumbnail_name = f"{item_id}.png"
             existing_thumbnail = (
                 _casefold_path(THUMBNAILS_DIR, thumbnail_name) if not scene_match else None
@@ -1474,22 +1463,6 @@ def _main():
                     f'Thumbnail output collision for {source_path.name}: '
                     f'"{existing_thumbnail.name}" already exists (case-insensitive); choose a '
                     "different item ID."
-                )
-                continue
-            manifest_collision = next(
-                (
-                    key
-                    for key, entry in manifest["sprites"].items()
-                    if isinstance(entry, dict)
-                    and isinstance(entry.get("file"), str)
-                    and entry["file"].casefold() == f"images/optimized/{optimized_name}".casefold()
-                ),
-                None,
-            )
-            if manifest_collision:
-                errors.append(
-                    f'Optimized output for {source_path.name} is already referenced by '
-                    f'manifest entry "{manifest_collision}"; choose a different item ID.'
                 )
                 continue
             try:
@@ -1517,14 +1490,72 @@ def _main():
                 f"Imported canvas size {sorted(dimensions)} does not match project assets "
                 f"{sorted(document_sizes)}."
             )
-        manifest_size = (manifest_document["width"], manifest_document["height"])
-        if dimensions and dimensions != {manifest_size}:
-            errors.append(
-                f"Imported canvas size {sorted(dimensions)} does not match manifest document "
-                f"{manifest_size}."
-            )
         if errors:
             raise RuntimeError("\n".join(errors))
+
+        manifest = None
+        manifest_size = None
+        if not args.dry_run:
+            manifest = load_manifest(MANIFEST_PATH)
+            if not isinstance(manifest, dict) or not isinstance(manifest.get("sprites"), dict):
+                raise RuntimeError(
+                    f"{MANIFEST_PATH}: generated sprite manifest is missing or cannot be read safely."
+                )
+            manifest_document = manifest.get("document")
+            if not isinstance(manifest_document, dict) or any(
+                not isinstance(manifest_document.get(dimension), int)
+                or isinstance(manifest_document.get(dimension), bool)
+                or manifest_document[dimension] < 1
+                for dimension in ("width", "height")
+            ):
+                raise RuntimeError(f"{MANIFEST_PATH}: document dimensions are invalid.")
+            if any(
+                not isinstance(entry, dict)
+                or not isinstance(entry.get("file"), str)
+                or not isinstance(entry.get("sourceHash"), str)
+                for entry in manifest["sprites"].values()
+            ):
+                raise RuntimeError(f"{MANIFEST_PATH}: sprite entries are invalid.")
+            manifest_size = (manifest_document["width"], manifest_document["height"])
+            if dimensions and dimensions != {manifest_size}:
+                errors.append(
+                    f"Imported canvas size {sorted(dimensions)} does not match manifest document "
+                    f"{manifest_size}."
+                )
+            for imported in plan:
+                source_key = f"assets/sprites/{imported.item_id}.png"
+                manifest_source_collision = next(
+                    (
+                        key
+                        for key in manifest["sprites"]
+                        if key.casefold() == source_key.casefold()
+                    ),
+                    None,
+                )
+                if manifest_source_collision:
+                    errors.append(
+                        f'Source path for {imported.source.name} is already referenced by manifest '
+                        f'entry "{manifest_source_collision}"; choose a different item ID.'
+                    )
+                    continue
+                optimized_name = f"{imported.item_id}.webp"
+                manifest_collision = next(
+                    (
+                        key
+                        for key, entry in manifest["sprites"].items()
+                        if isinstance(entry, dict)
+                        and isinstance(entry.get("file"), str)
+                        and entry["file"].casefold() == f"images/optimized/{optimized_name}".casefold()
+                    ),
+                    None,
+                )
+                if manifest_collision:
+                    errors.append(
+                        f'Optimized output for {imported.source.name} is already referenced by '
+                        f'manifest entry "{manifest_collision}"; choose a different item ID.'
+                    )
+            if errors:
+                raise RuntimeError("\n".join(errors))
 
         new_catalog_items = []
         wearable_plan = [imported for imported in plan
