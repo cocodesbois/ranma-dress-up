@@ -19,6 +19,74 @@ def write_png_header(path, width, height):
 
 
 class SpriteOptimizeTest(unittest.TestCase):
+    def test_manifest_text_emits_typescript_object_literal(self):
+        manifest = {
+            "version": 1,
+            "document": {"width": 100, "height": 80},
+            "settings": {"scale": 0.5, "quality": 85, "lossless": False},
+            "sprites": {
+                "assets/sprites/cape.png": {
+                    "file": "images/optimized/cape.webp",
+                    "x": 1,
+                    "y": 2,
+                    "width": 3,
+                    "height": 4,
+                    "sourceHash": "abc",
+                }
+            },
+        }
+
+        text = sprite_optimize.manifest_text(manifest)
+
+        self.assertIn("const spriteManifest: Types.SpriteManifest = {", text)
+        self.assertIn("version: 1,", text)
+        self.assertIn("document: {", text)
+        self.assertIn('"assets/sprites/cape.png": {', text)
+        self.assertIn("file: \"images/optimized/cape.webp\",", text)
+        self.assertNotIn('"version": 1', text)
+
+    def test_load_manifest_accepts_typescript_object_literal_format(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path = Path(directory) / "sprite-manifest.ts"
+            manifest_path.write_text(
+                """// Generated
+const spriteManifest: Types.SpriteManifest = {
+  version: 1,
+  document: {
+    width: 3322,
+    height: 3254,
+  },
+  settings: {
+    scale: 0.5,
+    quality: 85,
+    lossless: false,
+  },
+  sprites: {
+    "assets/sprites/background.png": {
+      file: "images/optimized/background.webp",
+      x: 0,
+      y: 0,
+      width: 3322,
+      height: 3254,
+      sourceHash: "abc123",
+    },
+  },
+};
+export default spriteManifest;
+""",
+                encoding="utf-8",
+            )
+
+            manifest = sprite_optimize.load_manifest(manifest_path)
+
+            self.assertEqual(manifest["version"], 1)
+            self.assertEqual(manifest["document"]["width"], 3322)
+            self.assertIn("assets/sprites/background.png", manifest["sprites"])
+            self.assertEqual(
+                manifest["sprites"]["assets/sprites/background.png"]["file"],
+                "images/optimized/background.webp",
+            )
+
     def test_stages_new_sprite_and_merges_manifest_without_writing_live_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
