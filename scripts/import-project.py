@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from thumbnail_utils import inspect_png_artwork, write_thumbnail
-from sprite_optimize import _optimize_one, write_manifest
+from sprite_optimize import _optimize_one, load_manifest, write_manifest
 from sprite_names import parse_wearable_name
 from project_import_transaction import checked_path, digest, snapshot, verify_snapshot, publish
 
@@ -164,12 +164,11 @@ def _read_item_placement(parser, source, record, shared):
 def _parse_manifest(path):
     """Read and validate the generated manifest without comparing old dimensions."""
     try:
-        text = path.read_text(encoding="utf-8")
-        start = text.index("{")
-        end = text.rindex("}") + 1
-        manifest = json.loads(text[start:end])
+        manifest = load_manifest(path)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         raise RuntimeError(f"{path}: could not read the generated sprite manifest: {error}") from error
+    if manifest is None:
+        raise RuntimeError(f"{path}: generated sprite manifest is missing.")
 
     if not isinstance(manifest, dict) or not isinstance(manifest.get("sprites"), dict):
         raise RuntimeError(f"{path}: generated sprite manifest must contain a sprites object.")

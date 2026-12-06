@@ -18,7 +18,7 @@ PUBLIC = ROOT_DIR / "public"
 
 
 def make_icon(artwork, size, background):
-    """Fit the complete artwork inside a square icon without added padding."""
+    """Fit the complete artwork to the canvas without adding padding."""
     icon = Image.new("RGBA", (size, size), background)
     fitted = ImageOps.contain(
         artwork, (size, size), Image.Resampling.LANCZOS
@@ -30,7 +30,7 @@ def make_icon(artwork, size, background):
 
 
 def main():
-    """Write browser icons from configured raster or SVG artwork."""
+    """Write browser icons and a branding preview from configured artwork."""
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     identity = config["identity"]
     source = ROOT_DIR / identity["iconSource"]
@@ -38,29 +38,25 @@ def main():
     if source.suffix.lower() == ".svg":
         import resvg_py
 
-        namespace = "http://www.w3.org/2000/svg"
-        ET.register_namespace("", namespace)
-        artwork = ET.parse(source).getroot()
-        if artwork.tag != f"{{{namespace}}}svg":
-            raise ValueError(f"Icon source is not an SVG: {source}")
-        artwork.set("x", "0")
-        artwork.set("y", "0")
-        artwork.set("width", "512")
-        artwork.set("height", "512")
-        wrapper = ET.Element(
-            f"{{{namespace}}}svg", {"viewBox": "0 0 512 512", "width": "512", "height": "512"}
+        ET.register_namespace("", "http://www.w3.org/2000/svg")
+        svg = ET.fromstring(source.read_text(encoding="utf-8"))
+        svg.set("width", "512")
+        svg.set("height", "512")
+        svg.insert(
+            0,
+            ET.Element(
+                "{http://www.w3.org/2000/svg}rect",
+                {"width": "100%", "height": "100%", "fill": background},
+            ),
         )
-        ET.SubElement(
-            wrapper, f"{{{namespace}}}rect",
-            {"width": "512", "height": "512", "fill": background},
-        )
-        wrapper.append(artwork)
-        vector = ET.tostring(wrapper, encoding="unicode")
+        vector = ET.tostring(svg, encoding="unicode")
 
         def render(size):
             png = resvg_py.svg_to_bytes(svg_string=vector, width=size, height=size)
             with Image.open(BytesIO(png)) as image:
                 return image.convert("RGBA")
+
+        render(256).save(source.with_suffix(".png"), optimize=True)
     else:
         with Image.open(source) as image:
             artwork = image.convert("RGBA")
@@ -76,7 +72,7 @@ def main():
             f'  <rect width="512" height="512" fill="{background}"/>\n'
             '  <image width="512" height="512" '
             f'href="data:image/png;base64,{encoded}" preserveAspectRatio="xMidYMid meet"/>\n'
-            "</svg>"
+            "</svg>\n"
         )
 
     icons = PUBLIC / "icons"
@@ -90,7 +86,10 @@ def main():
         append_images=[render(16), render(32)],
     )
 
-    (PUBLIC / "favicon.svg").write_text(vector + "\n", encoding="utf-8")
+    (PUBLIC / "favicon.svg").write_text(
+        vector + "\n",
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":
