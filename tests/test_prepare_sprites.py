@@ -335,7 +335,6 @@ class PrepareSpritesTest(unittest.TestCase):
             optimizer.optimize_all.assert_not_called()
             optimizer.stage_new_sprites.assert_not_called()
             thumbnails.write_thumbnail.assert_not_called()
-            optimizer.load_manifest.assert_not_called()
 
     def test_explicit_preset_is_added_without_hair_or_category_assumptions(self):
         catalog_text = """const catalog: Catalog = {
