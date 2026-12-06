@@ -1,4 +1,85 @@
-# Starting an independent dress-up app
+# Create your own dress-up project
+
+Follow these steps once to make a new app from the starter. You will work in
+your own project folder, separate from Ranma Dress-up Studio.
+
+## 1. Install the tools
+
+Install [Git](https://git-scm.com/downloads),
+[Node.js](https://nodejs.org/) 22.18 or newer in the 22.x series, or 24.11 or
+newer, and [Python](https://www.python.org/downloads/). On Windows, allow the
+Python installer to add Python to PATH. Close and reopen your terminal after
+installing them.
+
+The commands below are for PowerShell on Windows. Open a terminal in the
+folder where you want to keep your projects: in File Explorer, right-click
+an empty area and choose **Open in Terminal**. Type each command and press
+Enter. Wait for each to finish successfully before running the next one.
+
+## 2. Get the starter and create your project
+
+1. If you have not already cloned this repository, run:
+
+   ```powershell
+   git clone https://github.com/cocodesbois/ranma-dress-up.git
+   ```
+
+   If you already have a clone, open a terminal in its parent folder instead.
+   A downloaded ZIP is not enough: the starter generator needs the Git clone.
+
+2. Enter the repository and install the image tools required to create the
+   project:
+
+   ```powershell
+   Set-Location .\ranma-dress-up
+   python -m pip install -r scripts/requirements-icons.txt
+   ```
+
+   If your existing clone has a different folder name, use that name instead.
+
+3. Create your project next to the repository:
+
+   ```powershell
+   python scripts/create-starter.py ..\my-dress-up
+   ```
+
+   `my-dress-up` is an example name; you can choose another folder name. The
+   destination must not already exist. The command creates it without
+   changing the original repository.
+
+4. Open the new project and install its tools:
+
+   ```powershell
+   Set-Location ..\my-dress-up
+   npm ci
+   python -m pip install -r scripts/requirements-icons.txt
+   ```
+
+   Use your chosen name if you changed it in the previous command.
+
+5. Start the sample app:
+
+   ```powershell
+   npm run dev
+   ```
+
+   Open the local address printed in the terminal. The starter shows a sample
+   body and background and an empty wardrobe. Press **Ctrl+C** in the terminal
+   to stop the app.
+
+## 3. Add your artwork
+
+Open `README.md` in your **new project folder** for the step-by-step guide:
+prepare images, add outfits, update existing images, and add bodies or
+backgrounds. You can also read the
+[starter guide in this repository](../examples/starter-sample/README.md).
+Keep a separate backup of your original PNGs; successful imports remove their
+copies from the project's `.tmp` folder.
+
+<details>
+<summary>Advanced reference: starter internals and recovery</summary>
+
+# Starting an independent dress-up app: reference
 
 The starter's primary artwork workflow replaces the sample completely. Copy
 `body.png`, `background.png`, optional numbered variants such as `body002.png`
@@ -226,3 +307,5 @@ tests remain. Add focused tests for the new project's own wardrobe rules.
 The scaffold has no new repository or deployment target. A maintainer must
 review the sample in a browser for alignment, responsive layout, reset, PNG
 export and offline behavior before release.
+
+</details>
