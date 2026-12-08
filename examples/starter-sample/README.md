@@ -138,6 +138,46 @@ instead, adding the new files to the complete set.
 5. Run `npm run dev` and check the outfit. The import removes the successfully
    imported copies from `.tmp`; keep your originals.
 
+### Add items to an existing outfit
+
+To add pieces without replacing the complete artwork set:
+
+1. Stop the app. Back up the new nontransparent PNGs, check that they use the
+   existing canvas and pose, and copy **only the new files** into project-root
+   `.tmp` after removing any leftover PNGs.
+2. Check `src/data/sprite-catalog.ts` for the numeric outfit ID, its existing
+   selections and unused item IDs. Categories must already exist in
+   `src/data/project-config.json`. For example, if outfit `002` does not select
+   `shoes` or `accessories` and the IDs are unused, name the files
+   `shoes__shoes002.png` and `accessories__accessories002.png`.
+3. Preview, explicitly mapping each new item to the existing outfit:
+
+   ```powershell
+   python scripts/prepare-sprites.py .\.tmp --outfit "002:shoes=shoes002,accessories=accessories002" --dry-run
+   ```
+
+4. Review the item, preset and output plans. If correct, repeat without
+   `--dry-run`:
+
+   ```powershell
+   python scripts/prepare-sprites.py .\.tmp --outfit "002:shoes=shoes002,accessories=accessories002"
+   ```
+
+The importer adds source PNGs, optimized WebP images, thumbnails and manifest
+entries, and updates the item entries and outfit mapping in
+`src/data/sprite-catalog.ts`. It removes the imported copies from `.tmp`, not
+your backups. Review the labels and mapping, run
+`python scripts/optimize-sprites.py --check`, then run `npm run dev` and check
+the look.
+
+Replace the example IDs and categories with your own. Giving the new items the
+same numeric suffix as the outfit avoids accidentally creating another numbered
+outfit. Automatic grouping alone cannot update an existing outfit: `--outfit`
+is required. Existing selections cannot be replaced by this command, each
+outfit can select only one item per category, and selected item IDs must end in
+ASCII digits. See the [incremental reference](#add-a-new-outfit-manually-end-to-end)
+for validation and recovery details.
+
 ## 4. Replace or update existing images
 
 The add command above does **not** overwrite existing images. To change one
