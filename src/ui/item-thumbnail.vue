@@ -63,7 +63,7 @@ watchPostEffect(() => {
     loading="lazy"
     decoding="async"
     @error="imageFailed = true"
-  />
+  >
   <canvas
     v-else
     ref="canvas"

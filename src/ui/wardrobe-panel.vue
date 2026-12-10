@@ -107,7 +107,7 @@ onUnmounted(() => {
     tabindex="-1"
     :inert.attr="store.state.wardrobeOpen ? undefined : true"
     @click="setOpen(false)"
-  ></button>
+  />
   <aside
     id="wardrobe-panel"
     ref="panel"
@@ -123,8 +123,7 @@ onUnmounted(() => {
       <label
         class="outfit-label"
         for="outfit-select"
-        >Outfits</label
-      >
+      >Outfits</label>
       <div class="wardrobe-heading-actions">
         <button
           id="wardrobe-size"
@@ -162,12 +161,14 @@ onUnmounted(() => {
       </button>
       <select
         id="outfit-select"
+        v-model="selectedPreset"
         class="outfit-select"
         aria-label="Choose a complete outfit"
-        v-model="selectedPreset"
         :disabled="store.state.outfitControlsDisabled || presets.length === 0"
       >
-        <option value="">Custom look</option>
+        <option value="">
+          Custom look
+        </option>
         <option
           v-for="preset in store.state.previewReady ? presets : []"
           :key="preset.id"

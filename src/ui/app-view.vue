@@ -54,7 +54,7 @@ onUnmounted(() => {
           class="brand-mark"
           :src="faviconUrl"
           alt=""
-        />
+        >
         <h1 class="brand-copy">
           <span class="brand-kicker">{{ appMetadata.brandKicker }}</span>
           <span class="brand-name">{{ appMetadata.brandName }}</span>

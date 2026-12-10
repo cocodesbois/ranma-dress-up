@@ -100,6 +100,24 @@ const catalog: Catalog = {
       placement: sharedSpritePlacement,
     },
     {
+      id: "bodysuit038",
+      category: "bodysuits",
+      label: "Bodysuit 038",
+      source: "assets/sprites/bodysuit038.png",
+      thumbnailSource: "images/thumbnails/bodysuit038.png",
+      thumbnail: { x: 2814, y: 2196, width: 780, height: 1123 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "bodysuit039",
+      category: "bodysuits",
+      label: "Bodysuit 039",
+      source: "assets/sprites/bodysuit039.png",
+      thumbnailSource: "images/thumbnails/bodysuit039.png",
+      thumbnail: { x: 2907, y: 1875, width: 679, height: 1444 },
+      placement: sharedSpritePlacement,
+    },
+    {
       id: "jumpsuit006",
       category: "jumpsuits",
       label: "Jumpsuit 06",
@@ -245,6 +263,15 @@ const catalog: Catalog = {
       source: "assets/sprites/tights037.png",
       thumbnailSource: "images/thumbnails/tights037.png",
       thumbnail: { x: 3048, y: 4454, width: 1275, height: 1288 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "tights038",
+      category: "tights",
+      label: "Tights 038",
+      source: "assets/sprites/tights038.png",
+      thumbnailSource: "images/thumbnails/tights038.png",
+      thumbnail: { x: 2806, y: 2867, width: 1519, height: 2874 },
       placement: sharedSpritePlacement,
     },
     {
@@ -647,6 +674,16 @@ const catalog: Catalog = {
       placement: sharedSpritePlacement,
     },
     {
+      id: "hair038",
+      category: "hair",
+      label: "Hair 038",
+      source: "assets/sprites/hair038.png",
+      thumbnailSource: "images/thumbnails/hair038.png",
+      thumbnail: { x: 2397, y: 1070, width: 1364, height: 1684 },
+      placement: sharedSpritePlacement,
+      hairPosition: "back",
+    },
+    {
       id: "hat009",
       category: "hats",
       label: "Hat 09",
@@ -715,6 +752,15 @@ const catalog: Catalog = {
       source: "assets/sprites/hat035.png",
       thumbnailSource: "images/thumbnails/hat035.png",
       thumbnail: { x: 2902, y: 1132, width: 702, height: 399 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "hat038",
+      category: "hats",
+      label: "Hat 038",
+      source: "assets/sprites/hat038.png",
+      thumbnailSource: "images/thumbnails/hat038.png",
+      thumbnail: { x: 3040, y: 633, width: 1105, height: 727 },
       placement: sharedSpritePlacement,
     },
     {
@@ -954,6 +1000,15 @@ const catalog: Catalog = {
       placement: sharedSpritePlacement,
     },
     {
+      id: "shoes038",
+      category: "shoes",
+      label: "Shoes 038",
+      source: "assets/sprites/shoes038.png",
+      thumbnailSource: "images/thumbnails/shoes038.png",
+      thumbnail: { x: 3131, y: 5075, width: 1205, height: 689 },
+      placement: sharedSpritePlacement,
+    },
+    {
       id: "necklace024",
       category: "necklace",
       label: "Necklace 24",
@@ -969,6 +1024,15 @@ const catalog: Catalog = {
       source: "assets/sprites/necklace032.png",
       thumbnailSource: "images/thumbnails/necklace032.png",
       thumbnail: { x: 3071, y: 1974, width: 254, height: 214 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "necklace038",
+      category: "necklace",
+      label: "Necklace 038",
+      source: "assets/sprites/necklace038.png",
+      thumbnailSource: "images/thumbnails/necklace038.png",
+      thumbnail: { x: 3062, y: 1876, width: 300, height: 220 },
       placement: sharedSpritePlacement,
     },
     {
@@ -1020,6 +1084,15 @@ const catalog: Catalog = {
       source: "assets/sprites/bracelets037.png",
       thumbnailSource: "images/thumbnails/bracelets037.png",
       thumbnail: { x: 2401, y: 2725, width: 1653, height: 446 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "bracelets038",
+      category: "bracelets",
+      label: "Bracelets 038",
+      source: "assets/sprites/bracelets038.png",
+      thumbnailSource: "images/thumbnails/bracelets038.png",
+      thumbnail: { x: 2380, y: 2751, width: 1699, height: 480 },
       placement: sharedSpritePlacement,
     },
     {
@@ -1090,6 +1163,16 @@ const catalog: Catalog = {
       source: "assets/sprites/accessories037.png",
       thumbnailSource: "images/thumbnails/accessories037.png",
       thumbnail: { x: 1206, y: 2237, width: 3173, height: 1401 },
+      placement: sharedSpritePlacement,
+    },
+  
+    {
+      id: "accessories039",
+      category: "accessories",
+      label: "Accessories 039",
+      source: "assets/sprites/accessories039.png",
+      thumbnailSource: "images/thumbnails/accessories039.png",
+      thumbnail: { x: 1717, y: 2756, width: 703, height: 573 },
       placement: sharedSpritePlacement,
     }
   ],
@@ -1476,6 +1559,30 @@ const catalog: Catalog = {
         shoes: "shoes037",
         bracelets: "bracelets037",
         accessories: "accessories037"
+      },
+    },
+  
+    {
+      id: "038",
+      label: "Outfit 38",
+      items: {
+        bodysuits: "bodysuit038",
+        tights: "tights038",
+        hair: "hair038",
+        hats: "hat038",
+        shoes: "shoes038",
+        necklace: "necklace038",
+        bracelets: "bracelets038"
+      },
+    },
+  
+    {
+      id: "039",
+      label: "Outfit 39",
+      items: {
+        bodysuits: "bodysuit039",
+        hair: "hair001",
+        accessories: "accessories039"
       },
     }
   ],

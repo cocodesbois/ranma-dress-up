@@ -84,6 +84,14 @@ const spriteManifest: Types.SpriteManifest = {
       height: 1401,
       sourceHash: "e3c41aa585071ac27b1d35c172919484f1e329f1",
     },
+    "assets/sprites/accessories039.png": {
+      file: "images/optimized/accessories039.webp",
+      x: 1717,
+      y: 2756,
+      width: 703,
+      height: 573,
+      sourceHash: "e51d9003886be1c4e6cc29772af026c652948bb4",
+    },
     "assets/sprites/apron021.png": {
       file: "images/optimized/apron021.webp",
       x: 2762,
@@ -172,6 +180,22 @@ const spriteManifest: Types.SpriteManifest = {
       height: 1075,
       sourceHash: "5005e94fc01d80ca28f4c165c75111a9d0024b01",
     },
+    "assets/sprites/bodysuit038.png": {
+      file: "images/optimized/bodysuit038.webp",
+      x: 2814,
+      y: 2196,
+      width: 780,
+      height: 1123,
+      sourceHash: "0b3560831f652b05ac18e14a2f0178416314e4d0",
+    },
+    "assets/sprites/bodysuit039.png": {
+      file: "images/optimized/bodysuit039.webp",
+      x: 2907,
+      y: 1875,
+      width: 679,
+      height: 1444,
+      sourceHash: "296ffc0ed4c04f08f3d803d0e3d3fa904f45a99b",
+    },
     "assets/sprites/bracelets001.png": {
       file: "images/optimized/bracelets001.webp",
       x: 2391,
@@ -219,6 +243,14 @@ const spriteManifest: Types.SpriteManifest = {
       width: 1653,
       height: 446,
       sourceHash: "a4b6b68a8cd18e70d86f81271fa014c8215ddbb4",
+    },
+    "assets/sprites/bracelets038.png": {
+      file: "images/optimized/bracelets038.webp",
+      x: 2380,
+      y: 2751,
+      width: 1699,
+      height: 480,
+      sourceHash: "03cc838549e269152b0be7750138defaca22dac6",
     },
     "assets/sprites/bras032.png": {
       file: "images/optimized/bras032.webp",
@@ -340,6 +372,14 @@ const spriteManifest: Types.SpriteManifest = {
       height: 1448,
       sourceHash: "ce52624ed797ea8546ab3c879118d7299c30b83f",
     },
+    "assets/sprites/hair038.png": {
+      file: "images/optimized/hair038.webp",
+      x: 2397,
+      y: 1070,
+      width: 1364,
+      height: 1684,
+      sourceHash: "ac85c149cf13ddc42319f6d810125f7261719cc3",
+    },
     "assets/sprites/hat009.png": {
       file: "images/optimized/hat009.webp",
       x: 2928,
@@ -404,6 +444,14 @@ const spriteManifest: Types.SpriteManifest = {
       height: 399,
       sourceHash: "c0d99e3cf898d98078e474fe5eaa23523e9a3811",
     },
+    "assets/sprites/hat038.png": {
+      file: "images/optimized/hat038.webp",
+      x: 3040,
+      y: 633,
+      width: 1105,
+      height: 727,
+      sourceHash: "da2f3c247ec8fbd41d4fa099db2581c6f2aeb05b",
+    },
     "assets/sprites/jumpsuit006.png": {
       file: "images/optimized/jumpsuit006.webp",
       x: 2793,
@@ -451,6 +499,14 @@ const spriteManifest: Types.SpriteManifest = {
       width: 254,
       height: 214,
       sourceHash: "f6e01a77ae971187061bba9521c4d8bd1e43bb32",
+    },
+    "assets/sprites/necklace038.png": {
+      file: "images/optimized/necklace038.webp",
+      x: 3062,
+      y: 1876,
+      width: 300,
+      height: 220,
+      sourceHash: "8e4125b51801fb0fe0855406b1ba956dc5345963",
     },
     "assets/sprites/pants001.png": {
       file: "images/optimized/pants001.webp",
@@ -756,6 +812,14 @@ const spriteManifest: Types.SpriteManifest = {
       height: 712,
       sourceHash: "ba3fdabac9156ad7b88af68b2830b6850cbb8b95",
     },
+    "assets/sprites/shoes038.png": {
+      file: "images/optimized/shoes038.webp",
+      x: 3131,
+      y: 5075,
+      width: 1205,
+      height: 689,
+      sourceHash: "db4fd2a067d8938490353297b0442b36fa6ecabd",
+    },
     "assets/sprites/slip006.png": {
       file: "images/optimized/slip006.webp",
       x: 2861,
@@ -851,6 +915,14 @@ const spriteManifest: Types.SpriteManifest = {
       width: 1275,
       height: 1288,
       sourceHash: "17cf69f6191ee883a6f610efc654a565340570ad",
+    },
+    "assets/sprites/tights038.png": {
+      file: "images/optimized/tights038.webp",
+      x: 2806,
+      y: 2867,
+      width: 1519,
+      height: 2874,
+      sourceHash: "bd69acb278e8332ee79441ab2cc02eaf3f92f478",
     },
     "assets/sprites/top001.png": {
       file: "images/optimized/top001.webp",
