@@ -111,6 +111,47 @@ Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 - Add looks separately in `outfits`. Each outfit has its own `id`, `label`, and an `items` object mapping category IDs to catalog item IDs, for example `{ tops: "top001", pants: "pants001", hair: "hair001" }`. Outfit IDs do not identify or determine image names.
 - Each category can have at most one item in an outfit because it is a key in the mapping. Omit a category key when the outfit has no item in that category; outfits may share the same catalog item ID. Keep only one catalog entry for a shared item; it appears once in its category regardless of how many outfits use it.
 
+### Add items to an existing outfit
+
+From the project root, use the incremental importer, not `npm run import:project`
+(which replaces the complete artwork set):
+
+1. Stop the app and back up the new nontransparent PNG exports. They must use
+   the existing document canvas and pose. Empty `.tmp` of leftover PNGs, then
+   copy **only the new files** into it.
+2. Check `src/data/sprite-catalog.ts` for the numeric outfit ID, its existing
+   category selections and unused item IDs. For example, to add a hat and gloves
+   to outfit `028`, if those categories are unselected and the IDs are unused,
+   name the exports `hats__hat028.png` and `gloves__gloves028.png`. Categories
+   must already be declared in `src/data/project-config.json`.
+3. Preview the import, explicitly mapping each new item to the existing outfit:
+
+```powershell
+python scripts/prepare-sprites.py .\.tmp --outfit "028:hats=hat028,gloves=gloves028" --dry-run
+```
+
+4. Review the item, preset and output plans. If correct, repeat the same
+   command without `--dry-run`:
+
+```powershell
+python scripts/prepare-sprites.py .\.tmp --outfit "028:hats=hat028,gloves=gloves028"
+```
+
+The importer adds the PNGs to `assets/sprites/`, creates optimized WebP images,
+thumbnails and the manifest, and updates the item entries and outfit mapping in
+`src/data/sprite-catalog.ts`. It removes the imported copies from `.tmp`; keep
+your backups. Review the generated labels and mapping, then run
+`python scripts/optimize-sprites.py --check` and `npm run dev` to check the look.
+
+Use your actual outfit ID, categories and unique item IDs in the example.
+Numeric suffixes on the new items matching the outfit number avoid accidentally
+creating another numbered outfit. Automatic grouping alone cannot update an
+existing outfit: `--outfit` is required. Existing selections are preserved;
+the importer rejects attempts to replace one, duplicate IDs and invalid
+category combinations. An outfit can contain only one item per category, and
+every selected item ID must end in ASCII digits. See the detailed import and
+recovery notes below.
+
 ### Add a new outfit manually (end-to-end)
 
 When you receive new Photoshop exports, follow this sequence from the repository root.
