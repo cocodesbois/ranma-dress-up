@@ -162,6 +162,15 @@ const catalog: Catalog = {
       placement: sharedSpritePlacement,
     },
     {
+      id: "bras040",
+      category: "bras",
+      label: "Bras 040",
+      source: "assets/sprites/bras040.png",
+      thumbnailSource: "images/thumbnails/bras040.png",
+      thumbnail: { x: 2904, y: 2227, width: 676, height: 414 },
+      placement: sharedSpritePlacement,
+    },
+    {
       id: "slip006",
       category: "slips",
       label: "Slip 06",
@@ -211,6 +220,15 @@ const catalog: Catalog = {
       source: "assets/sprites/slip032.png",
       thumbnailSource: "images/thumbnails/slip032.png",
       thumbnail: { x: 2964, y: 2908, width: 564, height: 425 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "slip040",
+      category: "slips",
+      label: "Slip 040",
+      source: "assets/sprites/slip040.png",
+      thumbnailSource: "images/thumbnails/slip040.png",
+      thumbnail: { x: 2908, y: 2883, width: 612, height: 434 },
       placement: sharedSpritePlacement,
     },
     {
@@ -272,6 +290,15 @@ const catalog: Catalog = {
       source: "assets/sprites/tights038.png",
       thumbnailSource: "images/thumbnails/tights038.png",
       thumbnail: { x: 2806, y: 2867, width: 1519, height: 2874 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "tights040",
+      category: "tights",
+      label: "Tights 040",
+      source: "assets/sprites/tights040.png",
+      thumbnailSource: "images/thumbnails/tights040.png",
+      thumbnail: { x: 2855, y: 3580, width: 1463, height: 2121 },
       placement: sharedSpritePlacement,
     },
     {
@@ -505,6 +532,15 @@ const catalog: Catalog = {
       source: "assets/sprites/dress037.png",
       thumbnailSource: "images/thumbnails/dress037.png",
       thumbnail: { x: 2730, y: 1953, width: 926, height: 1411 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "dress040",
+      category: "dresses",
+      label: "Dress 040",
+      source: "assets/sprites/dress040.png",
+      thumbnailSource: "images/thumbnails/dress040.png",
+      thumbnail: { x: 2475, y: 2006, width: 1867, height: 3098 },
       placement: sharedSpritePlacement,
     },
     {
@@ -1006,6 +1042,15 @@ const catalog: Catalog = {
       source: "assets/sprites/shoes038.png",
       thumbnailSource: "images/thumbnails/shoes038.png",
       thumbnail: { x: 3131, y: 5075, width: 1205, height: 689 },
+      placement: sharedSpritePlacement,
+    },
+    {
+      id: "shoes040",
+      category: "shoes",
+      label: "Shoes 040",
+      source: "assets/sprites/shoes040.png",
+      thumbnailSource: "images/thumbnails/shoes040.png",
+      thumbnail: { x: 3132, y: 5077, width: 1211, height: 716 },
       placement: sharedSpritePlacement,
     },
     {
@@ -1583,6 +1628,19 @@ const catalog: Catalog = {
         bodysuits: "bodysuit039",
         hair: "hair001",
         accessories: "accessories039"
+      },
+    },
+  
+    {
+      id: "040",
+      label: "Outfit 040",
+      items: {
+        bras: "bras040",
+        slips: "slip040",
+        tights: "tights040",
+        dresses: "dress040",
+        hair: "hair001",
+        shoes: "shoes040"
       },
     }
   ],

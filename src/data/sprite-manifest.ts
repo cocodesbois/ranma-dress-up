@@ -260,6 +260,14 @@ const spriteManifest: Types.SpriteManifest = {
       height: 528,
       sourceHash: "b4a0227ab57789299a52368217831edecb5b12f4",
     },
+    "assets/sprites/bras040.png": {
+      file: "images/optimized/bras040.webp",
+      x: 2904,
+      y: 2227,
+      width: 676,
+      height: 414,
+      sourceHash: "2568747c588c0fb96a0e3354d26b383833a21b78",
+    },
     "assets/sprites/dress007.png": {
       file: "images/optimized/dress007.webp",
       x: 2467,
@@ -315,6 +323,14 @@ const spriteManifest: Types.SpriteManifest = {
       width: 926,
       height: 1411,
       sourceHash: "cce114f772bfc07994c9c430b9dca2b7d43ae2ab",
+    },
+    "assets/sprites/dress040.png": {
+      file: "images/optimized/dress040.webp",
+      x: 2475,
+      y: 2006,
+      width: 1867,
+      height: 3098,
+      sourceHash: "8e13580db462aaac4296d0e2ebda5d4556bbe1f8",
     },
     "assets/sprites/glasses023.png": {
       file: "images/optimized/glasses023.webp",
@@ -820,6 +836,14 @@ const spriteManifest: Types.SpriteManifest = {
       height: 689,
       sourceHash: "db4fd2a067d8938490353297b0442b36fa6ecabd",
     },
+    "assets/sprites/shoes040.png": {
+      file: "images/optimized/shoes040.webp",
+      x: 3132,
+      y: 5077,
+      width: 1211,
+      height: 716,
+      sourceHash: "ab055f513dbc3d33118bd1e65445189698b15c7a",
+    },
     "assets/sprites/slip006.png": {
       file: "images/optimized/slip006.webp",
       x: 2861,
@@ -867,6 +891,14 @@ const spriteManifest: Types.SpriteManifest = {
       width: 564,
       height: 425,
       sourceHash: "5a23aa8841b1e88d93a84df2b0dd81404b8673a3",
+    },
+    "assets/sprites/slip040.png": {
+      file: "images/optimized/slip040.webp",
+      x: 2908,
+      y: 2883,
+      width: 612,
+      height: 434,
+      sourceHash: "cb56689e78e7a2987261ce25f4b02573b07e51c2",
     },
     "assets/sprites/tights008.png": {
       file: "images/optimized/tights008.webp",
@@ -923,6 +955,14 @@ const spriteManifest: Types.SpriteManifest = {
       width: 1519,
       height: 2874,
       sourceHash: "bd69acb278e8332ee79441ab2cc02eaf3f92f478",
+    },
+    "assets/sprites/tights040.png": {
+      file: "images/optimized/tights040.webp",
+      x: 2855,
+      y: 3580,
+      width: 1463,
+      height: 2121,
+      sourceHash: "9e085794b2d6c67fa50194be468937ae96c111bc",
     },
     "assets/sprites/top001.png": {
       file: "images/optimized/top001.webp",
