@@ -201,9 +201,7 @@ function retryCategoryLoad() {
           <span class="item-label">{{ item.label }}</span>
         </button>
       </template>
-      <p v-else-if="activeCategory === null">
-        No wardrobe categories are available.
-      </p>
+      <p v-else-if="activeCategory === null">No wardrobe categories are available.</p>
     </div>
   </template>
 </template>

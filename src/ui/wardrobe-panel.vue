@@ -123,7 +123,8 @@ onUnmounted(() => {
       <label
         class="outfit-label"
         for="outfit-select"
-      >Outfits</label>
+        >Outfits</label
+      >
       <div class="wardrobe-heading-actions">
         <button
           id="wardrobe-size"
@@ -166,9 +167,7 @@ onUnmounted(() => {
         aria-label="Choose a complete outfit"
         :disabled="store.state.outfitControlsDisabled || presets.length === 0"
       >
-        <option value="">
-          Custom look
-        </option>
+        <option value="">Custom look</option>
         <option
           v-for="preset in store.state.previewReady ? presets : []"
           :key="preset.id"
