@@ -292,6 +292,12 @@ with rollback; if rollback fails, a recovery folder contains backups and exact
 instructions. `scripts/generate-thumbnails.py --dry-run` also checks its sources
 and crops before generating images.
 
+The partial artwork update command targets an existing outfit and stages
+replacement and new wearable assets from `.tmp` without removing omitted
+artwork. It updates affected thumbnail crops and generated assets together
+with catalog selections. Shared item replacements affect every referencing
+outfit; category configuration and draw order remain owner-controlled.
+
 The canvas represents the entire Photoshop document. Placements, thumbnail
 crops, and manifest offsets are in document pixels; WebP scale does not change
 alignment. The background is never cropped. The renderer composes the

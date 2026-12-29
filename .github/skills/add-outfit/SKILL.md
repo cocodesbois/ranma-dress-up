@@ -36,6 +36,20 @@ Artwork replacement does not change application identity, branding or icons.
 Customize those separately in `src/data/project-config.json`; after changing
 `iconSource`, run `python scripts/generate-icons.py`.
 
+## Update an existing outfit partially
+
+For changed and new wearables in an existing outfit, copy only the PNG exports
+to project-root `.tmp` and keep separate backups. Declare any new categories
+and their composition layer positions in `src/data/project-config.json` first.
+Stop the app, then run `npm run update:artwork -- --outfit 005 --dry-run` and
+review the plan before applying it with
+`npm run update:artwork -- --outfit 005`. Replace `005` with the existing
+outfit ID. The command updates matching sprites, adds new selections and
+regenerates affected assets without removing omitted artwork. A shared item
+replacement affects every outfit that uses it. Successfully imported `.tmp`
+PNGs are removed; keep the reported recovery directory if recovery is needed.
+Commit `src/data/project-import-state.json` with the updated assets.
+
 ## Advanced: add artwork incrementally
 
 Use the existing incremental importer only when adding to an existing catalog

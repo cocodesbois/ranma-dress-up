@@ -111,6 +111,35 @@ Wearable items and outfit mappings live in `src/data/sprite-catalog.ts`:
 - Add looks separately in `outfits`. Each outfit has its own `id`, `label`, and an `items` object mapping category IDs to catalog item IDs, for example `{ tops: "top001", pants: "pants001", hair: "hair001" }`. Outfit IDs do not identify or determine image names.
 - Each category can have at most one item in an outfit because it is a key in the mapping. Omit a category key when the outfit has no item in that category; outfits may share the same catalog item ID. Keep only one catalog entry for a shared item; it appears once in its category regardless of how many outfits use it.
 
+### Update an existing outfit
+
+Copy the changed and new wearable PNG exports to project-root `.tmp`, keeping
+separate backups. The category of each new item must already be declared in
+`src/data/project-config.json`, including its position in `composition.layers`.
+Use `<category-id>__<item-id>.png`, a configured filename alias, or
+`<prefix>_<category><number>.png`. Selected item IDs must end in ASCII digits.
+Stop the app, then review the partial update before applying it:
+
+```powershell
+npm run update:artwork -- --outfit 005 --dry-run
+npm run update:artwork -- --outfit 005
+```
+
+The command replaces matching sprites and adds new selections to the specified
+existing outfit, regenerating affected thumbnails, crop metadata, optimized
+images and manifest entries. It does not remove artwork omitted from `.tmp`.
+Conflicting selections and ambiguous matches are errors. Review the plan before
+applying it, especially when an existing item is shared by other outfits: its
+replacement affects every outfit using it. Existing body and background images
+can also be updated using their exact filenames.
+
+Successful updates remove the imported PNG copies from `.tmp` and retain a
+recoverable `.import-project-*` backup. Dry runs and rolled-back updates retain
+the inputs. The first update of an untracked project records its active assets
+in `src/data/project-import-state.json`; commit that file with the changes.
+If recovery is required, retain the reported directory and follow its
+`RECOVERY.txt` instructions.
+
 ### Add a new outfit manually (end-to-end)
 
 When you receive new Photoshop exports, follow this sequence from the repository root.
