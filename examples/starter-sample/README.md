@@ -140,8 +140,26 @@ instead, adding the new files to the complete set.
 
 ## 4. Replace or update existing images
 
-The add command above does **not** overwrite existing images. To change one
-or more images, replace the complete artwork set instead:
+The add command above does **not** overwrite existing images. To update an
+existing outfit without replacing the complete artwork set, put only its
+changed and new wearable PNGs in `.tmp`, keeping separate backups. Categories
+must already be declared in `src/data/project-config.json` and included in
+`composition.layers`. Stop the app, review the plan, and apply it:
+
+```powershell
+npm run update:artwork -- --outfit 005 --dry-run
+npm run update:artwork -- --outfit 005
+```
+
+Replace `005` with the existing outfit ID. The command keeps artwork omitted
+from `.tmp`, updates matching items and adds new selections to that outfit.
+Replacing a shared item changes it for every outfit that uses it. It removes
+successfully imported PNG copies from `.tmp`; dry runs and rolled-back updates
+retain them. Keep any reported recovery directory and follow its
+`RECOVERY.txt` instructions. Commit `src/data/project-import-state.json` with
+the updated artwork.
+
+Alternatively, to replace the complete artwork set:
 
 1. In your backup, update the desired PNGs while keeping their filenames and
    the same category and outfit numbers. Include every unchanged image you
